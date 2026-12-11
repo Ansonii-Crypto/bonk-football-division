@@ -1,0 +1,3838 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Omexi - Direct Messages</title>
+        <link rel="stylesheet" href="css/main.css?v=9" />
+    </head>
+    <body class="home-body">
+        <div class="page home">
+            <div class="home-shell">
+                <aside class="server-rail" aria-label="Servers">
+                    <a class="server-orb server-orb--dm is-active" href="dm.html" aria-label="Open direct messages">
+                        <img class="server-orb-icon" src="/images/direct-messages.svg" alt="" />
+                    </a>
+                    <div class="server-divider" aria-hidden="true"></div>
+                </aside>
+
+                <main class="dm-shell" aria-label="Direct messages">
+                    <section class="dm-panel">
+                        <div class="dm-column dm-users" aria-label="Users">
+                            <div class="dm-header">
+                                <p class="eyebrow">Direct messages</p>
+                                <h2>People</h2>
+                            </div>
+                            <div class="dm-list" data-dm-user-list></div>
+                            <div class="dm-user-actions">
+                                <div class="dm-user-profile" aria-label="User settings">
+                                    <button class="dm-user-meta" type="button" data-user-settings-toggle aria-expanded="false" onclick="const wrapper=this.closest('.dm-user-actions');if(!wrapper){return;}const isOpen=wrapper.classList.toggle('is-open');this.setAttribute('aria-expanded',isOpen?'true':'false');">
+                                    <div class="dm-user-avatar" aria-hidden="true"></div>
+                                    <span class="dm-user-name" data-user-name>username</span>
+                                    </button>
+                                    <span class="dm-user-cog" aria-hidden="true">
+                                        <img src="../images/user-gear.svg" alt="" />
+                                    </span>
+                                </div>
+                                <button class="dm-user-scrim" type="button" aria-hidden="true" tabindex="-1" onclick="const wrapper=this.closest('.dm-user-actions');if(!wrapper){return;}wrapper.classList.remove('is-open');const toggle=wrapper.querySelector('[data-user-settings-toggle]');if(toggle){toggle.setAttribute('aria-expanded','false');}"></button>
+                                <div class="dm-user-settings" aria-label="Settings panel" data-user-settings>
+                                    <p class="dm-user-settings-title">Profile card</p>
+                                    <div class="dm-user-settings-field">
+                                        <span>Status</span>
+                                        <input type="text" placeholder="Add a status..." aria-label="Status message" maxlength="80" data-user-status-input />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dm-divider" aria-hidden="true"></div>
+
+                    <div class="dm-column dm-chat" aria-label="Chat">
+                        <div class="dm-header">
+                            <div class="dm-header-title">
+                                <p class="eyebrow">Now chatting</p>
+                                <h2 data-dm-title>Team Lounge</h2>
+                            </div>
+                            <div class="dm-header-actions" data-groups-actions>
+                                <button class="dm-header-back" type="button" data-groups-back>Back</button>
+                                <button class="dm-header-invite" type="button" data-groups-invite>+</button>
+                                <button class="dm-header-settings" type="button" data-groups-settings aria-label="Group settings">S</button>
+                            </div>
+                        </div>
+                            <div class="dm-thread">
+                                <div class="dm-message">
+                                    <span class="dm-user-avatar-mini" aria-hidden="true"></span>
+                                    <div class="dm-message-body">
+                                        <p class="dm-name">Mina</p>
+                                        <div class="dm-bubble">
+                                            <p class="dm-text">We should pin the new launch notes later today.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="dm-message">
+                                    <span class="dm-user-avatar-mini" aria-hidden="true"></span>
+                                    <div class="dm-message-body">
+                                        <p class="dm-name">You</p>
+                                        <div class="dm-bubble">
+                                            <p class="dm-text">Absolutely. I will drop them in after standup.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="friends-panel" data-friends-panel>
+                                <div class="friends-header">
+                                    <div class="friends-tabs" role="tablist">
+                                        <button class="friends-tab is-active" type="button" data-friends-tab="online">Online</button>
+                                        <button class="friends-tab" type="button" data-friends-tab="all">All</button>
+                                        <button class="friends-tab" type="button" data-friends-tab="pending">Pending</button>
+                                    </div>
+                                    <div class="friends-actions">
+                                        <button class="friends-action" type="button">Add friend</button>
+                                        <input class="friends-search" type="text" placeholder="Search users" aria-label="Search users" />
+                                    </div>
+                                </div>
+                                <div class="friends-content">
+                                    <div class="friends-tab-panel is-active" data-friends-panel-view="online">
+                                        <div class="friends-item">
+                                            <span class="dm-user-avatar-mini" aria-hidden="true"></span>
+                                            <div class="friends-item-body">
+                                                <p class="friends-item-name">Mina Roy</p>
+                                                <p class="friends-item-status">Reviewing drafts</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="friends-tab-panel" data-friends-panel-view="all">
+                                        <div class="friends-item">
+                                            <span class="dm-user-avatar-mini" aria-hidden="true"></span>
+                                            <div class="friends-item-body">
+                                                <p class="friends-item-name">Avery Jordan</p>
+                                                <p class="friends-item-status">In a meeting</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="friends-tab-panel" data-friends-panel-view="pending">
+                                    <div class="friends-request-group">
+                                            <p class="friends-request-title">Incoming</p>
+                                            <div class="friends-item">
+                                                <span class="dm-user-avatar-mini" aria-hidden="true"></span>
+                                                <div class="friends-item-body">
+                                                    <p class="friends-item-name">Serena Park</p>
+                                                    <p class="friends-item-status">Available</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="friends-request-group">
+                                            <p class="friends-request-title">Outgoing</p>
+                                            <div class="friends-item">
+                                                <span class="dm-user-avatar-mini" aria-hidden="true"></span>
+                                                <div class="friends-item-body">
+                                                    <p class="friends-item-name">Kai Bennett</p>
+                                                    <p class="friends-item-status">Back in 10</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="groups-panel" data-groups-panel>
+                                <div class="groups-header">
+                                    <input class="groups-search" type="text" placeholder="Search groups" aria-label="Search groups" />
+                                    <button class="groups-action" type="button" data-group-add>Add group</button>
+                                </div>
+                                <div class="groups-loading" data-groups-loading hidden aria-live="polite">
+                                    <span class="groups-loading-spinner" aria-hidden="true"></span>
+                                    <span>Loading groups...</span>
+                                </div>
+                                <div class="groups-section">
+                                    <p class="groups-title">Favorites</p>
+                                    <div class="groups-grid groups-grid--favorites" data-groups-favorites></div>
+                                    <p class="groups-empty" data-groups-favorites-empty>No favorite groups yet.</p>
+                                </div>
+                                <div class="groups-section">
+                                    <p class="groups-title">All groups</p>
+                                    <div class="groups-grid" data-groups-grid></div>
+                                    <p class="groups-empty" data-groups-empty>No groups yet.</p>
+                                </div>
+                            </div>
+                            <div class="dm-input">
+                                <input type="text" placeholder="Write a message..." aria-label="Write a message" />
+                                <button class="primary" type="button">Send</button>
+                            </div>
+                        </div>
+
+                        <div class="dm-divider" aria-hidden="true"></div>
+
+                        <div class="dm-column dm-profile" aria-label="Profile">
+                            <div class="dm-header">
+                                <p class="eyebrow">Profile</p>
+                            </div>
+                            <div class="dm-profile-card">
+                                <div class="dm-banner"></div>
+                                <div class="dm-profile-identity">
+                                    <div class="dm-avatar"></div>
+                                    <div class="dm-profile-text">
+                                        <p class="dm-handle" data-user-handle>username#0000</p>
+                                        <p class="dm-title" data-user-status></p>
+                                    </div>
+                                </div>
+                                <p class="dm-meta">Joined 2023 - Online now</p>
+                            </div>
+                            <div class="friends-panel friends-panel--side" data-friends-side>
+                                <div class="friends-side-header">
+                                    <p class="friends-side-title">Friend activity</p>
+                                </div>
+                                <div class="friends-side-section">
+                                    <p class="friends-request-title">Incoming</p>
+                                    <p class="friends-empty">No incoming requests.</p>
+                                </div>
+                                <div class="friends-side-section">
+                                    <p class="friends-request-title">Outgoing</p>
+                                    <p class="friends-empty">No outgoing requests.</p>
+                                </div>
+                            </div>
+                            <div class="groups-panel groups-panel--side" data-groups-side>
+                                    <div class="groups-side-header">
+                                        <p class="groups-side-title">Members</p>
+                                    </div>
+                                <div class="groups-side-section">
+                                    <p class="groups-title">Online</p>
+                                    <div class="groups-member-list" data-groups-members-online></div>
+                                    <p class="groups-empty" data-groups-online-empty>No members online.</p>
+                                </div>
+                                <div class="groups-side-section">
+                                    <p class="groups-title">Offline</p>
+                                    <div class="groups-member-list" data-groups-members-offline></div>
+                                    <p class="groups-empty" data-groups-offline-empty>No offline members.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    <div class="profile-modal" data-profile-modal aria-hidden="true">
+                        <button class="profile-modal-scrim" type="button" data-profile-close aria-label="Close profile"></button>
+                        <div class="profile-modal-card" role="dialog" aria-modal="true" aria-label="User profile">
+                            <div class="profile-modal-banner"></div>
+                            <div class="profile-modal-body">
+                                <div class="profile-modal-header">
+                                    <div class="profile-modal-avatar" aria-hidden="true"></div>
+                                    <div class="profile-modal-meta">
+                                        <p class="profile-modal-name" data-profile-name>Username</p>
+                                        <p class="profile-modal-status" data-profile-status>Online now</p>
+                                    </div>
+                                </div>
+                                <p class="profile-modal-bio" data-profile-bio>Bio goes here.</p>
+                                <div class="profile-modal-tabs" role="tablist">
+                                    <button class="profile-modal-tab is-active" type="button" data-profile-tab="servers">Mutual servers</button>
+                                    <button class="profile-modal-tab" type="button" data-profile-tab="groups">Mutual groups</button>
+                                    <button class="profile-modal-tab" type="button" data-profile-tab="friends">Mutual friends</button>
+                                </div>
+                                <div class="profile-modal-tab-panels">
+                                    <div class="profile-modal-panel is-active" data-profile-panel="servers">No mutual servers yet.</div>
+                                    <div class="profile-modal-panel" data-profile-panel="groups">No mutual groups yet.</div>
+                                    <div class="profile-modal-panel" data-profile-panel="friends">No mutual friends yet.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="group-modal" data-group-modal aria-hidden="true">
+                        <button class="group-modal-scrim" type="button" data-group-close aria-label="Close group options"></button>
+                        <div class="group-modal-card" role="dialog" aria-modal="true" aria-label="Group options">
+                            <p class="group-modal-title">Add group</p>
+                            <div class="group-modal-actions">
+                                <button class="group-modal-action" type="button" data-group-create>Create group</button>
+                                <button class="group-modal-action" type="button" data-group-join>Join group</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="group-modal" data-group-join-modal aria-hidden="true">
+                        <button class="group-modal-scrim" type="button" data-group-join-close aria-label="Close join group"></button>
+                        <div class="group-modal-card" role="dialog" aria-modal="true" aria-label="Join group">
+                            <p class="group-modal-title">Join group</p>
+                            <div class="group-modal-row">
+                                <input class="group-modal-input" type="text" placeholder="Invite code" aria-label="Group invite code" />
+                                <button class="group-modal-action" type="button" data-group-join-submit>Join</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="group-modal" data-group-create-modal aria-hidden="true">
+                        <button class="group-modal-scrim" type="button" data-group-create-close aria-label="Close create group"></button>
+                        <div class="group-modal-card" role="dialog" aria-modal="true" aria-label="Create group">
+                            <p class="group-modal-title">Create group</p>
+                            <div class="group-modal-icon" aria-hidden="true"></div>
+                            <div class="group-modal-row">
+                                <input class="group-modal-input" type="text" placeholder="Group name" aria-label="Group name" />
+                                <button class="group-modal-action" type="button" data-group-create-submit>Create</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="group-settings-modal" data-group-settings-modal aria-hidden="true">
+                        <button class="group-settings-scrim" type="button" data-group-settings-close aria-label="Close group settings"></button>
+                        <div class="group-settings-card" role="dialog" aria-modal="true" aria-label="Group settings">
+                            <div class="group-settings-tabs" role="tablist">
+                                <button class="group-settings-tab is-active" type="button" data-group-settings-tab="overview">Overview</button>
+                                <button class="group-settings-tab" type="button" data-group-settings-tab="roles">Roles</button>
+                                <button class="group-settings-tab" type="button" data-group-settings-tab="privacy">Privacy</button>
+                            </div>
+                            <div class="group-settings-content">
+                                <div class="group-settings-panel is-active" data-group-settings-panel="overview">
+                                    <p class="group-settings-title">Overview</p>
+                                    <div class="group-settings-preview">
+                                        <p class="group-settings-label-title">Preview</p>
+                                        <div class="group-preview-card">
+                                            <div class="group-preview-banner" data-group-preview-banner></div>
+                                            <div class="group-preview-body">
+                                                <div class="group-preview-icon" aria-hidden="true" data-group-preview-icon data-preview-item="icon"></div>
+                                                <p class="group-preview-name" data-group-settings-name-preview data-preview-item="name">Group name</p>
+                                                <p class="group-preview-meta" data-group-settings-members-preview data-preview-item="members">0 members</p>
+                                                <button class="group-preview-invite" type="button" aria-hidden="true" data-preview-item="invite">Get invitation</button>
+                                            </div>
+                                        </div>
+                                        <div class="group-preview-images">
+                                            <div class="group-preview-image">
+                                                <div class="group-preview-thumb group-preview-thumb--banner" aria-hidden="true" data-group-preview-thumb-banner></div>
+                                                <p class="group-preview-label">Banner preview</p>
+                                            </div>
+                                            <div class="group-preview-image">
+                                                <div class="group-preview-thumb group-preview-thumb--icon" aria-hidden="true" data-group-preview-thumb-icon></div>
+                                                <p class="group-preview-label">Icon preview</p>
+                                            </div>
+                                        </div>
+                                        <button class="group-settings-action group-settings-action--layout" type="button" data-group-layout-open>Adjust layout</button>
+                                    </div>
+                                    <div class="group-settings-row">
+                                        <div class="group-settings-label">
+                                            <p class="group-settings-label-title">Banner</p>
+                                            <p class="group-settings-label-copy">Swap the top banner for this group.</p>
+                                        </div>
+                                        <button class="group-settings-action" type="button" data-group-media-open="banner">Change banner</button>
+                                    </div>
+                                    <div class="group-settings-row">
+                                        <div class="group-settings-label">
+                                            <p class="group-settings-label-title">Group name</p>
+                                            <p class="group-settings-label-copy">Update the display name for members.</p>
+                                        </div>
+                                        <div class="group-settings-input-group">
+                                            <input class="group-settings-input" type="text" placeholder="Group name" aria-label="Group name" data-group-settings-name-input maxlength="48" />
+                                            <button class="group-settings-apply" type="button">Apply</button>
+                                        </div>
+                                    </div>
+                                    <div class="group-settings-row">
+                                        <div class="group-settings-label">
+                                            <p class="group-settings-label-title">Icon</p>
+                                            <p class="group-settings-label-copy">Replace the group icon.</p>
+                                        </div>
+                                        <button class="group-settings-action" type="button" data-group-media-open="icon">Change icon</button>
+                                    </div>
+                                </div>
+                                <div class="group-settings-panel" data-group-settings-panel="roles">
+                                    <p class="group-settings-title">Roles</p>
+                                    <p class="group-settings-empty">Coming soon.</p>
+                                </div>
+                                <div class="group-settings-panel" data-group-settings-panel="privacy">
+                                    <p class="group-settings-title">Privacy</p>
+                                    <p class="group-settings-empty">Coming soon.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="group-media-modal" data-group-media-modal aria-hidden="true">
+                        <button class="group-media-scrim" type="button" data-group-media-close aria-label="Close media picker"></button>
+                        <div class="group-media-card" role="dialog" aria-modal="true" aria-label="Group media picker">
+                            <div class="group-media-header">
+                                <p class="group-media-title" data-group-media-title>Update media</p>
+                                <div class="group-media-tabs" role="tablist">
+                                    <button class="group-media-tab is-active" type="button" data-group-media-tab="upload">Upload</button>
+                                    <button class="group-media-tab" type="button" data-group-media-tab="paste">Paste / Drop</button>
+                                    <button class="group-media-tab" type="button" data-group-media-tab="link">Link</button>
+                                </div>
+                            </div>
+                            <div class="group-media-preview">
+                                <div class="group-media-preview-frame" data-group-media-frame>
+                                    <img class="group-media-preview-image" alt="" data-group-media-preview />
+                                    <div class="group-media-crop" data-group-media-crop>
+                                        <span class="group-media-handle" data-group-media-handle="nw"></span>
+                                        <span class="group-media-handle" data-group-media-handle="ne"></span>
+                                        <span class="group-media-handle" data-group-media-handle="sw"></span>
+                                        <span class="group-media-handle" data-group-media-handle="se"></span>
+                                    </div>
+                                </div>
+                                <p class="group-media-preview-label" data-group-media-preview-label>Preview</p>
+                                <div class="group-media-controls">
+                                    <button class="group-media-control" type="button" data-group-media-crop-toggle>Crop</button>
+                                    <button class="group-media-control" type="button" data-group-media-crop-apply>Apply crop</button>
+                                    <button class="group-media-control" type="button" data-group-media-apply>Update</button>
+                                </div>
+                            </div>
+                            <div class="group-media-panels">
+                                <div class="group-media-panel is-active" data-group-media-panel="upload">
+                                    <input class="group-media-input" type="file" accept="image/*" data-group-media-file />
+                                </div>
+                                <div class="group-media-panel" data-group-media-panel="paste">
+                                    <div class="group-media-dropzone" data-group-media-dropzone>
+                                        <p>Drop an image here or paste (Ctrl+V).</p>
+                                    </div>
+                                </div>
+                                <div class="group-media-panel" data-group-media-panel="link">
+                                    <div class="group-media-input-group">
+                                        <input class="group-media-input" type="url" placeholder="Paste image URL" aria-label="Image URL" data-group-media-link />
+                                        <button class="group-media-reload" type="button" data-group-media-load>Load</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="group-layout-modal" data-group-layout-modal aria-hidden="true">
+                        <button class="group-layout-scrim" type="button" data-group-layout-close aria-label="Close layout editor"></button>
+                        <div class="group-layout-card" role="dialog" aria-modal="true" aria-label="Group layout editor">
+                            <div class="group-layout-header">
+                                <p class="group-layout-title">Group layout</p>
+                                <div class="group-layout-actions">
+                                    <button class="group-layout-reset" type="button" data-group-layout-reset>Reset all</button>
+                                    <button class="group-layout-apply" type="button" data-group-layout-apply>Apply layout</button>
+                                </div>
+                            </div>
+                            <div class="group-layout-body">
+                                <div class="group-layout-canvas" data-group-layout-canvas>
+                                    <div class="group-layout-guides" data-group-layout-guides>
+                                        <span class="group-layout-guide group-layout-guide--x" data-guide="top"></span>
+                                        <span class="group-layout-guide group-layout-guide--x" data-guide="bottom"></span>
+                                        <span class="group-layout-guide group-layout-guide--y" data-guide="left"></span>
+                                        <span class="group-layout-guide group-layout-guide--y" data-guide="right"></span>
+                                    </div>
+                                    <div class="group-layout-selection" data-group-layout-selection></div>
+                                    <span class="group-layout-handle" data-group-layout-handle="nw"></span>
+                                    <span class="group-layout-handle" data-group-layout-handle="n"></span>
+                                    <span class="group-layout-handle" data-group-layout-handle="ne"></span>
+                                    <span class="group-layout-handle" data-group-layout-handle="e"></span>
+                                    <span class="group-layout-handle" data-group-layout-handle="se"></span>
+                                    <span class="group-layout-handle" data-group-layout-handle="s"></span>
+                                    <span class="group-layout-handle" data-group-layout-handle="sw"></span>
+                                    <span class="group-layout-handle" data-group-layout-handle="w"></span>
+                                    <div class="group-layout-overlay" aria-hidden="true"></div>
+                                    <div class="group-layout-item group-layout-icon" data-layout-item="icon" aria-hidden="true"></div>
+                                    <div class="group-layout-item group-layout-name" data-layout-item="name">Group name</div>
+                                    <div class="group-layout-item group-layout-members" data-layout-item="members">0 members</div>
+                                    <button class="group-layout-item group-layout-invite" type="button" data-layout-item="invite" aria-hidden="true">Get invitation</button>
+                                </div>
+                                <div class="group-layout-controls">
+                                    <div class="group-layout-toggle" role="tablist">
+                                        <button class="group-layout-toggle-btn is-active" type="button" data-group-layout-mode="solid">Solid</button>
+                                        <button class="group-layout-toggle-btn" type="button" data-group-layout-mode="gradient">Gradient</button>
+                                    </div>
+                                    <div class="group-layout-colors">
+                                        <label class="group-layout-color">
+                                            <span>Primary</span>
+                                            <input type="color" value="#f7c29a" data-group-layout-color-start />
+                                        </label>
+                                        <label class="group-layout-color" data-group-layout-color-end-wrap>
+                                            <span>Secondary</span>
+                                            <input type="color" value="#d87a52" data-group-layout-color-end />
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="toast" data-toast aria-live="polite" aria-atomic="true"></div>
+                </main>
+            </div>
+        </div>
+        <script src="/js/api.js?v=1" defer></script>
+        <script src="../js/main.js?v=5" defer></script>
+        <script>
+    window.addEventListener("DOMContentLoaded", () => {
+        const NOTES_KEY = "notes";
+        const FRIENDS_KEY = "friends";
+        const GROUPS_KEY = "groups";
+        const PROFILE_DIRECTORY = {
+            "Avery": {
+                displayName: "Avery Jordan",
+                status: "In a meeting",
+                bio: "Keeps the release train moving and the teams aligned.",
+                mutual: {
+                    servers: ["Design HQ"],
+                    groups: ["Launch crew"],
+                    friends: ["Mina Roy"]
+                }
+            },
+            "Avery Jordan": {
+                displayName: "Avery Jordan",
+                status: "In a meeting",
+                bio: "Keeps the release train moving and the teams aligned.",
+                mutual: {
+                    servers: ["Design HQ"],
+                    groups: ["Launch crew"],
+                    friends: ["Mina Roy"]
+                }
+            },
+            "Mina": {
+                displayName: "Mina Roy",
+                status: "Reviewing drafts",
+                bio: "Drafting flows and polishing final copy for launch.",
+                mutual: {
+                    servers: ["Design HQ"],
+                    groups: ["Typography circle"],
+                    friends: ["Serena Park"]
+                }
+            },
+            "Mina Roy": {
+                displayName: "Mina Roy",
+                status: "Reviewing drafts",
+                bio: "Drafting flows and polishing final copy for launch.",
+                mutual: {
+                    servers: ["Design HQ"],
+                    groups: ["Typography circle"],
+                    friends: ["Serena Park"]
+                }
+            },
+            "Kai": {
+                displayName: "Kai Bennett",
+                status: "Back in 10",
+                bio: "Building the component library and ops tooling.",
+                mutual: {
+                    servers: ["Studio West"],
+                    groups: ["Component guild"],
+                    friends: ["Avery Jordan"]
+                }
+            },
+            "Kai Bennett": {
+                displayName: "Kai Bennett",
+                status: "Back in 10",
+                bio: "Building the component library and ops tooling.",
+                mutual: {
+                    servers: ["Studio West"],
+                    groups: ["Component guild"],
+                    friends: ["Avery Jordan"]
+                }
+            },
+            "Serena": {
+                displayName: "Serena Park",
+                status: "Available",
+                bio: "Shipping interaction polish and microcopy tweaks.",
+                mutual: {
+                    servers: ["Design HQ"],
+                    groups: ["Motion review"],
+                    friends: ["Mina Roy"]
+                }
+            },
+            "Serena Park": {
+                displayName: "Serena Park",
+                status: "Available",
+                bio: "Shipping interaction polish and microcopy tweaks.",
+                mutual: {
+                    servers: ["Design HQ"],
+                    groups: ["Motion review"],
+                    friends: ["Mina Roy"]
+                }
+            }
+        };
+        const MOCK_THREADS = {
+            "user-avery": {
+                title: "Avery Jordan",
+                messages: [
+                    { username: "Avery", body: "Quick heads up: I sent the draft over." },
+                    { username: "You", body: "Got it. I'll review after lunch." }
+                ]
+            },
+            "user-mina": {
+                title: "Mina Roy",
+                messages: [
+                    { username: "Mina", body: "We should pin the new launch notes later today." },
+                    { username: "You", body: "Absolutely. I will drop them in after standup." }
+                ]
+            },
+            "user-kai": {
+                title: "Kai Bennett",
+                messages: [
+                    { username: "Kai", body: "Are we still on for the 3pm review?" },
+                    { username: "You", body: "Yes — I'll bring the latest comps." }
+                ]
+            },
+            "user-serena": {
+                title: "Serena Park",
+                messages: [
+                    { username: "Serena", body: "I pushed a fix for the header spacing." },
+                    { username: "You", body: "Nice, I'll pull it in now." }
+                ]
+            }
+        };
+        const MOCK_STORAGE_KEY = "omexi_mock_threads";
+        const EXAMPLE_DM_CONTACTS = [
+            {
+                focusKey: "user-avery",
+                username: "avery",
+                discriminator: "0000",
+                displayName: "Avery Jordan",
+                statusText: "In a meeting",
+                allowMockFallback: true,
+                isExampleUser: true
+            },
+            {
+                focusKey: "user-mina",
+                username: "mina",
+                discriminator: "0000",
+                displayName: "Mina Roy",
+                statusText: "Reviewing drafts",
+                allowMockFallback: true,
+                isExampleUser: true
+            },
+            {
+                focusKey: "user-kai",
+                username: "kai",
+                discriminator: "0000",
+                displayName: "Kai Bennett",
+                statusText: "Back in 10",
+                allowMockFallback: true,
+                isExampleUser: true
+            },
+            {
+                focusKey: "user-serena",
+                username: "serena",
+                discriminator: "0000",
+                displayName: "Serena Park",
+                statusText: "Available",
+                allowMockFallback: true,
+                isExampleUser: true
+            }
+        ];
+        const EXAMPLE_DM_FOCUS_KEYS = new Set(EXAMPLE_DM_CONTACTS.map((contact) => contact.focusKey));
+        const api = window.omexiApi;
+        const dmPanel = document.querySelector(".dm-panel");
+        const dmTitleLabels = document.querySelectorAll("[data-dm-title]");
+        const dmThreads = document.querySelectorAll(".dm-thread");
+        const dmNavButtons = document.querySelectorAll(".dm-nav [data-dm-focus]");
+        const dmUserList = document.querySelector("[data-dm-user-list]");
+        const dmInput = document.querySelector(".dm-input");
+        const dmInputField = dmInput ? dmInput.querySelector("textarea, input") : null;
+        const dmSendButton = dmInput ? dmInput.querySelector("button") : null;
+        const profileModal = document.querySelector("[data-profile-modal]");
+        const profileModalCard = profileModal ? profileModal.querySelector(".profile-modal-card") : null;
+        const profileModalName = profileModal ? profileModal.querySelector("[data-profile-name]") : null;
+        const profileModalStatus = profileModal ? profileModal.querySelector("[data-profile-status]") : null;
+        const profileModalBio = profileModal ? profileModal.querySelector("[data-profile-bio]") : null;
+        const profileModalTabs = profileModal ? profileModal.querySelectorAll("[data-profile-tab]") : [];
+        const profileModalPanels = profileModal ? profileModal.querySelectorAll("[data-profile-panel]") : [];
+        const profileModalClose = profileModal ? profileModal.querySelector("[data-profile-close]") : null;
+        const friendsTabs = document.querySelectorAll("[data-friends-tab]");
+        const groupsSearch = document.querySelector(".groups-search");
+        const groupAddButtons = document.querySelectorAll("[data-group-add]");
+        const groupModal = document.querySelector("[data-group-modal]");
+        const groupModalClose = groupModal ? groupModal.querySelector("[data-group-close]") : null;
+        const groupCreateButtons = document.querySelectorAll("[data-group-create]");
+        const groupJoinButtons = document.querySelectorAll("[data-group-join]");
+        const groupJoinModal = document.querySelector("[data-group-join-modal]");
+        const groupJoinClose = groupJoinModal ? groupJoinModal.querySelector("[data-group-join-close]") : null;
+        const groupCreateModal = document.querySelector("[data-group-create-modal]");
+        const groupCreateClose = groupCreateModal ? groupCreateModal.querySelector("[data-group-create-close]") : null;
+        const groupJoinSubmit = groupJoinModal ? groupJoinModal.querySelector("[data-group-join-submit]") : null;
+        const groupCreateSubmit = groupCreateModal ? groupCreateModal.querySelector("[data-group-create-submit]") : null;
+        const groupJoinInput = groupJoinModal ? groupJoinModal.querySelector(".group-modal-input") : null;
+        const groupCreateInput = groupCreateModal ? groupCreateModal.querySelector(".group-modal-input") : null;
+        const groupsPanel = document.querySelector("[data-groups-panel]");
+        const groupsGrid = document.querySelector("[data-groups-grid]");
+        const groupsEmpty = document.querySelector("[data-groups-empty]");
+        const groupsFavoritesGrid = document.querySelector("[data-groups-favorites]");
+        const groupsFavoritesEmpty = document.querySelector("[data-groups-favorites-empty]");
+        const groupsLoading = document.querySelector("[data-groups-loading]");
+        const groupsBackButton = document.querySelector("[data-groups-back]");
+        const groupsInviteButton = document.querySelector("[data-groups-invite]");
+        const groupsSettingsButton = document.querySelector("[data-groups-settings]");
+        const groupSettingsModal = document.querySelector("[data-group-settings-modal]");
+        const groupSettingsClose = groupSettingsModal ? groupSettingsModal.querySelector("[data-group-settings-close]") : null;
+        const groupSettingsTabs = groupSettingsModal ? groupSettingsModal.querySelectorAll("[data-group-settings-tab]") : [];
+        const groupSettingsPanels = groupSettingsModal ? groupSettingsModal.querySelectorAll("[data-group-settings-panel]") : [];
+        const groupMediaModal = document.querySelector("[data-group-media-modal]");
+        const groupMediaClose = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-close]") : null;
+        const groupMediaTabs = groupMediaModal ? groupMediaModal.querySelectorAll("[data-group-media-tab]") : [];
+        const groupMediaPanels = groupMediaModal ? groupMediaModal.querySelectorAll("[data-group-media-panel]") : [];
+        const groupMediaTitle = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-title]") : null;
+        const groupMediaFrame = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-frame]") : null;
+        const groupMediaPreview = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-preview]") : null;
+        const groupMediaPreviewLabel = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-preview-label]") : null;
+        const groupMediaFile = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-file]") : null;
+        const groupMediaLink = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-link]") : null;
+        const groupMediaLoad = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-load]") : null;
+        const groupMediaDropzone = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-dropzone]") : null;
+        const groupMediaCrop = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-crop]") : null;
+        const groupMediaCropToggle = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-crop-toggle]") : null;
+        const groupMediaCropApply = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-crop-apply]") : null;
+        const groupMediaApply = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-apply]") : null;
+        const groupMediaTriggers = document.querySelectorAll("[data-group-media-open]");
+        const groupPreviewBanner = document.querySelector("[data-group-preview-banner]");
+        const groupPreviewBody = document.querySelector(".group-preview-body");
+        const groupPreviewIcon = document.querySelector("[data-group-preview-icon]");
+        const groupPreviewThumbBanner = document.querySelector("[data-group-preview-thumb-banner]");
+        const groupPreviewThumbIcon = document.querySelector("[data-group-preview-thumb-icon]");
+        const groupSettingsNamePreview = document.querySelector("[data-group-settings-name-preview]");
+        const groupSettingsMembersPreview = document.querySelector("[data-group-settings-members-preview]");
+        const groupSettingsNameInput = document.querySelector("[data-group-settings-name-input]");
+        const groupSettingsNameApply = document.querySelector(".group-settings-apply");
+        const groupLayoutModal = document.querySelector("[data-group-layout-modal]");
+        const groupLayoutClose = groupLayoutModal ? groupLayoutModal.querySelector("[data-group-layout-close]") : null;
+        const groupLayoutApply = groupLayoutModal ? groupLayoutModal.querySelector("[data-group-layout-apply]") : null;
+        const groupLayoutReset = groupLayoutModal ? groupLayoutModal.querySelector("[data-group-layout-reset]") : null;
+        const groupLayoutOpenButtons = document.querySelectorAll("[data-group-layout-open]");
+        const groupLayoutCanvas = groupLayoutModal ? groupLayoutModal.querySelector("[data-group-layout-canvas]") : null;
+        const groupLayoutGuides = groupLayoutModal ? groupLayoutModal.querySelector("[data-group-layout-guides]") : null;
+        const groupLayoutItems = groupLayoutModal ? groupLayoutModal.querySelectorAll("[data-layout-item]") : [];
+        const groupLayoutSelection = groupLayoutModal ? groupLayoutModal.querySelector("[data-group-layout-selection]") : null;
+        const groupLayoutHandles = groupLayoutModal ? groupLayoutModal.querySelectorAll("[data-group-layout-handle]") : [];
+        const groupLayoutModeButtons = groupLayoutModal ? groupLayoutModal.querySelectorAll("[data-group-layout-mode]") : [];
+        const groupLayoutColorStart = groupLayoutModal ? groupLayoutModal.querySelector("[data-group-layout-color-start]") : null;
+        const groupLayoutColorEnd = groupLayoutModal ? groupLayoutModal.querySelector("[data-group-layout-color-end]") : null;
+        const groupLayoutColorEndWrap = groupLayoutModal
+            ? groupLayoutModal.querySelector("[data-group-layout-color-end-wrap]")
+            : null;
+        const toast = document.querySelector("[data-toast]");
+        const groupsOnlineList = document.querySelector("[data-groups-members-online]");
+        const groupsOfflineList = document.querySelector("[data-groups-members-offline]");
+        const groupsOnlineEmpty = document.querySelector("[data-groups-online-empty]");
+        const groupsOfflineEmpty = document.querySelector("[data-groups-offline-empty]");
+        const friendsTabPanels = document.querySelectorAll("[data-friends-panel-view]");
+
+        let myUserId = null;
+        let myUsername = "you";
+        let myName = "You";
+        let myDiscriminator = "0000";
+        let currentFriends = [];
+        let currentFocus = "";
+        let currentChannelId = null;
+        let currentMockKey = "";
+        let currentMessages = [];
+        let notesMessages = [];
+        let groupsList = [];
+        let activeGroup = null;
+        let groupMediaPreviewUrl = "";
+        let groupMediaKind = "banner";
+        let groupMediaCropActive = false;
+        let groupMediaCropBox = { x: 0, y: 0, w: 0, h: 0 };
+        let groupMediaCropDrag = null;
+        const groupMediaAssets = new Map();
+        let groupLayoutDraft = null;
+        let groupLayoutDrag = null;
+        let groupLayoutResize = null;
+        let groupLayoutSelectedKey = null;
+        let groupLayoutDirty = false;
+        let groupLayoutSized = false;
+        let groupLayoutBaseline = null;
+        const GROUP_ACTIVE_KEY = "omexi_group_active";
+        let socket = null;
+        let subscribedChannelId = null;
+        let pendingChannelId = null;
+
+        const setTitle = (title) => {
+            dmTitleLabels.forEach((label) => {
+                label.textContent = title;
+            });
+        };
+
+        const normalizePublicUsername = (value) =>
+            String(value || "")
+                .trim()
+                .toLowerCase()
+                .replace(/[^a-z0-9_.-]+/g, "");
+
+        const normalizeIdentityDiscriminator = (value) => {
+            const digits = String(value || "").replace(/\D/g, "").slice(0, 4);
+            return digits.length === 4 ? digits : "0000";
+        };
+
+        const canAccessExampleUsers = () =>
+            normalizePublicUsername(myUsername) === "zimble" &&
+            normalizeIdentityDiscriminator(myDiscriminator) === "0000";
+
+        const isExampleDmFocus = (value) => EXAMPLE_DM_FOCUS_KEYS.has(String(value || "").trim());
+
+        const normalizeDmFriendContact = (rawFriend) => {
+            if (!rawFriend || typeof rawFriend !== "object") {
+                return null;
+            }
+            const username = String(rawFriend.username || rawFriend.public_username || "").trim().toLowerCase();
+            const displayName = String(rawFriend.display_name || rawFriend.displayName || username || "User").trim();
+            if (!username) {
+                return null;
+            }
+            return {
+                focusKey: `friend:${username}#${normalizeIdentityDiscriminator(rawFriend.discriminator)}`,
+                username,
+                discriminator: normalizeIdentityDiscriminator(rawFriend.discriminator),
+                displayName: displayName || username,
+                statusText: String(rawFriend.status_text || rawFriend.statusText || "").trim(),
+                allowMockFallback: false,
+                isExampleUser: false
+            };
+        };
+
+        const getRenderableDmContacts = () => {
+            const exampleContacts = canAccessExampleUsers() ? EXAMPLE_DM_CONTACTS : [];
+            return {
+                exampleContacts,
+                friendContacts: currentFriends
+            };
+        };
+
+        const buildDmUserButtonMarkup = (contact) => {
+            const focusKey = String(contact?.focusKey || "").trim();
+            const username = String(contact?.username || "").trim();
+            if (!focusKey || !username) {
+                return "";
+            }
+            const displayName = String(contact?.displayName || username).trim() || "User";
+            const statusText = String(contact?.statusText || "").trim() || "No status set.";
+            const isActive = currentFocus === focusKey;
+            return `
+                <button
+                    class="dm-user${isActive ? " is-active" : ""}"
+                    type="button"
+                    data-dm-user-button
+                    data-dm-focus="${escapeHtml(focusKey)}"
+                    data-username="${escapeHtml(username)}"
+                    data-discriminator="${escapeHtml(contact.discriminator || "0000")}"
+                    data-display-name="${escapeHtml(displayName)}"
+                    data-status-text="${escapeHtml(statusText)}"
+                    ${contact.allowMockFallback ? 'data-allow-mock-fallback="true"' : ""}
+                    ${contact.isExampleUser ? 'data-example-user="true"' : ""}
+                    ${isActive ? 'aria-current="page"' : ""}
+                >
+                    <span class="dm-user-avatar-mini" aria-hidden="true"></span>
+                    <span class="dm-user-info">
+                        <span class="dm-user-label">${escapeHtml(displayName)}</span>
+                        <span class="dm-user-status">${escapeHtml(statusText)}</span>
+                    </span>
+                </button>
+            `;
+        };
+
+        const getDmUserButtons = () =>
+            dmUserList ? Array.from(dmUserList.querySelectorAll("[data-dm-user-button]")) : [];
+
+        const findDmUserButtonByFocus = (value) =>
+            getDmUserButtons().find((button) => button.getAttribute("data-dm-focus") === String(value || "")) || null;
+
+        const renderDmUserList = () => {
+            if (!dmUserList) {
+                return;
+            }
+            const { exampleContacts, friendContacts } = getRenderableDmContacts();
+            const sections = [];
+            if (exampleContacts.length) {
+                sections.push(exampleContacts.map((contact) => buildDmUserButtonMarkup(contact)).join(""));
+            }
+            if (exampleContacts.length && friendContacts.length) {
+                sections.push('<div class="dm-user-divider dm-subdivider" aria-hidden="true"></div>');
+            }
+            if (friendContacts.length) {
+                sections.push(friendContacts.map((contact) => buildDmUserButtonMarkup(contact)).join(""));
+            }
+            if (!sections.length) {
+                sections.push('<p class="dm-user-empty">No direct messages yet.</p>');
+            }
+            dmUserList.innerHTML = sections.join("");
+        };
+
+        const loadDmUserList = async () => {
+            if (!api) {
+                currentFriends = [];
+                renderDmUserList();
+                return;
+            }
+            try {
+                const result = await api.getFriends();
+                currentFriends = Array.isArray(result?.friends)
+                    ? result.friends.map((friend) => normalizeDmFriendContact(friend)).filter(Boolean)
+                    : [];
+            } catch (error) {
+                currentFriends = [];
+            }
+            renderDmUserList();
+            if (!currentFocus) {
+                const savedFocus = localStorage.getItem("omexi_dm_focus") || "";
+                const savedButton = savedFocus ? findDmUserButtonByFocus(savedFocus) : null;
+                const fallbackButton = getDmUserButtons()[0] || null;
+                const initialButton = savedButton || fallbackButton;
+                if (initialButton) {
+                    void openDm(initialButton);
+                }
+            }
+        };
+
+        const clearThread = () => {
+            renderMessages([]);
+        };
+
+        const resetDmInput = () => {
+            if (!dmInputField) {
+                return;
+            }
+            dmInputField.value = "";
+            if (dmInputField.tagName.toLowerCase() === "textarea") {
+                dmInputField.style.height = "auto";
+            }
+        };
+
+        const setFriendsTab = (value) => {
+            friendsTabs.forEach((tab) => {
+                tab.classList.toggle("is-active", tab.getAttribute("data-friends-tab") === value);
+            });
+            friendsTabPanels.forEach((panel) => {
+                panel.classList.toggle("is-active", panel.getAttribute("data-friends-panel-view") === value);
+            });
+        };
+
+        const applyGroupsSearch = (rawQuery) => {
+            const query = rawQuery.trim().toLowerCase();
+            const cards = document.querySelectorAll("[data-groups-panel] .groups-card[data-group-name]");
+            cards.forEach((card) => {
+                if (!query) {
+                    card.classList.remove("is-hidden");
+                    return;
+                }
+                const name = card.getAttribute("data-group-name")?.toLowerCase() || "";
+                card.classList.toggle("is-hidden", !name.includes(query));
+            });
+        };
+
+        const applyGroupCardLayouts = () => {
+            if (!groupsGrid) {
+                return;
+            }
+            const cards = Array.from(groupsGrid.querySelectorAll(".groups-card"));
+            cards.forEach((card) => {
+                const groupId = card.getAttribute("data-group-id");
+                const group = groupsList.find((entry) => String(entry.id) === String(groupId));
+                if (!group) {
+                    return;
+                }
+                        const state = getGroupMediaState(group);
+                        if (!state) {
+                            return;
+                        }
+                        const body = card.querySelector(".groups-card-body");
+                        const baseSize = {
+                            width: state.layout.baseWidth || body.getBoundingClientRect().width,
+                            height: state.layout.baseHeight || body.getBoundingClientRect().height
+                        };
+                        const clamped = clampLayoutSafeAreas(state.layout, baseSize, "display");
+                        applyLayoutToContainer(body, clamped, {
+                            icon: card.querySelector(".groups-card-icon"),
+                            name: card.querySelector(".groups-card-name"),
+                            members: card.querySelector(".groups-card-meta"),
+                            invite: card.querySelector(".groups-card-invite")
+                        });
+            });
+        };
+
+        const renderGroups = (groups) => {
+            groupsList = groups;
+            if (groupsGrid) {
+                if (!groups.length) {
+                    groupsGrid.innerHTML = "";
+                } else {
+                    groupsGrid.innerHTML = groups
+                        .map((group) => {
+                        const state = getGroupMediaState(group);
+                        const bannerStyle = state ? ` style="${getBannerStyleString(state)}"` : "";
+                        const iconBg = state?.iconUrl ? `background-image: url('${state.iconUrl}');` : "";
+                        const baseSize = state
+                            ? {
+                                  width: state.layout.baseWidth || 1,
+                                  height: state.layout.baseHeight || 1
+                              }
+                            : null;
+                        const clampedLayout = state ? clampLayoutSafeAreas(state.layout, baseSize, "display") : null;
+                        const iconPos = clampedLayout ? getLayoutStyleString(clampedLayout.icon) : "";
+                        const namePos = clampedLayout ? getLayoutStyleString(clampedLayout.name) : "";
+                        const membersPos = clampedLayout ? getLayoutStyleString(clampedLayout.members) : "";
+                        const invitePos = clampedLayout ? getLayoutStyleString(clampedLayout.invite) : "";
+                        return `
+                    <div class="groups-card" role="button" tabindex="0" data-group-id="${group.id}" data-group-name="${group.name}" data-group-invite="${group.invite_code || ""}" data-group-channel="${group.channel_id || ""}">
+                        <div class="groups-card-banner"${bannerStyle}></div>
+                        <div class="groups-card-body">
+                            <div class="groups-card-icon" aria-hidden="true"${iconPos || iconBg ? ` style="${iconPos} ${iconBg}"` : ""}></div>
+                                <p class="groups-card-name"${namePos ? ` style="${namePos}"` : ""}>${group.name}</p>
+                                <p class="groups-card-meta"${membersPos ? ` style="${membersPos}"` : ""}>${group.member_count || 0} ${group.member_count === 1 ? "member" : "members"}</p>
+                                <button class="groups-card-invite" type="button"${invitePos ? ` style="${invitePos}"` : ""}>Get invitation</button>
+                            </div>
+                        </div>
+                    `;
+                        })
+                        .join("");
+                    requestAnimationFrame(() => {
+                        applyGroupCardLayouts();
+                    });
+                }
+            }
+            if (groupsEmpty) {
+                groupsEmpty.style.display = groups.length ? "none" : "block";
+            }
+            if (groupsFavoritesGrid) {
+                groupsFavoritesGrid.innerHTML = "";
+            }
+            if (groupsFavoritesEmpty) {
+                groupsFavoritesEmpty.style.display = "block";
+            }
+            applyGroupsSearch(groupsSearch ? groupsSearch.value || "" : "");
+        };
+
+        const setGroupsLoading = (isLoading) => {
+            const nextValue = Boolean(isLoading);
+            if (groupsLoading) {
+                groupsLoading.hidden = !nextValue;
+            }
+            if (!groupsPanel) {
+                return;
+            }
+            groupsPanel.classList.toggle("is-loading", nextValue);
+            groupsPanel.setAttribute("aria-busy", nextValue ? "true" : "false");
+            if (!nextValue) {
+                return;
+            }
+            if (!groupsList.length) {
+                if (groupsGrid) {
+                    groupsGrid.innerHTML = "";
+                }
+                if (groupsFavoritesGrid) {
+                    groupsFavoritesGrid.innerHTML = "";
+                }
+            }
+            if (groupsEmpty) {
+                groupsEmpty.style.display = "none";
+            }
+            if (groupsFavoritesEmpty) {
+                groupsFavoritesEmpty.style.display = "none";
+            }
+        };
+
+        const loadGroups = async () => {
+            if (!api) {
+                setGroupsLoading(false);
+                renderGroups([]);
+                return;
+            }
+            setGroupsLoading(true);
+            try {
+                const result = await api.getGroups();
+                groupsList = result?.groups || [];
+                const didReset = await maybeResetGroupLayouts();
+                if (!didReset) {
+                    renderGroups(groupsList);
+                }
+            } catch (error) {
+                renderGroups([]);
+            } finally {
+                setGroupsLoading(false);
+            }
+        };
+
+        const showGroupInvite = async (group) => {
+            const code = group?.invite_code;
+            if (!code) {
+                return;
+            }
+            if (navigator.clipboard?.writeText) {
+                try {
+                    await navigator.clipboard.writeText(code);
+                    return;
+                } catch (error) {
+                    // fallback below
+                }
+            }
+            window.prompt("Group invite code:", code);
+        };
+
+        const getGroupById = (id) => groupsList.find((group) => String(group.id) === String(id));
+
+        const renderGroupMembers = (members) => {
+            const online = members.filter((member) => member.is_online);
+            const offline = members.filter((member) => !member.is_online);
+
+            if (groupsOnlineList) {
+                groupsOnlineList.innerHTML = online
+                    .map(
+                        (member) => `
+                    <div class="groups-member">
+                        <span class="dm-user-avatar-mini" aria-hidden="true"></span>
+                        <div class="groups-member-body">
+                            <p class="groups-member-name">${member.username}#${member.discriminator || "0000"}</p>
+                            <p class="groups-member-status">${member.status_text || "Online"}</p>
+                        </div>
+                    </div>
+                `
+                    )
+                    .join("");
+            }
+            if (groupsOfflineList) {
+                groupsOfflineList.innerHTML = offline
+                    .map(
+                        (member) => `
+                    <div class="groups-member is-offline">
+                        <span class="dm-user-avatar-mini" aria-hidden="true"></span>
+                        <div class="groups-member-body">
+                            <p class="groups-member-name">${member.username}#${member.discriminator || "0000"}</p>
+                            <p class="groups-member-status">${member.status_text || "Offline"}</p>
+                        </div>
+                    </div>
+                `
+                    )
+                    .join("");
+            }
+            if (groupsOnlineEmpty) {
+                groupsOnlineEmpty.style.display = online.length ? "none" : "block";
+            }
+            if (groupsOfflineEmpty) {
+                groupsOfflineEmpty.style.display = offline.length ? "none" : "block";
+            }
+        };
+
+        const loadGroupMembers = async (groupId) => {
+            if (!api || !groupId) {
+                renderGroupMembers([]);
+                return;
+            }
+            try {
+                const result = await api.getGroupMembers(groupId);
+                renderGroupMembers(result?.members || []);
+            } catch (error) {
+                renderGroupMembers([]);
+            }
+        };
+
+        const openFriends = () => {
+            resetDmInput();
+            closeGroups();
+            currentFocus = FRIENDS_KEY;
+            currentChannelId = null;
+            currentMessages = [];
+            currentMockKey = "";
+            setTitle("Friends");
+            if (dmPanel) {
+                dmPanel.classList.add("is-friends");
+            }
+            setFriendsTab("online");
+        };
+
+        const closeFriends = () => {
+            if (dmPanel) {
+                dmPanel.classList.remove("is-friends");
+            }
+        };
+
+        const openGroups = async () => {
+            resetDmInput();
+            closeFriends();
+            unsubscribeFromChannel();
+            currentFocus = GROUPS_KEY;
+            currentChannelId = null;
+            currentMessages = [];
+            currentMockKey = "";
+            activeGroup = null;
+            setTitle("Groups");
+            renderGroupMembers([]);
+            if (dmPanel) {
+                dmPanel.classList.add("is-groups");
+                dmPanel.classList.remove("is-groups-chat");
+            }
+            await loadGroups();
+            if (groupsSearch) {
+                applyGroupsSearch(groupsSearch.value || "");
+            }
+            requestAnimationFrame(() => {
+                applyGroupCardLayouts();
+            });
+        };
+
+        const closeGroups = () => {
+            if (dmPanel) {
+                dmPanel.classList.remove("is-groups");
+                dmPanel.classList.remove("is-groups-chat");
+            }
+        };
+
+        const openGroupChat = async (group) => {
+            if (!group) {
+                return;
+            }
+            activeGroup = group;
+            currentFocus = GROUPS_KEY;
+            currentChannelId = group.channel_id || null;
+            currentMessages = [];
+            currentMockKey = "";
+            setTitle(group.name);
+            localStorage.setItem(GROUP_ACTIVE_KEY, String(group.id));
+            if (dmPanel) {
+                dmPanel.classList.add("is-groups");
+                dmPanel.classList.add("is-groups-chat");
+            }
+            await loadGroupMembers(group.id);
+            if (!currentChannelId) {
+                return;
+            }
+            await loadChannelMessages(currentChannelId);
+            subscribeToChannel(currentChannelId);
+        };
+
+        const showGroupsList = () => {
+            activeGroup = null;
+            currentChannelId = null;
+            currentMessages = [];
+            setTitle("Groups");
+            unsubscribeFromChannel();
+            localStorage.removeItem(GROUP_ACTIVE_KEY);
+            if (dmPanel) {
+                dmPanel.classList.remove("is-groups-chat");
+            }
+            renderGroupMembers([]);
+        };
+
+        const handleGroupCreate = async () => {
+            if (!api || !groupCreateInput) {
+                return;
+            }
+            const name = groupCreateInput.value.trim();
+            if (!name) {
+                return;
+            }
+            try {
+                const result = await api.createGroup({ name });
+                const group = result?.group;
+                closeGroupCreateModal();
+                groupCreateInput.value = "";
+                await loadGroups();
+                if (group) {
+                    openGroupChat(group);
+                }
+            } catch (error) {
+                return;
+            }
+        };
+
+        const handleGroupJoin = async () => {
+            if (!api || !groupJoinInput) {
+                return;
+            }
+            const inviteCode = groupJoinInput.value.trim();
+            if (!inviteCode) {
+                return;
+            }
+            try {
+                const result = await api.joinGroup({ invite_code: inviteCode });
+                const group = result?.group;
+                closeGroupJoinModal();
+                groupJoinInput.value = "";
+                await loadGroups();
+                if (group) {
+                    openGroupChat(group);
+                }
+            } catch (error) {
+                return;
+            }
+        };
+
+        const formatTimestamp = (value) => {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) {
+                return "";
+            }
+            return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        };
+
+        const formatHandle = (name, discriminator) => {
+            if (!name) {
+                return `User#${discriminator || "0000"}`;
+            }
+            if (name.includes("#")) {
+                return name;
+            }
+            return `${name}#${discriminator || "0000"}`;
+        };
+
+        const setProfileTab = (value) => {
+            profileModalTabs.forEach((tab) => {
+                tab.classList.toggle("is-active", tab.getAttribute("data-profile-tab") === value);
+            });
+            profileModalPanels.forEach((panel) => {
+                panel.classList.toggle("is-active", panel.getAttribute("data-profile-panel") === value);
+            });
+        };
+
+        const openProfileModal = (name, userId) => {
+            if (!profileModal || !profileModalCard) {
+                return;
+            }
+            const isSelf = (userId && userId === myUserId) || name === myName;
+            const entry = PROFILE_DIRECTORY[name] || {};
+            const displayName = entry.displayName || name || "User";
+            const status = entry.status || (isSelf ? "Online now" : "Available");
+            const bio = entry.bio || (isSelf ? "This is your profile card." : "No bio yet.");
+            const mutual = entry.mutual || {
+                servers: ["Design HQ"],
+                groups: ["Team Lounge"],
+                friends: ["Mina Roy"]
+            };
+
+            if (profileModalName) {
+                const handle = isSelf
+                    ? formatHandle(displayName, myDiscriminator)
+                    : formatHandle(displayName, entry.discriminator);
+                profileModalName.textContent = handle;
+            }
+            if (profileModalStatus) {
+                profileModalStatus.textContent = status;
+            }
+            if (profileModalBio) {
+                profileModalBio.textContent = bio;
+            }
+            profileModalPanels.forEach((panel) => {
+                const type = panel.getAttribute("data-profile-panel");
+                if (!type || !mutual[type]) {
+                    return;
+                }
+                const list = mutual[type];
+                panel.textContent = list.length ? list.join(", ") : `No mutual ${type} yet.`;
+            });
+
+            profileModalCard.classList.toggle("is-self", isSelf);
+            setProfileTab("servers");
+            profileModal.classList.add("is-open");
+            profileModal.setAttribute("aria-hidden", "false");
+        };
+
+        const closeProfileModal = () => {
+            if (!profileModal) {
+                return;
+            }
+            profileModal.classList.remove("is-open");
+            profileModal.setAttribute("aria-hidden", "true");
+        };
+
+        const openGroupModal = () => {
+            if (!groupModal) {
+                return;
+            }
+            groupModal.classList.add("is-open");
+            groupModal.setAttribute("aria-hidden", "false");
+        };
+
+        const closeGroupModal = () => {
+            if (!groupModal) {
+                return;
+            }
+            groupModal.classList.remove("is-open");
+            groupModal.setAttribute("aria-hidden", "true");
+        };
+
+        const openGroupJoinModal = () => {
+            if (!groupJoinModal) {
+                return;
+            }
+            closeGroupModal();
+            groupJoinModal.classList.add("is-open");
+            groupJoinModal.setAttribute("aria-hidden", "false");
+            if (groupJoinInput) {
+                groupJoinInput.value = "";
+                groupJoinInput.focus();
+            }
+        };
+
+        const closeGroupJoinModal = () => {
+            if (!groupJoinModal) {
+                return;
+            }
+            groupJoinModal.classList.remove("is-open");
+            groupJoinModal.setAttribute("aria-hidden", "true");
+        };
+
+        const openGroupCreateModal = () => {
+            if (!groupCreateModal) {
+                return;
+            }
+            closeGroupModal();
+            groupCreateModal.classList.add("is-open");
+            groupCreateModal.setAttribute("aria-hidden", "false");
+            if (groupCreateInput) {
+                groupCreateInput.value = "";
+                groupCreateInput.focus();
+            }
+        };
+
+        const closeGroupCreateModal = () => {
+            if (!groupCreateModal) {
+                return;
+            }
+            groupCreateModal.classList.remove("is-open");
+            groupCreateModal.setAttribute("aria-hidden", "true");
+        };
+
+        const setGroupSettingsTab = (value) => {
+            groupSettingsTabs.forEach((tab) => {
+                tab.classList.toggle("is-active", tab.getAttribute("data-group-settings-tab") === value);
+            });
+            groupSettingsPanels.forEach((panel) => {
+                panel.classList.toggle("is-active", panel.getAttribute("data-group-settings-panel") === value);
+            });
+        };
+
+        const openGroupSettingsModal = () => {
+            if (!groupSettingsModal) {
+                return;
+            }
+            setGroupSettingsTab("overview");
+            groupSettingsModal.classList.add("is-open");
+            groupSettingsModal.setAttribute("aria-hidden", "false");
+            requestAnimationFrame(() => {
+                syncGroupSettingsPreview();
+            });
+        };
+
+        const closeGroupSettingsModal = () => {
+            if (!groupSettingsModal) {
+                return;
+            }
+            groupSettingsModal.classList.remove("is-open");
+            groupSettingsModal.setAttribute("aria-hidden", "true");
+        };
+
+        const defaultGroupLayout = () => ({
+            icon: { x: 0.015, y: 0.107, w: 0.108, h: 0.373 },
+            name: { x: 0.046, y: 0.333, w: 0.27, h: 0.173 },
+            members: { x: 0.046, y: 0.44, w: 0.185, h: 0.147 },
+            invite: { x: 0.138, y: 0.347, w: 0.292, h: 0.173 },
+            baseWidth: 0,
+            baseHeight: 0
+        });
+
+        const parseGroupLayout = (raw) => {
+            if (!raw) {
+                return defaultGroupLayout();
+            }
+            try {
+                const parsed = JSON.parse(raw);
+                const base = defaultGroupLayout();
+                return {
+                    icon: { ...base.icon, ...(parsed.icon || {}) },
+                    name: { ...base.name, ...(parsed.name || {}) },
+                    members: { ...base.members, ...(parsed.members || {}) },
+                    invite: { ...base.invite, ...(parsed.invite || {}) },
+                    baseWidth: parsed.baseWidth || base.baseWidth,
+                    baseHeight: parsed.baseHeight || base.baseHeight
+                };
+            } catch (error) {
+                return defaultGroupLayout();
+            }
+        };
+
+        const showToast = (message, variant) => {
+            if (!toast) {
+                return;
+            }
+            toast.textContent = message;
+            toast.classList.remove("is-success", "is-error", "is-visible");
+            toast.classList.add(variant === "error" ? "is-error" : "is-success");
+            requestAnimationFrame(() => {
+                toast.classList.add("is-visible");
+            });
+            const timeout = setTimeout(() => {
+                toast.classList.remove("is-visible");
+            }, 2600);
+            toast.onclick = () => {
+                clearTimeout(timeout);
+                toast.classList.remove("is-visible");
+            };
+        };
+
+        const hexToRgba = (hex, alpha) => {
+            const value = hex.replace("#", "");
+            if (value.length !== 6) {
+                return `rgba(247, 194, 154, ${alpha})`;
+            }
+            const r = parseInt(value.slice(0, 2), 16);
+            const g = parseInt(value.slice(2, 4), 16);
+            const b = parseInt(value.slice(4, 6), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        };
+
+        const setBannerBackground = (element, state) => {
+            if (!element || !state) {
+                return;
+            }
+            if (state.bannerUrl) {
+                const start = hexToRgba(state.gradientStart || "#f7c29a", 0.4);
+                const end = hexToRgba(state.gradientEnd || "#d87a52", 0.4);
+                const overlay =
+                    state.gradientMode === "solid"
+                        ? `linear-gradient(135deg, ${start}, ${start})`
+                        : `linear-gradient(135deg, ${start}, ${end})`;
+                element.style.backgroundImage = `${overlay}, url("${state.bannerUrl}")`;
+                element.style.backgroundBlendMode = "multiply";
+                element.style.backgroundSize = "cover";
+                element.style.backgroundPosition = "center";
+                element.style.backgroundRepeat = "no-repeat";
+                element.style.backgroundColor = "";
+                return;
+            }
+            if (state.gradientMode === "solid") {
+                element.style.backgroundImage = "none";
+                element.style.backgroundColor = state.gradientStart || "#f7c29a";
+                return;
+            }
+            const start = state.gradientStart || "#f7c29a";
+            const end = state.gradientEnd || "#d87a52";
+            element.style.backgroundImage = `linear-gradient(135deg, ${start}, ${end})`;
+            element.style.backgroundColor = "";
+        };
+
+        const setIconBackground = (element, url) => {
+            if (!element) {
+                return;
+            }
+            if (url) {
+                element.style.backgroundImage = `url("${url}")`;
+                element.style.backgroundSize = "cover";
+                element.style.backgroundPosition = "center";
+                element.style.backgroundRepeat = "no-repeat";
+            } else {
+                element.style.backgroundImage = "";
+            }
+        };
+
+        const getBannerStyleString = (state) => {
+            if (!state) {
+                return "";
+            }
+            if (state.bannerUrl) {
+                const start = hexToRgba(state.gradientStart || "#f7c29a", 0.4);
+                const end = hexToRgba(state.gradientEnd || "#d87a52", 0.4);
+                const overlay =
+                    state.gradientMode === "solid"
+                        ? `linear-gradient(135deg, ${start}, ${start})`
+                        : `linear-gradient(135deg, ${start}, ${end})`;
+                return `background-image: ${overlay}, url('${state.bannerUrl}'); background-blend-mode: multiply; background-size: cover; background-position: center; background-repeat: no-repeat;`;
+            }
+            if (state.gradientMode === "solid") {
+                return `background-image: none; background-color: ${state.gradientStart || "#f7c29a"};`;
+            }
+            const start = state.gradientStart || "#f7c29a";
+            const end = state.gradientEnd || "#d87a52";
+            return `background-image: linear-gradient(135deg, ${start}, ${end});`;
+        };
+
+        const getLayoutStyleString = (position) => {
+            if (!position) {
+                return "";
+            }
+            const isRatio = (value) => Number.isFinite(value) && value > 0 && value <= 1;
+            const left = isRatio(position.x) ? `${position.x * 100}%` : `${position.x}px`;
+            const top = isRatio(position.y) ? `${position.y * 100}%` : `${position.y}px`;
+            const width = Number.isFinite(position.w)
+                ? ` width: ${isRatio(position.w) ? position.w * 100 + "%" : position.w + "px"};`
+                : "";
+            const height = Number.isFinite(position.h)
+                ? ` height: ${isRatio(position.h) ? position.h * 100 + "%" : position.h + "px"};`
+                : "";
+            return `left: ${left}; top: ${top};${width}${height}`;
+        };
+
+        const applyLayoutPosition = (element, position) => {
+            if (!element || !position) {
+                return;
+            }
+            const isRatio = (value) => Number.isFinite(value) && value > 0 && value <= 1;
+            if (Number.isFinite(position.x)) {
+                element.style.left = isRatio(position.x) ? `${position.x * 100}%` : `${position.x}px`;
+            }
+            if (Number.isFinite(position.y)) {
+                element.style.top = isRatio(position.y) ? `${position.y * 100}%` : `${position.y}px`;
+            }
+            if (Number.isFinite(position.w)) {
+                element.style.width = isRatio(position.w) ? `${position.w * 100}%` : `${position.w}px`;
+            }
+            if (Number.isFinite(position.h)) {
+                element.style.height = isRatio(position.h) ? `${position.h * 100}%` : `${position.h}px`;
+            }
+        };
+
+        const clampValue = (value, min, max) => Math.min(Math.max(value, min), max);
+
+        const applyLayoutToContainer = (container, layout, elements, options = {}) => {
+            if (!container || !layout) {
+                return;
+            }
+            const rect = container.getBoundingClientRect();
+            if (!rect.width || !rect.height) {
+                return;
+            }
+            const mode = options.mode || "display";
+            const ratioDefaults = defaultGroupLayout();
+            const baseWidth = Number.isFinite(layout.baseWidth) && layout.baseWidth > 0 ? layout.baseWidth : rect.width;
+            const baseHeight =
+                Number.isFinite(layout.baseHeight) && layout.baseHeight > 0 ? layout.baseHeight : rect.height;
+            const scaleX = rect.width / baseWidth;
+            const scaleY = rect.height / baseHeight;
+            const gap = 10;
+            const leftPadding = 12;
+            const rightPadding = 12;
+            const normalizeValue = (value, axis) => {
+                if (!Number.isFinite(value)) {
+                    return 0;
+                }
+                if (value <= 1) {
+                    return value;
+                }
+                const base = axis === "x" ? baseWidth : baseHeight;
+                if (!base) {
+                    return 0;
+                }
+                return value / base;
+            };
+            const getRatioMin = (key, axis) => {
+                const fallback = ratioDefaults[key];
+                if (!fallback) {
+                    return 0;
+                }
+                return axis === "x" ? fallback.w : fallback.h;
+            };
+            const getPos = (key, axis) => {
+                const pos = layout[key] || {};
+                const ratio = normalizeValue(pos[axis], axis);
+                const total = axis === "x" ? rect.width : rect.height;
+                return ratio * total;
+            };
+            const getStableTextWidth = (element) => {
+                if (!element) {
+                    return 0;
+                }
+                const text = element.textContent || "";
+                if (element.dataset.baseText !== text) {
+                    element.dataset.baseText = text;
+                    delete element.dataset.baseWidth;
+                }
+                if (!element.dataset.baseWidth) {
+                    element.dataset.baseWidth = String(element.scrollWidth + 1);
+                }
+                const value = Number.parseFloat(element.dataset.baseWidth);
+                return Number.isFinite(value) ? value : element.scrollWidth;
+            };
+            const getSize = (key, element) => {
+                const pos = layout[key] || {};
+                const min = getLayoutMinSize(key);
+                const rawWidthRatio = normalizeValue(pos.w, "x");
+                const rawHeightRatio = normalizeValue(pos.h, "y");
+                const fallbackWidth = key === "icon" ? element?.offsetWidth || min.w : getStableTextWidth(element) || min.w;
+                const rawWidth = rawWidthRatio ? rawWidthRatio * rect.width : fallbackWidth;
+                const rawHeight = rawHeightRatio ? rawHeightRatio * rect.height : element?.offsetHeight || min.h;
+                const contentWidth = key === "icon" || mode === "editor" ? 0 : getStableTextWidth(element);
+                const width = Math.max(rawWidth, contentWidth);
+                const height = rawHeight;
+                const minWidth = rawWidthRatio ? getRatioMin(key, "x") * rect.width : min.w;
+                const minHeight = rawHeightRatio ? getRatioMin(key, "y") * rect.height : min.h;
+                return {
+                    width: Math.max(width, minWidth),
+                    height: Math.max(height, minHeight)
+                };
+            };
+            const icon = elements.icon;
+            const name = elements.name;
+            const members = elements.members;
+            const invite = elements.invite;
+            const iconSize = getSize("icon", icon);
+            const inviteSize = getSize("invite", invite);
+            let iconLeft = clampValue(getPos("icon", "x"), 0, rect.width - iconSize.width);
+            let iconTop = clampValue(getPos("icon", "y"), 0, rect.height - iconSize.height);
+            let inviteLeft = clampValue(getPos("invite", "x"), 0, rect.width - inviteSize.width);
+            let inviteTop = clampValue(getPos("invite", "y"), 0, rect.height - inviteSize.height);
+            const contentStart = iconLeft + iconSize.width + gap;
+            const maxContentRight = rect.width - rightPadding;
+            if (mode === "display") {
+                iconLeft = clampValue(iconLeft, leftPadding, rect.width - rightPadding - iconSize.width);
+                iconTop = clampValue(iconTop, leftPadding, rect.height - rightPadding - iconSize.height);
+                inviteLeft = clampValue(inviteLeft, leftPadding, rect.width - rightPadding - inviteSize.width);
+                inviteTop = clampValue(inviteTop, leftPadding, rect.height - rightPadding - inviteSize.height);
+                inviteLeft = clampValue(inviteLeft, contentStart + gap, rect.width - rightPadding - inviteSize.width);
+            }
+            if (icon) {
+                icon.style.left = `${iconLeft}px`;
+                icon.style.top = `${iconTop}px`;
+                icon.style.width = `${iconSize.width}px`;
+                icon.style.height = `${iconSize.height}px`;
+            }
+            if (invite) {
+                invite.style.left = `${inviteLeft}px`;
+                invite.style.top = `${inviteTop}px`;
+                invite.style.width = `${inviteSize.width}px`;
+                invite.style.height = `${inviteSize.height}px`;
+            }
+            const applyText = (key, element) => {
+                if (!element) {
+                    return;
+                }
+                const size = getSize(key, element);
+                const desiredLeft = getPos(key, "x");
+                const desiredTop = clampValue(getPos(key, "y"), 0, rect.height - size.height);
+                let left = desiredLeft;
+                let width = size.width;
+                if (mode === "display") {
+                    const clampedTop = clampValue(
+                        getPos(key, "y"),
+                        leftPadding,
+                        rect.height - rightPadding - size.height
+                    );
+                    left = Math.max(desiredLeft, contentStart);
+                    if (left + width > maxContentRight) {
+                        left = Math.max(contentStart, maxContentRight - width);
+                    }
+                    element.style.top = `${clampedTop}px`;
+                } else {
+                    left = clampValue(left, 0, rect.width - width);
+                    element.style.top = `${desiredTop}px`;
+                }
+                element.style.left = `${left}px`;
+                element.style.width = `${width}px`;
+                element.style.height = `${size.height}px`;
+            };
+            applyText("name", name);
+            applyText("members", members);
+        };
+
+        const toRenderRect = (baseRect, containerRect, baseSize) => {
+            const scaleX = containerRect.width / baseSize.width;
+            const scaleY = containerRect.height / baseSize.height;
+            return {
+                x: baseRect.x * scaleX,
+                y: baseRect.y * scaleY,
+                w: baseRect.w * scaleX,
+                h: baseRect.h * scaleY
+            };
+        };
+
+        const toBaseRect = (renderRect, containerRect, baseSize) => {
+            const scaleX = containerRect.width / baseSize.width;
+            const scaleY = containerRect.height / baseSize.height;
+            return {
+                x: renderRect.x / scaleX,
+                y: renderRect.y / scaleY,
+                w: renderRect.w / scaleX,
+                h: renderRect.h / scaleY
+            };
+        };
+
+        const clampToBounds = (rect, baseSize) => ({
+            ...rect,
+            x: clampValue(rect.x, 0, Math.max(0, baseSize.width - rect.w)),
+            y: clampValue(rect.y, 0, Math.max(0, baseSize.height - rect.h))
+        });
+
+        const clampLayoutSafeAreas = (layout, baseSize, mode = "display") => {
+            const padding = mode === "editor" ? 0 : 12;
+            const gap = 10;
+            const toBaseValue = (value, axis) => {
+                if (!Number.isFinite(value)) {
+                    return 0;
+                }
+                if (value <= 1) {
+                    return value * (axis === "x" ? baseSize.width : baseSize.height);
+                }
+                return value;
+            };
+            const icon = {
+                ...layout.icon,
+                x: toBaseValue(layout.icon?.x, "x"),
+                y: toBaseValue(layout.icon?.y, "y"),
+                w: toBaseValue(layout.icon?.w, "x"),
+                h: toBaseValue(layout.icon?.h, "y")
+            };
+            const invite = {
+                ...layout.invite,
+                x: toBaseValue(layout.invite?.x, "x"),
+                y: toBaseValue(layout.invite?.y, "y"),
+                w: toBaseValue(layout.invite?.w, "x"),
+                h: toBaseValue(layout.invite?.h, "y")
+            };
+            icon.x = clampValue(icon.x, padding, Math.max(padding, baseSize.width - padding - icon.w));
+            icon.y = clampValue(icon.y, padding, Math.max(padding, baseSize.height - padding - icon.h));
+            const contentStart = icon.x + icon.w + gap;
+            invite.x = clampValue(invite.x, padding, Math.max(padding, baseSize.width - padding - invite.w));
+            invite.y = clampValue(invite.y, padding, Math.max(padding, baseSize.height - padding - invite.h));
+            if (mode === "display") {
+                invite.x = clampValue(invite.x, contentStart + gap, Math.max(padding, baseSize.width - padding - invite.w));
+            }
+            const clampText = (key) => {
+                const rect = {
+                    ...layout[key],
+                    x: toBaseValue(layout[key]?.x, "x"),
+                    y: toBaseValue(layout[key]?.y, "y"),
+                    w: toBaseValue(layout[key]?.w, "x"),
+                    h: toBaseValue(layout[key]?.h, "y")
+                };
+                rect.y = clampValue(rect.y, padding, Math.max(padding, baseSize.height - padding - rect.h));
+                rect.x = Math.max(rect.x, contentStart);
+                const maxRight = mode === "display" ? invite.x - gap : baseSize.width - padding;
+                if (rect.x + rect.w > maxRight) {
+                    rect.x = Math.max(contentStart, maxRight - rect.w);
+                }
+                rect.x = clampValue(rect.x, contentStart, Math.max(contentStart, baseSize.width - padding - rect.w));
+                return rect;
+            };
+            return {
+                ...layout,
+                icon,
+                invite,
+                name: clampText("name"),
+                members: clampText("members")
+            };
+        };
+
+        const normalizeLayoutRatios = (layout, rect) => {
+            if (!layout || !rect) {
+                return;
+            }
+            const baseWidth = rect.width;
+            const baseHeight = rect.height;
+            const normalizeValue = (value, axis) => {
+                if (!Number.isFinite(value)) {
+                    return 0;
+                }
+                if (value <= 1) {
+                    const base = axis === "x" ? baseWidth : baseHeight;
+                    return value * base;
+                }
+                return value;
+            };
+            ["icon", "name", "members", "invite"].forEach((key) => {
+                const pos = layout[key];
+                if (!pos) {
+                    return;
+                }
+                layout[key] = {
+                    x: normalizeValue(pos.x, "x"),
+                    y: normalizeValue(pos.y, "y"),
+                    w: normalizeValue(pos.w, "x"),
+                    h: normalizeValue(pos.h, "y")
+                };
+            });
+            layout.baseWidth = baseWidth;
+            layout.baseHeight = baseHeight;
+        };
+
+        const getGroupMediaState = (group) => {
+            const current = group || activeGroup;
+            if (!current) {
+                return null;
+            }
+            const key = String(current.id);
+            if (!groupMediaAssets.has(key)) {
+                const layout = parseGroupLayout(current.layout_json);
+                groupMediaAssets.set(key, {
+                    bannerUrl: current.banner_url || "",
+                    iconUrl: current.icon_url || "",
+                    layout,
+                    gradientMode: current.gradient_mode || "gradient",
+                    gradientStart: current.gradient_start || "#f7c29a",
+                    gradientEnd: current.gradient_end || "#d87a52"
+                });
+            }
+            const state = groupMediaAssets.get(key);
+            if (!state) {
+                return null;
+            }
+            if (current.banner_url && state.bannerUrl !== current.banner_url) {
+                state.bannerUrl = current.banner_url;
+            }
+            if (current.icon_url && state.iconUrl !== current.icon_url) {
+                state.iconUrl = current.icon_url;
+            }
+            if (current.layout_json) {
+                state.layout = parseGroupLayout(current.layout_json);
+            }
+            if (current.gradient_mode) {
+                state.gradientMode = current.gradient_mode;
+            }
+            if (current.gradient_start) {
+                state.gradientStart = current.gradient_start;
+            }
+            if (current.gradient_end) {
+                state.gradientEnd = current.gradient_end;
+            }
+            return state;
+        };
+
+        const applyGroupPreviewImage = (element, url) => {
+            if (!element) {
+                return;
+            }
+            if (url) {
+                element.style.backgroundImage = `url("${url}")`;
+                element.style.backgroundSize = "cover";
+                element.style.backgroundPosition = "center";
+            } else {
+                element.style.backgroundImage = "";
+            }
+        };
+
+        const syncGroupSettingsPreview = () => {
+            if (!activeGroup) {
+                return;
+            }
+            const state = getGroupMediaState();
+            if (groupSettingsNamePreview) {
+                groupSettingsNamePreview.textContent = activeGroup.name || "Group name";
+            }
+            if (groupSettingsNameInput) {
+                groupSettingsNameInput.value = activeGroup.name || "";
+            }
+            if (groupSettingsMembersPreview) {
+                const count = typeof activeGroup.member_count === "number" ? activeGroup.member_count : 0;
+                groupSettingsMembersPreview.textContent = `${count} ${count === 1 ? "member" : "members"}`;
+            }
+            if (state) {
+                setBannerBackground(groupPreviewBanner, state);
+                setBannerBackground(groupPreviewThumbBanner, state);
+                setIconBackground(groupPreviewIcon, state.iconUrl);
+                setIconBackground(groupPreviewThumbIcon, state.iconUrl);
+                const previewInvite = document.querySelector('[data-preview-item="invite"]');
+                if (groupPreviewBody) {
+                    const baseSize = {
+                        width: state.layout.baseWidth || groupPreviewBody.getBoundingClientRect().width,
+                        height: state.layout.baseHeight || groupPreviewBody.getBoundingClientRect().height
+                    };
+                    const clamped = clampLayoutSafeAreas(state.layout, baseSize, "display");
+                    applyLayoutToContainer(groupPreviewBody, clamped, {
+                        icon: groupPreviewIcon,
+                        name: groupSettingsNamePreview,
+                        members: groupSettingsMembersPreview,
+                        invite: previewInvite
+                    });
+                }
+            }
+        };
+
+        const applyGroupMediaUpdate = async () => {
+            const state = getGroupMediaState();
+            if (!state || !groupMediaPreviewUrl || !activeGroup) {
+                return;
+            }
+            const payload =
+                groupMediaKind === "icon"
+                    ? { icon_url: groupMediaPreviewUrl }
+                    : { banner_url: groupMediaPreviewUrl };
+            if (api) {
+                try {
+                    const result = await api.updateGroup(activeGroup.id, payload);
+                    if (result?.group) {
+                        activeGroup = result.group;
+                    }
+                } catch (error) {
+                    showToast(`Update failed${error?.message ? `: ${error.message}` : "."}`, "error");
+                    return;
+                }
+            } else {
+                if (groupMediaKind === "icon") {
+                    activeGroup.icon_url = groupMediaPreviewUrl;
+                } else {
+                    activeGroup.banner_url = groupMediaPreviewUrl;
+                }
+            }
+            if (groupMediaKind === "icon") {
+                state.iconUrl = groupMediaPreviewUrl;
+            } else {
+                state.bannerUrl = groupMediaPreviewUrl;
+            }
+            const existing = groupsList.find((group) => String(group.id) === String(activeGroup.id));
+            if (existing) {
+                Object.assign(existing, activeGroup);
+            }
+            syncGroupSettingsPreview();
+            renderGroups(groupsList);
+            showToast("Media updated.", "success");
+        };
+
+        const applyGroupNameUpdate = async () => {
+            if (!activeGroup || !groupSettingsNameInput) {
+                return;
+            }
+            const nextName = groupSettingsNameInput.value.trim();
+            if (!nextName) {
+                return;
+            }
+            if (api) {
+                try {
+                    const result = await api.updateGroup(activeGroup.id, { name: nextName });
+                    if (result?.group) {
+                        activeGroup = result.group;
+                    }
+                } catch (error) {
+                    showToast(`Name update failed${error?.message ? `: ${error.message}` : "."}`, "error");
+                    return;
+                }
+            } else {
+                activeGroup.name = nextName;
+            }
+            const existing = groupsList.find((group) => String(group.id) === String(activeGroup.id));
+            if (existing) {
+                Object.assign(existing, activeGroup);
+            }
+            setTitle(activeGroup.name);
+            renderGroups(groupsList);
+            syncGroupSettingsPreview();
+            showToast("Name updated.", "success");
+        };
+
+        const cloneLayout = (layout) => JSON.parse(JSON.stringify(layout));
+
+        const applyGroupLayoutDraft = () => {
+            if (!groupLayoutCanvas || !groupLayoutDraft) {
+                return;
+            }
+            if (!groupLayoutDraft.__normalized) {
+                const rect = groupLayoutCanvas.getBoundingClientRect();
+                if (rect.width && rect.height) {
+                    normalizeLayoutRatios(groupLayoutDraft, rect);
+                    groupLayoutDraft.__normalized = true;
+                }
+            }
+            const state = getGroupMediaState();
+            const bannerSource = state?.bannerUrl;
+            if (bannerSource) {
+                const start = hexToRgba(groupLayoutDraft.gradientStart || "#f7c29a", 0.4);
+                const end = hexToRgba(groupLayoutDraft.gradientEnd || "#d87a52", 0.4);
+                const overlay =
+                    groupLayoutDraft.gradientMode === "solid"
+                        ? `linear-gradient(135deg, ${start}, ${start})`
+                        : `linear-gradient(135deg, ${start}, ${end})`;
+                groupLayoutCanvas.style.backgroundImage = `${overlay}, url("${bannerSource}")`;
+                groupLayoutCanvas.style.backgroundBlendMode = "multiply";
+                groupLayoutCanvas.style.backgroundSize = "cover";
+                groupLayoutCanvas.style.backgroundPosition = "center";
+                groupLayoutCanvas.style.backgroundRepeat = "no-repeat";
+                groupLayoutCanvas.style.backgroundColor = "";
+            } else if (groupLayoutDraft.gradientMode === "solid") {
+                groupLayoutCanvas.style.backgroundImage = "none";
+                groupLayoutCanvas.style.backgroundColor = groupLayoutDraft.gradientStart || "#f7c29a";
+            } else {
+                const start = groupLayoutDraft.gradientStart || "#f7c29a";
+                const end = groupLayoutDraft.gradientEnd || "#d87a52";
+                groupLayoutCanvas.style.backgroundImage = `linear-gradient(135deg, ${start}, ${end})`;
+                groupLayoutCanvas.style.backgroundColor = "";
+            }
+            const layoutElements = {
+                icon: null,
+                name: null,
+                members: null,
+                invite: null
+            };
+            groupLayoutItems.forEach((item) => {
+                const key = item.getAttribute("data-layout-item");
+                if (!key) {
+                    return;
+                }
+                if (key === "icon" && state?.iconUrl) {
+                    item.style.backgroundImage = `url("${state.iconUrl}")`;
+                }
+                if (key === "name") {
+                    item.textContent = activeGroup?.name || "Group name";
+                }
+                if (key === "members") {
+                    const count = typeof activeGroup?.member_count === "number" ? activeGroup.member_count : 0;
+                    item.textContent = `${count} ${count === 1 ? "member" : "members"}`;
+                }
+                if (key === "invite") {
+                    item.textContent = "Get invitation";
+                }
+                layoutElements[key] = item;
+            });
+            const baseSize = {
+                width: groupLayoutDraft.baseWidth || groupLayoutCanvas.getBoundingClientRect().width,
+                height: groupLayoutDraft.baseHeight || groupLayoutCanvas.getBoundingClientRect().height
+            };
+            const clamped = clampLayoutSafeAreas(groupLayoutDraft, baseSize, "editor");
+            const layoutDraftRender = {
+                ...groupLayoutDraft,
+                ...clamped
+            };
+            applyLayoutToContainer(groupLayoutCanvas, layoutDraftRender, layoutElements, { mode: "editor" });
+            groupLayoutModeButtons.forEach((button) => {
+                button.classList.toggle(
+                    "is-active",
+                    button.getAttribute("data-group-layout-mode") === groupLayoutDraft.gradientMode
+                );
+            });
+            if (groupLayoutColorStart) {
+                groupLayoutColorStart.value = groupLayoutDraft.gradientStart || "#f7c29a";
+            }
+            if (groupLayoutColorEnd) {
+                groupLayoutColorEnd.value = groupLayoutDraft.gradientEnd || "#d87a52";
+            }
+            if (groupLayoutColorEndWrap) {
+                groupLayoutColorEndWrap.style.display = groupLayoutDraft.gradientMode === "gradient" ? "grid" : "none";
+            }
+            updateGroupLayoutSelection();
+        };
+
+        const openGroupLayoutModal = () => {
+            if (!groupLayoutModal) {
+                return;
+            }
+            setGroupLayoutSelection(null);
+            const state = getGroupMediaState();
+            groupLayoutDraft = {
+                layout: cloneLayout(state?.layout || defaultGroupLayout()),
+                gradientMode: state?.gradientMode || "gradient",
+                gradientStart: state?.gradientStart || "#f7c29a",
+                gradientEnd: state?.gradientEnd || "#d87a52"
+            };
+            groupLayoutDraft = {
+                ...groupLayoutDraft,
+                ...groupLayoutDraft.layout
+            };
+            groupLayoutDirty = false;
+            groupLayoutSized = false;
+            groupLayoutBaseline = {
+                layout: cloneLayout(state?.layout || defaultGroupLayout()),
+                gradientMode: groupLayoutDraft.gradientMode,
+                gradientStart: groupLayoutDraft.gradientStart,
+                gradientEnd: groupLayoutDraft.gradientEnd
+            };
+            groupLayoutModal.classList.add("is-open");
+            groupLayoutModal.setAttribute("aria-hidden", "false");
+            requestAnimationFrame(() => {
+                if (groupLayoutCanvas) {
+                    const rect = groupLayoutCanvas.getBoundingClientRect();
+                    if (rect.width && rect.height) {
+                        groupLayoutDraft.baseWidth = rect.width;
+                        groupLayoutDraft.baseHeight = rect.height;
+                        groupLayoutBaseline.layout.baseWidth = rect.width;
+                        groupLayoutBaseline.layout.baseHeight = rect.height;
+                    }
+                }
+                applyGroupLayoutDraft();
+            });
+        };
+
+        const closeGroupLayoutModal = () => {
+            if (!groupLayoutModal) {
+                return;
+            }
+            groupLayoutModal.classList.remove("is-open");
+            groupLayoutModal.setAttribute("aria-hidden", "true");
+            if (groupLayoutGuides) {
+                groupLayoutGuides.classList.remove("is-active");
+            }
+            setGroupLayoutSelection(null);
+            groupLayoutDrag = null;
+            groupLayoutResize = null;
+        };
+
+        const applyGroupLayoutUpdate = async () => {
+            if (!activeGroup || !groupLayoutDraft) {
+                return;
+            }
+            const state = getGroupMediaState();
+            if (!state) {
+                return;
+            }
+            const defaults = defaultGroupLayout();
+            const nextLayout = {
+                icon: groupLayoutDraft.icon || defaults.icon,
+                name: groupLayoutDraft.name || defaults.name,
+                members: groupLayoutDraft.members || defaults.members,
+                invite: groupLayoutDraft.invite || defaults.invite,
+                baseWidth: groupLayoutDraft.baseWidth || defaults.baseWidth,
+                baseHeight: groupLayoutDraft.baseHeight || defaults.baseHeight
+            };
+            const baseline =
+                groupLayoutBaseline ||
+                ({ layout: cloneLayout(state.layout || defaults), gradientMode: "", gradientStart: "", gradientEnd: "" });
+            const baselineLayout = {
+                icon: baseline.layout?.icon || defaults.icon,
+                name: baseline.layout?.name || defaults.name,
+                members: baseline.layout?.members || defaults.members,
+                invite: baseline.layout?.invite || defaults.invite,
+                baseWidth: baseline.layout?.baseWidth || defaults.baseWidth,
+                baseHeight: baseline.layout?.baseHeight || defaults.baseHeight
+            };
+            const layoutUnchanged =
+                JSON.stringify(baselineLayout) === JSON.stringify(nextLayout) &&
+                baseline.gradientMode === groupLayoutDraft.gradientMode &&
+                baseline.gradientStart === groupLayoutDraft.gradientStart &&
+                baseline.gradientEnd === groupLayoutDraft.gradientEnd;
+            if (!groupLayoutDirty && layoutUnchanged) {
+                closeGroupLayoutModal();
+                return;
+            }
+            const payload = {
+                layout_json: JSON.stringify(nextLayout),
+                gradient_mode: String(groupLayoutDraft.gradientMode || "gradient"),
+                gradient_start: String(groupLayoutDraft.gradientStart || "#f7c29a"),
+                gradient_end: String(groupLayoutDraft.gradientEnd || "#d87a52")
+            };
+            if (api) {
+                try {
+                    const result = await api.updateGroup(activeGroup.id, payload);
+                    if (result?.group) {
+                        activeGroup = result.group;
+                    }
+                } catch (error) {
+                    showToast(`Layout update failed${error?.message ? `: ${error.message}` : "."}`, "error");
+                    return;
+                }
+            } else {
+                activeGroup.layout_json = payload.layout_json;
+                activeGroup.gradient_mode = payload.gradient_mode;
+                activeGroup.gradient_start = payload.gradient_start;
+                activeGroup.gradient_end = payload.gradient_end;
+            }
+            state.layout = nextLayout;
+            state.gradientMode = groupLayoutDraft.gradientMode;
+            state.gradientStart = groupLayoutDraft.gradientStart;
+            state.gradientEnd = groupLayoutDraft.gradientEnd;
+            const existing = groupsList.find((group) => String(group.id) === String(activeGroup.id));
+            if (existing) {
+                Object.assign(existing, activeGroup);
+            }
+            syncGroupSettingsPreview();
+            renderGroups(groupsList);
+            closeGroupLayoutModal();
+            showToast("Layout updated.", "success");
+        };
+
+        const resetAllGroupLayouts = async () => {
+            if (!groupsList.length) {
+                return false;
+            }
+            const nextLayout = defaultGroupLayout();
+            try {
+                for (const group of groupsList) {
+                    if (api) {
+                        const result = await api.updateGroup(group.id, {
+                            layout_json: JSON.stringify(nextLayout)
+                        });
+                        if (result?.group) {
+                            Object.assign(group, result.group);
+                        }
+                    } else {
+                        group.layout_json = JSON.stringify(nextLayout);
+                    }
+                    const state = getGroupMediaState(group);
+                    if (state) {
+                        state.layout = nextLayout;
+                    }
+                }
+            } catch (error) {
+                showToast(`Reset failed${error?.message ? `: ${error.message}` : "."}`, "error");
+                return false;
+            }
+            renderGroups(groupsList);
+            syncGroupSettingsPreview();
+            showToast("Layouts reset.", "success");
+            if (groupLayoutDraft) {
+                groupLayoutDraft = {
+                    ...groupLayoutDraft,
+                    ...nextLayout,
+                    __normalized: true
+                };
+                applyGroupLayoutDraft();
+            }
+            return true;
+        };
+
+        const LAYOUT_RESET_KEY = "omexiGroupLayoutResetV3";
+
+        const maybeResetGroupLayouts = async () => {
+            if (!api || !groupsList.length) {
+                return false;
+            }
+            if (localStorage.getItem(LAYOUT_RESET_KEY)) {
+                return false;
+            }
+            const didReset = await resetAllGroupLayouts();
+            if (didReset) {
+                localStorage.setItem(LAYOUT_RESET_KEY, "1");
+            }
+            return didReset;
+        };
+
+        const getLayoutCanvasRect = () => {
+            if (!groupLayoutCanvas) {
+                return null;
+            }
+            return groupLayoutCanvas.getBoundingClientRect();
+        };
+
+        const getLayoutMinSize = (key) => {
+            switch (key) {
+                case "icon":
+                    return { w: 44, h: 44 };
+                case "members":
+                    return { w: 72, h: 20 };
+                case "invite":
+                    return { w: 132, h: 24 };
+                default:
+                    return { w: 96, h: 22 };
+            }
+        };
+
+        const getLayoutItemBox = (key) => {
+            if (!groupLayoutDraft || !groupLayoutCanvas) {
+                return null;
+            }
+            const rect = getLayoutCanvasRect();
+            if (!rect) {
+                return null;
+            }
+            const item = Array.from(groupLayoutItems).find((node) => node.getAttribute("data-layout-item") === key);
+            if (!item) {
+                return null;
+            }
+            const pos = groupLayoutDraft[key];
+            if (!pos) {
+                return null;
+            }
+            const itemRect = item.getBoundingClientRect();
+            const width = itemRect.width;
+            const height = itemRect.height;
+            const left = itemRect.left - rect.left;
+            const top = itemRect.top - rect.top;
+            return { rect, left, top, width, height };
+        };
+
+        const updateGroupLayoutSelection = () => {
+            if (!groupLayoutSelection) {
+                return;
+            }
+            if (!groupLayoutSelectedKey) {
+                groupLayoutSelection.classList.remove("is-active");
+                groupLayoutHandles.forEach((handle) => handle.classList.remove("is-active"));
+                return;
+            }
+            const box = getLayoutItemBox(groupLayoutSelectedKey);
+            if (!box) {
+                groupLayoutSelection.classList.remove("is-active");
+                groupLayoutHandles.forEach((handle) => handle.classList.remove("is-active"));
+                return;
+            }
+            groupLayoutSelection.classList.add("is-active");
+            groupLayoutSelection.style.left = `${box.left}px`;
+            groupLayoutSelection.style.top = `${box.top}px`;
+            groupLayoutSelection.style.width = `${box.width}px`;
+            groupLayoutSelection.style.height = `${box.height}px`;
+            const size = 8;
+            const half = size / 2;
+            const positions = {
+                nw: { x: box.left - half, y: box.top - half },
+                n: { x: box.left + box.width / 2 - half, y: box.top - half },
+                ne: { x: box.left + box.width - half, y: box.top - half },
+                e: { x: box.left + box.width - half, y: box.top + box.height / 2 - half },
+                se: { x: box.left + box.width - half, y: box.top + box.height - half },
+                s: { x: box.left + box.width / 2 - half, y: box.top + box.height - half },
+                sw: { x: box.left - half, y: box.top + box.height - half },
+                w: { x: box.left - half, y: box.top + box.height / 2 - half }
+            };
+            groupLayoutHandles.forEach((handle) => {
+                const handleKey = handle.getAttribute("data-group-layout-handle");
+                const coords = handleKey ? positions[handleKey] : null;
+                if (!coords) {
+                    handle.classList.remove("is-active");
+                    return;
+                }
+                handle.classList.add("is-active");
+                handle.style.left = `${coords.x}px`;
+                handle.style.top = `${coords.y}px`;
+            });
+        };
+
+        const setGroupLayoutSelection = (key) => {
+            groupLayoutSelectedKey = key;
+            updateGroupLayoutSelection();
+        };
+
+        const getLayoutItemMetrics = (item, position) => {
+            const rect = getLayoutCanvasRect();
+            if (!rect || !item) {
+                return null;
+            }
+            const itemRect = item.getBoundingClientRect();
+            const baseSize = {
+                width: groupLayoutDraft?.baseWidth || rect.width,
+                height: groupLayoutDraft?.baseHeight || rect.height
+            };
+            const toBaseValue = (value, axis) => {
+                if (!Number.isFinite(value)) {
+                    return axis === "x" ? itemRect.left - rect.left : itemRect.top - rect.top;
+                }
+                if (value <= 1) {
+                    return value * (axis === "x" ? baseSize.width : baseSize.height);
+                }
+                return value;
+            };
+            const baseRect = {
+                x: toBaseValue(position.x, "x"),
+                y: toBaseValue(position.y, "y"),
+                w: toBaseValue(position.w, "x") || itemRect.width,
+                h: toBaseValue(position.h, "y") || itemRect.height
+            };
+            const renderRect = toRenderRect(baseRect, rect, baseSize);
+            const left = renderRect.x;
+            const top = renderRect.y;
+            const width = renderRect.w;
+            const height = renderRect.h;
+            return {
+                width,
+                height,
+                left,
+                top,
+                right: left + width,
+                bottom: top + height
+            };
+        };
+
+        const isLayoutOverlap = (key, nextPos) => {
+            if (!groupLayoutDraft || !groupLayoutCanvas) {
+                return false;
+            }
+            const activeItem = Array.from(groupLayoutItems).find((item) => item.getAttribute("data-layout-item") === key);
+            if (!activeItem) {
+                return false;
+            }
+            const activeMetrics = getLayoutItemMetrics(activeItem, nextPos);
+            if (!activeMetrics) {
+                return false;
+            }
+            return Array.from(groupLayoutItems).some((item) => {
+                const itemKey = item.getAttribute("data-layout-item");
+                if (!itemKey || itemKey === key) {
+                    return false;
+                }
+                const position = groupLayoutDraft[itemKey];
+                if (!position) {
+                    return false;
+                }
+                const metrics = getLayoutItemMetrics(item, position);
+                if (!metrics) {
+                    return false;
+                }
+                const overlapX = activeMetrics.left < metrics.right && activeMetrics.right > metrics.left;
+                const overlapY = activeMetrics.top < metrics.bottom && activeMetrics.bottom > metrics.top;
+                return overlapX && overlapY;
+            });
+        };
+
+        const updateLayoutGuides = (metrics) => {
+            if (!groupLayoutGuides || !metrics) {
+                return;
+            }
+            const rect = getLayoutCanvasRect();
+            if (!rect) {
+                return;
+            }
+            groupLayoutGuides.classList.add("is-active");
+            const topGuide = groupLayoutGuides.querySelector('[data-guide="top"]');
+            const bottomGuide = groupLayoutGuides.querySelector('[data-guide="bottom"]');
+            const leftGuide = groupLayoutGuides.querySelector('[data-guide="left"]');
+            const rightGuide = groupLayoutGuides.querySelector('[data-guide="right"]');
+            if (topGuide) {
+                topGuide.style.top = `${metrics.top}px`;
+            }
+            if (bottomGuide) {
+                bottomGuide.style.top = `${metrics.bottom}px`;
+            }
+            if (leftGuide) {
+                leftGuide.style.left = `${metrics.left}px`;
+            }
+            if (rightGuide) {
+                rightGuide.style.left = `${metrics.right}px`;
+            }
+        };
+
+        const clearLayoutGuides = () => {
+            if (!groupLayoutGuides) {
+                return;
+            }
+            groupLayoutGuides.classList.remove("is-active");
+        };
+
+        const setGroupMediaTab = (value) => {
+            groupMediaTabs.forEach((tab) => {
+                tab.classList.toggle("is-active", tab.getAttribute("data-group-media-tab") === value);
+            });
+            groupMediaPanels.forEach((panel) => {
+                panel.classList.toggle("is-active", panel.getAttribute("data-group-media-panel") === value);
+            });
+        };
+
+        const updateGroupMediaPreview = (url) => {
+            if (typeof url !== "undefined") {
+                groupMediaPreviewUrl = url;
+            }
+            if (!groupMediaPreview) {
+                return;
+            }
+            if (groupMediaPreviewUrl) {
+                groupMediaPreview.src = groupMediaPreviewUrl;
+                groupMediaPreview.style.display = "block";
+                if (groupMediaPreviewLabel) {
+                    groupMediaPreviewLabel.textContent = "Preview";
+                }
+                if (groupMediaCropActive) {
+                    requestAnimationFrame(() => {
+                        positionGroupMediaCrop();
+                    });
+                }
+            } else {
+                groupMediaPreview.removeAttribute("src");
+                groupMediaPreview.style.display = "none";
+                if (groupMediaPreviewLabel) {
+                    groupMediaPreviewLabel.textContent = "No preview yet";
+                }
+            }
+        };
+
+        const readGroupMediaFile = (file) => {
+            if (!file) {
+                return;
+            }
+            if (groupMediaLink) {
+                groupMediaLink.value = "";
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                updateGroupMediaPreview(reader.result);
+            };
+            reader.readAsDataURL(file);
+        };
+
+        const getGroupMediaRects = () => {
+            if (!groupMediaFrame || !groupMediaPreview) {
+                return null;
+            }
+            const frameRect = groupMediaFrame.getBoundingClientRect();
+            const imageRect = groupMediaPreview.getBoundingClientRect();
+            return {
+                frameRect,
+                imageRect,
+                imageOffsetX: imageRect.left - frameRect.left,
+                imageOffsetY: imageRect.top - frameRect.top
+            };
+        };
+
+        const getGroupMediaAspect = () => (groupMediaKind === "icon" ? 1 : 3);
+
+        const constrainGroupMediaSize = (w, h) => {
+            const rects = getGroupMediaRects();
+            if (!rects) {
+                return { w, h };
+            }
+            const { imageRect } = rects;
+            const aspect = getGroupMediaAspect();
+            const minW = 60;
+            let width = Math.max(w, minW);
+            let height = width / aspect;
+            const minH = minW / aspect;
+            if (height < minH) {
+                height = minH;
+                width = height * aspect;
+            }
+            const scale = Math.min(imageRect.width / width, imageRect.height / height, 1);
+            width *= scale;
+            height *= scale;
+            return { w: width, h: height };
+        };
+
+        const clampGroupMediaCrop = (x, y, w, h) => {
+            const rects = getGroupMediaRects();
+            if (!rects) {
+                return { x, y, w, h };
+            }
+            const size = constrainGroupMediaSize(w, h);
+            const { imageOffsetX, imageOffsetY, imageRect } = rects;
+            const minX = imageOffsetX;
+            const minY = imageOffsetY;
+            const maxX = imageOffsetX + imageRect.width - size.w;
+            const maxY = imageOffsetY + imageRect.height - size.h;
+            const clampedX = Math.min(Math.max(x, minX), maxX);
+            const clampedY = Math.min(Math.max(y, minY), maxY);
+            return {
+                x: Number.isFinite(clampedX) ? clampedX : imageOffsetX,
+                y: Number.isFinite(clampedY) ? clampedY : imageOffsetY,
+                w: size.w,
+                h: size.h
+            };
+        };
+
+        const positionGroupMediaCrop = () => {
+            if (!groupMediaCrop || !groupMediaCropActive) {
+                return;
+            }
+            const rects = getGroupMediaRects();
+            if (!rects) {
+                return;
+            }
+            const { imageOffsetX, imageOffsetY, imageRect } = rects;
+            if (!groupMediaCropBox.w || !groupMediaCropBox.h) {
+                const aspect = getGroupMediaAspect();
+                let targetW = imageRect.width * 0.7;
+                let targetH = targetW / aspect;
+                if (targetH > imageRect.height * 0.7) {
+                    targetH = imageRect.height * 0.7;
+                    targetW = targetH * aspect;
+                }
+                const constrained = constrainGroupMediaSize(targetW, targetH);
+                groupMediaCropBox = {
+                    x: imageOffsetX + (imageRect.width - constrained.w) / 2,
+                    y: imageOffsetY + (imageRect.height - constrained.h) / 2,
+                    w: constrained.w,
+                    h: constrained.h
+                };
+            }
+            const clamped = clampGroupMediaCrop(groupMediaCropBox.x, groupMediaCropBox.y, groupMediaCropBox.w, groupMediaCropBox.h);
+            groupMediaCropBox = clamped;
+            groupMediaCrop.style.left = `${clamped.x}px`;
+            groupMediaCrop.style.top = `${clamped.y}px`;
+            groupMediaCrop.style.width = `${clamped.w}px`;
+            groupMediaCrop.style.height = `${clamped.h}px`;
+        };
+
+        const toggleGroupMediaCrop = () => {
+            groupMediaCropActive = !groupMediaCropActive;
+            if (groupMediaCrop) {
+                groupMediaCrop.classList.toggle("is-active", groupMediaCropActive);
+            }
+            if (groupMediaCropActive) {
+                groupMediaCropBox = { x: 0, y: 0, w: 0, h: 0 };
+                positionGroupMediaCrop();
+            }
+        };
+
+        const applyGroupMediaCrop = () => {
+            if (!groupMediaCropActive || !groupMediaPreview || !groupMediaPreviewUrl) {
+                return;
+            }
+            const rects = getGroupMediaRects();
+            if (!rects) {
+                return;
+            }
+            const { imageRect, imageOffsetX, imageOffsetY } = rects;
+            const scaleX = groupMediaPreview.naturalWidth / imageRect.width;
+            const scaleY = groupMediaPreview.naturalHeight / imageRect.height;
+            const cropX = (groupMediaCropBox.x - imageOffsetX) * scaleX;
+            const cropY = (groupMediaCropBox.y - imageOffsetY) * scaleY;
+            const cropW = groupMediaCropBox.w * scaleX;
+            const cropH = groupMediaCropBox.h * scaleY;
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(cropW));
+            canvas.height = Math.max(1, Math.round(cropH));
+            const context = canvas.getContext("2d");
+            if (!context) {
+                return;
+            }
+            context.drawImage(
+                groupMediaPreview,
+                cropX,
+                cropY,
+                cropW,
+                cropH,
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
+            const dataUrl = canvas.toDataURL("image/png");
+            updateGroupMediaPreview(dataUrl);
+            toggleGroupMediaCrop();
+        };
+
+        const openGroupMediaModal = (kind) => {
+            if (!groupMediaModal) {
+                return;
+            }
+            groupMediaKind = kind || "banner";
+            if (groupMediaTitle) {
+                groupMediaTitle.textContent = groupMediaKind === "icon" ? "Update icon" : "Update banner";
+            }
+            if (groupMediaFrame) {
+                groupMediaFrame.classList.toggle("is-banner", groupMediaKind === "banner");
+                groupMediaFrame.classList.toggle("is-icon", groupMediaKind === "icon");
+            }
+            if (groupMediaFile) {
+                groupMediaFile.value = "";
+            }
+            if (groupMediaLink) {
+                groupMediaLink.value = "";
+            }
+            setGroupMediaTab("upload");
+            const state = getGroupMediaState();
+            const existing = state ? (groupMediaKind === "icon" ? state.iconUrl : state.bannerUrl) : "";
+            groupMediaPreviewUrl = existing || "";
+            updateGroupMediaPreview(existing || "");
+            groupMediaCropActive = false;
+            if (groupMediaCrop) {
+                groupMediaCrop.classList.remove("is-active");
+            }
+            groupMediaModal.classList.add("is-open");
+            groupMediaModal.setAttribute("aria-hidden", "false");
+        };
+
+        const closeGroupMediaModal = () => {
+            if (!groupMediaModal) {
+                return;
+            }
+            groupMediaModal.classList.remove("is-open");
+            groupMediaModal.setAttribute("aria-hidden", "true");
+            if (groupMediaDropzone) {
+                groupMediaDropzone.classList.remove("is-active");
+            }
+        };
+
+        const renderMessages = (messages) => {
+            const groups = [];
+            let current = null;
+            messages.forEach((message) => {
+                const name = message.user_id === myUserId ? myName : message.username || "User";
+                const key = message.user_id ? `id:${message.user_id}` : `name:${name}`;
+                const createdAt = typeof message.created_at === "number" ? message.created_at : Date.now();
+                const isNewSender = !current || current.key !== key;
+                const firstCreatedAt = current?.messages?.[0]?.createdAt;
+                const isGap = typeof firstCreatedAt === "number" && createdAt - firstCreatedAt > 15 * 60 * 1000;
+                if (isNewSender || isGap) {
+                    current = { key, name, userId: message.user_id ?? null, messages: [] };
+                    groups.push(current);
+                }
+                current.messages.push({ body: message.body, createdAt });
+            });
+
+            const formatDateLabel = (ts) => {
+                try {
+                    const d = new Date(ts);
+                    return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+                } catch (e) {
+                    return "";
+                }
+            };
+
+            let prevDay = null;
+            let markup = "";
+
+            groups.forEach((group) => {
+                const firstTimestamp = group.messages[0] ? formatTimestamp(group.messages[0].createdAt) : "";
+                let items = "";
+                group.messages.forEach((message, index) => {
+                    const d = new Date(message.createdAt);
+                    const dayKey = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+                    if (prevDay !== null && dayKey !== prevDay) {
+                        const label = formatDateLabel(message.createdAt);
+                        items += `\n                            <div class="dm-date-divider" aria-hidden="true"><span>${label}</span></div>`;
+                    }
+
+                    prevDay = dayKey;
+
+                    items += `\n                        <div class="dm-message-line${index === 0 ? " is-first" : ""}">\n                            <p class="dm-text">${message.body}</p>\n                            ${index === 0 ? "" : `<span class="dm-timestamp dm-timestamp-gutter">${formatTimestamp(message.createdAt)}</span>`}\n                        </div>`;
+                });
+
+                markup += `\n                    <div class="dm-message-group" data-profile-name="${group.name}" data-profile-user-id="${group.userId ?? ""}">\n                        <div class="dm-message-avatar" aria-hidden="true">\n                            <span class="dm-user-avatar-mini"></span>\n                            <span class="dm-timestamp dm-timestamp-avatar">${firstTimestamp}</span>\n                        </div>\n                        <div class="dm-message-body">\n                            <p class="dm-name">${group.name}</p>\n                            <div class="dm-message-stack">\n                                ${items}\n                            </div>\n                        </div>\n                    </div>`;
+            });
+
+            dmThreads.forEach((container) => {
+                container.innerHTML = markup;
+                container.scrollTop = container.scrollHeight;
+            });
+        };
+
+        const messageExists = (message) => {
+            if (!message || !Array.isArray(currentMessages)) {
+                return false;
+            }
+            if (message.id) {
+                return currentMessages.some((item) => item.id === message.id);
+            }
+            return currentMessages.some(
+                (item) =>
+                    item.user_id === message.user_id &&
+                    item.body === message.body &&
+                    item.created_at === message.created_at
+            );
+        };
+
+        const addMessage = (message) => {
+            if (!messageExists(message)) {
+                currentMessages.push(message);
+            }
+        };
+
+        const loadMockThreads = () => {
+            const raw = localStorage.getItem(MOCK_STORAGE_KEY);
+            if (!raw) {
+                return {};
+            }
+            try {
+                return JSON.parse(raw);
+            } catch (error) {
+                return {};
+            }
+        };
+
+        const saveMockThreads = (threads) => {
+            localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(threads));
+        };
+
+        const cloneThread = (thread) => ({
+            ...thread,
+            messages: thread.messages.map((message) => ({ ...message }))
+        });
+
+        const ensureMockTimestamps = (thread) => {
+            if (!thread || !Array.isArray(thread.messages)) {
+                return thread;
+            }
+            let changed = false;
+            const messages = thread.messages.map((message) => ({ ...message }));
+            let lastKnown = null;
+            for (let i = 0; i < messages.length; i += 1) {
+                const message = messages[i];
+                if (typeof message.created_at === "number") {
+                    lastKnown = message.created_at;
+                } else if (typeof lastKnown === "number") {
+                    message.created_at = lastKnown + 60000;
+                    lastKnown = message.created_at;
+                    changed = true;
+                }
+            }
+            let nextKnown = null;
+            for (let i = messages.length - 1; i >= 0; i -= 1) {
+                const message = messages[i];
+                if (typeof message.created_at === "number") {
+                    nextKnown = message.created_at;
+                } else if (typeof nextKnown === "number") {
+                    message.created_at = nextKnown - 60000;
+                    nextKnown = message.created_at;
+                    changed = true;
+                }
+            }
+            if (!messages.some((message) => typeof message.created_at === "number")) {
+                const baseTime = Date.now() - Math.max(messages.length - 1, 0) * 60000;
+                messages.forEach((message, index) => {
+                    message.created_at = baseTime + index * 60000;
+                });
+                changed = true;
+            }
+            return { ...thread, messages, _timestampsHydrated: changed };
+        };
+
+        const getMockThread = (key) => {
+            const stored = loadMockThreads();
+            let thread = stored[key];
+            if (!thread && MOCK_THREADS[key]) {
+                thread = cloneThread(MOCK_THREADS[key]);
+            }
+            if (!thread) {
+                return null;
+            }
+            const hydrated = ensureMockTimestamps(thread);
+            if (hydrated?._timestampsHydrated) {
+                stored[key] = hydrated;
+                saveMockThreads(stored);
+            }
+            const { _timestampsHydrated, ...clean } = hydrated;
+            return clean;
+        };
+
+        const renderMockMessages = (key) => {
+            const thread = getMockThread(key);
+            if (!thread) {
+                return;
+            }
+            const messages = thread.messages.map((message) => ({
+                user_id: message.username === "You" ? myUserId : null,
+                username: message.username === "You" ? myName : message.username,
+                body: message.body,
+                created_at: message.created_at
+            }));
+            renderMessages(messages);
+        };
+
+        const loadNotes = async () => {
+            if (!api) {
+                notesMessages = [];
+                return;
+            }
+            try {
+                const result = await api.getNotes();
+                notesMessages = result?.notes || [];
+            } catch (error) {
+                notesMessages = [];
+            }
+        };
+
+        const renderNotes = () => {
+            const messages = notesMessages.map((note) => ({
+                user_id: myUserId,
+                username: myName,
+                body: note.text,
+                created_at: note.created_at
+            }));
+            setTitle("Notes");
+            renderMessages(messages);
+        };
+
+        const loadChannelMessages = async (channelId) => {
+            if (!api) {
+                currentMessages = [];
+                return;
+            }
+            try {
+                const result = await api.getChannelMessages(channelId);
+                currentMessages = result?.messages || [];
+            } catch (error) {
+                currentMessages = [];
+            }
+            renderMessages(currentMessages);
+        };
+
+        let socketReconnectTimer = null;
+        let socketReconnectAttempt = 0;
+        let socketStopped = false;
+
+        const clearSocketReconnectTimer = () => {
+            if (socketReconnectTimer !== null) {
+                clearTimeout(socketReconnectTimer);
+                socketReconnectTimer = null;
+            }
+        };
+
+        const scheduleSocketReconnect = () => {
+            if (socketStopped || socketReconnectTimer !== null || navigator.onLine === false) {
+                return;
+            }
+            const maximumDelay = Math.min(30000, 1000 * 2 ** Math.min(socketReconnectAttempt, 5));
+            const delay = Math.floor(maximumDelay * (0.75 + Math.random() * 0.25));
+            socketReconnectAttempt += 1;
+            socketReconnectTimer = setTimeout(() => {
+                socketReconnectTimer = null;
+                connectSocket();
+            }, delay);
+        };
+
+        const refreshSocketChannel = async (connectedSocket, channelId) => {
+            if (!api) {
+                return;
+            }
+            const previousMessages = new Set(currentMessages);
+            try {
+                const result = await api.getChannelMessages(channelId);
+                if (socketStopped || socket !== connectedSocket || currentChannelId !== channelId) {
+                    return;
+                }
+                // Keep messages received while the history request was in flight.
+                const receivedMessages = currentMessages.filter((message) => !previousMessages.has(message));
+                currentMessages = result?.messages || [];
+                receivedMessages.forEach(addMessage);
+                renderMessages(currentMessages);
+            } catch (error) {
+                // Keep the visible history if resync fails during a network change.
+            }
+        };
+
+        const connectSocket = () => {
+            if (socketStopped || !("WebSocket" in window) || navigator.onLine === false) {
+                return;
+            }
+            if (socket && (socket.readyState === 0 || socket.readyState === 1)) {
+                return;
+            }
+            clearSocketReconnectTimer();
+            const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+            let connectedSocket;
+            try {
+                connectedSocket = new WebSocket(`${protocol}://${window.location.host}/ws`);
+            } catch (error) {
+                scheduleSocketReconnect();
+                return;
+            }
+            socket = connectedSocket;
+            subscribedChannelId = null;
+            connectedSocket.addEventListener("open", () => {
+                if (socketStopped || socket !== connectedSocket) {
+                    return;
+                }
+                socketReconnectAttempt = 0;
+                if (currentChannelId) {
+                    subscribeToChannel(currentChannelId);
+                    void refreshSocketChannel(connectedSocket, currentChannelId);
+                }
+            });
+            connectedSocket.addEventListener("message", (event) => {
+                if (socketStopped || socket !== connectedSocket) {
+                    return;
+                }
+                let payload = null;
+                try {
+                    payload = JSON.parse(event.data);
+                } catch (error) {
+                    return;
+                }
+                if (payload?.type === "message" && payload.message) {
+                    const message = payload.message;
+                    if (message.channel_id === currentChannelId) {
+                        addMessage(message);
+                        renderMessages(currentMessages);
+                    }
+                }
+            });
+            connectedSocket.addEventListener("close", () => {
+                if (socket !== connectedSocket) {
+                    return;
+                }
+                socket = null;
+                subscribedChannelId = null;
+                scheduleSocketReconnect();
+            });
+        };
+
+        window.addEventListener("online", () => {
+            if (socketStopped) {
+                return;
+            }
+            clearSocketReconnectTimer();
+            connectSocket();
+        });
+
+        window.addEventListener("pagehide", () => {
+            socketStopped = true;
+            clearSocketReconnectTimer();
+            const previousSocket = socket;
+            socket = null;
+            subscribedChannelId = null;
+            if (previousSocket) {
+                previousSocket.close();
+            }
+        });
+
+        window.addEventListener("pageshow", () => {
+            if (socketStopped) {
+                socketStopped = false;
+                socketReconnectAttempt = 0;
+                connectSocket();
+            }
+        });
+
+        const subscribeToChannel = (channelId) => {
+            pendingChannelId = channelId;
+            if (!socket || socket.readyState !== 1) {
+                return;
+            }
+            if (subscribedChannelId && subscribedChannelId !== channelId) {
+                socket.send(JSON.stringify({ type: "unsubscribe", channelId: subscribedChannelId }));
+            }
+            socket.send(JSON.stringify({ type: "subscribe", channelId }));
+            subscribedChannelId = channelId;
+        };
+
+        const unsubscribeFromChannel = () => {
+            if (!socket || socket.readyState !== 1 || !subscribedChannelId) {
+                subscribedChannelId = null;
+                pendingChannelId = null;
+                return;
+            }
+            socket.send(JSON.stringify({ type: "unsubscribe", channelId: subscribedChannelId }));
+            subscribedChannelId = null;
+            pendingChannelId = null;
+        };
+
+        const showEmptyDmState = () => {
+            unsubscribeFromChannel();
+            currentFocus = "";
+            currentChannelId = null;
+            currentMessages = [];
+            currentMockKey = "";
+            clearThread();
+            setTitle("Direct messages");
+        };
+
+        const syncExampleUserAccess = () => {
+            const allowed = canAccessExampleUsers();
+            exampleUserButtons.forEach((button) => {
+                button.hidden = !allowed;
+                button.disabled = !allowed;
+                button.setAttribute("aria-hidden", allowed ? "false" : "true");
+            });
+            if (allowed) {
+                return;
+            }
+            if (isExampleDmFocus(localStorage.getItem("omexi_dm_focus"))) {
+                localStorage.removeItem("omexi_dm_focus");
+            }
+            if (isExampleDmFocus(currentFocus) || isExampleDmFocus(currentMockKey)) {
+                showEmptyDmState();
+            }
+        };
+
+        const openNotes = async () => {
+            resetDmInput();
+            closeFriends();
+            closeGroups();
+            unsubscribeFromChannel();
+            currentFocus = NOTES_KEY;
+            currentChannelId = null;
+            currentMessages = [];
+            currentMockKey = "";
+            await loadNotes();
+            renderNotes();
+        };
+
+        const openDm = async (button) => {
+            resetDmInput();
+            closeFriends();
+            closeGroups();
+            if (button.getAttribute("data-example-user") === "true" && !canAccessExampleUsers()) {
+                return;
+            }
+            const username = button.getAttribute("data-username");
+            const discriminator = button.getAttribute("data-discriminator") || "";
+            const allowMockFallback = button.getAttribute("data-allow-mock-fallback") === "true";
+            if (!username) {
+                return;
+            }
+            const title = button.querySelector(".dm-user-label")?.textContent?.trim() || "Direct messages";
+            setTitle(title);
+            currentFocus = button.getAttribute("data-dm-focus") || "";
+            currentChannelId = null;
+            currentMessages = [];
+            currentMockKey = "";
+            clearThread();
+            if (!api) {
+                if (allowMockFallback && currentFocus) {
+                    currentMockKey = currentFocus;
+                    renderMockMessages(currentMockKey);
+                }
+                return;
+            }
+            try {
+                const result = await api.getOrCreateDmChannel({ username, discriminator });
+                currentChannelId = result?.channel?.id || null;
+                if (!currentChannelId) {
+                    if (allowMockFallback && currentFocus) {
+                        currentMockKey = currentFocus;
+                        renderMockMessages(currentMockKey);
+                    }
+                    return;
+                }
+                await loadChannelMessages(currentChannelId);
+                subscribeToChannel(currentChannelId);
+            } catch (error) {
+                if (allowMockFallback && currentFocus) {
+                    currentMockKey = currentFocus;
+                    renderMockMessages(currentMockKey);
+                }
+                return;
+            }
+        };
+
+        const sendMessage = async () => {
+            if (!dmInputField || !currentFocus) {
+                return;
+            }
+            const text = dmInputField.value.trim();
+            if (!text) {
+                return;
+            }
+            if (currentFocus === NOTES_KEY) {
+                if (!api) {
+                    return;
+                }
+                try {
+                    const result = await api.addNote({ text });
+                    const note = result?.note || { text, created_at: Date.now() };
+                    notesMessages.push({ ...note, created_at: note.created_at ?? Date.now() });
+                    dmInputField.value = "";
+                    renderNotes();
+                } catch (error) {
+                    return;
+                }
+                return;
+            }
+            if (currentMockKey) {
+                const thread = getMockThread(currentMockKey);
+                if (thread) {
+                    thread.messages.push({ username: "You", body: text, created_at: Date.now() });
+                    const stored = loadMockThreads();
+                    stored[currentMockKey] = thread;
+                    saveMockThreads(stored);
+                    renderMockMessages(currentMockKey);
+                }
+                dmInputField.value = "";
+                return;
+            }
+            if (currentFocus === FRIENDS_KEY) {
+                return;
+            }
+            if (currentFocus === GROUPS_KEY && !currentChannelId) {
+                return;
+            }
+            if (!currentChannelId || !api) {
+                return;
+            }
+            try {
+                const result = await api.sendChannelMessage(currentChannelId, { body: text });
+                if (result?.message) {
+                    addMessage(result.message);
+                    renderMessages(currentMessages);
+                }
+                dmInputField.value = "";
+            } catch (error) {
+                return;
+            }
+        };
+
+        const init = async () => {
+            const rawUser = localStorage.getItem("omexi_active_user");
+            let activeUser = null;
+            try {
+                activeUser = rawUser ? JSON.parse(rawUser) : null;
+            } catch (error) {
+                activeUser = null;
+            }
+            if (activeUser) {
+                myUsername = activeUser.username || myUsername;
+                myName = activeUser.displayName || activeUser.username || myName;
+                myDiscriminator = activeUser.discriminator || myDiscriminator;
+            }
+            syncExampleUserAccess();
+            if (api) {
+                void api.me()
+                    .then((result) => {
+                        myUserId = result?.user?.id || null;
+                        myUsername = result?.user?.username || myUsername;
+                        myName = result?.user?.display_name || result?.user?.username || "You";
+                        myDiscriminator = result?.user?.discriminator || myDiscriminator;
+                        syncExampleUserAccess();
+                    })
+                    .catch(() => {
+                        myUserId = null;
+                        syncExampleUserAccess();
+                    });
+            }
+
+            connectSocket();
+
+        dmFocusButtons.forEach((button) => {
+            button.addEventListener("click", async () => {
+                const value = button.getAttribute("data-dm-focus");
+                if (!value) {
+                    return;
+                }
+                if (value === NOTES_KEY) {
+                    localStorage.setItem("omexi_dm_focus", value);
+                    await openNotes();
+                    return;
+                }
+                if (value === FRIENDS_KEY) {
+                    localStorage.setItem("omexi_dm_focus", value);
+                    openFriends();
+                    return;
+                }
+                if (value === GROUPS_KEY) {
+                    localStorage.setItem("omexi_dm_focus", value);
+                    openGroups();
+                    return;
+                }
+                if (!button.getAttribute("data-username")) {
+                    return;
+                }
+                localStorage.setItem("omexi_dm_focus", value);
+                await openDm(button);
+            });
+        });
+
+            friendsTabs.forEach((tab) => {
+                tab.addEventListener("click", () => {
+                    const value = tab.getAttribute("data-friends-tab");
+                    if (value) {
+                        setFriendsTab(value);
+                    }
+                });
+            });
+
+            if (groupsSearch) {
+                groupsSearch.addEventListener("input", (event) => {
+                    const value = event.target?.value || "";
+                    applyGroupsSearch(value);
+                });
+            }
+
+            groupAddButtons.forEach((button) => {
+                button.addEventListener("click", openGroupModal);
+            });
+            if (groupModalClose) {
+                groupModalClose.addEventListener("click", closeGroupModal);
+            }
+            groupCreateButtons.forEach((button) => {
+                button.addEventListener("click", openGroupCreateModal);
+            });
+            groupJoinButtons.forEach((button) => {
+                button.addEventListener("click", openGroupJoinModal);
+            });
+            if (groupJoinClose) {
+                groupJoinClose.addEventListener("click", closeGroupJoinModal);
+            }
+            if (groupCreateClose) {
+                groupCreateClose.addEventListener("click", closeGroupCreateModal);
+            }
+            if (groupCreateSubmit) {
+                groupCreateSubmit.addEventListener("click", handleGroupCreate);
+            }
+            if (groupJoinSubmit) {
+                groupJoinSubmit.addEventListener("click", handleGroupJoin);
+            }
+            if (groupsPanel) {
+                groupsPanel.addEventListener("click", (event) => {
+                    const target = event.target;
+                    if (!(target instanceof Element)) {
+                        return;
+                    }
+                    const inviteButton = target.closest(".groups-card-invite");
+                    if (inviteButton) {
+                        const card = inviteButton.closest(".groups-card");
+                        const groupId = card?.getAttribute("data-group-id");
+                        const group = groupId ? getGroupById(groupId) : null;
+                        showGroupInvite(group);
+                        return;
+                    }
+                    const card = target.closest(".groups-card");
+                    if (!card) {
+                        return;
+                    }
+                    const groupId = card.getAttribute("data-group-id");
+                    const group = groupId ? getGroupById(groupId) : null;
+                    openGroupChat(group);
+                });
+            }
+            if (groupsBackButton) {
+                groupsBackButton.addEventListener("click", showGroupsList);
+            }
+            if (groupsInviteButton) {
+                groupsInviteButton.addEventListener("click", () => {
+                    showGroupInvite(activeGroup);
+                });
+            }
+            if (groupsSettingsButton) {
+                groupsSettingsButton.addEventListener("click", openGroupSettingsModal);
+            }
+            if (groupSettingsClose) {
+                groupSettingsClose.addEventListener("click", closeGroupSettingsModal);
+            }
+            groupSettingsTabs.forEach((tab) => {
+                tab.addEventListener("click", () => {
+                    const value = tab.getAttribute("data-group-settings-tab");
+                    if (value) {
+                        setGroupSettingsTab(value);
+                    }
+                });
+            });
+            groupMediaTriggers.forEach((button) => {
+                button.addEventListener("click", () => {
+                    const kind = button.getAttribute("data-group-media-open") || "banner";
+                    openGroupMediaModal(kind);
+                });
+            });
+            if (groupMediaClose) {
+                groupMediaClose.addEventListener("click", closeGroupMediaModal);
+            }
+            groupMediaTabs.forEach((tab) => {
+                tab.addEventListener("click", () => {
+                    const value = tab.getAttribute("data-group-media-tab");
+                    if (value) {
+                        setGroupMediaTab(value);
+                    }
+                });
+            });
+            if (groupMediaFile) {
+                groupMediaFile.addEventListener("change", (event) => {
+                    const input = event.target;
+                    const file = input instanceof HTMLInputElement ? input.files?.[0] : null;
+                    if (file) {
+                        readGroupMediaFile(file);
+                    }
+                });
+            }
+            if (groupMediaLoad) {
+                groupMediaLoad.addEventListener("click", () => {
+                    const url = groupMediaLink ? groupMediaLink.value.trim() : "";
+                    updateGroupMediaPreview(url);
+                });
+            }
+            if (groupMediaDropzone) {
+                groupMediaDropzone.addEventListener("dragover", (event) => {
+                    event.preventDefault();
+                    groupMediaDropzone.classList.add("is-active");
+                });
+                groupMediaDropzone.addEventListener("dragleave", () => {
+                    groupMediaDropzone.classList.remove("is-active");
+                });
+                groupMediaDropzone.addEventListener("drop", (event) => {
+                    event.preventDefault();
+                    groupMediaDropzone.classList.remove("is-active");
+                    const file = event.dataTransfer?.files?.[0];
+                    if (file) {
+                        readGroupMediaFile(file);
+                    }
+                });
+            }
+            if (groupMediaModal) {
+                if (groupMediaPreview) {
+                    groupMediaPreview.addEventListener("load", () => {
+                        if (groupMediaCropActive) {
+                            positionGroupMediaCrop();
+                        }
+                    });
+                }
+                groupMediaModal.addEventListener("paste", (event) => {
+                    const items = event.clipboardData?.items;
+                    if (!items) {
+                        return;
+                    }
+                    const item = Array.from(items).find((entry) => entry.type.startsWith("image/"));
+                    if (!item) {
+                        return;
+                    }
+                    const file = item.getAsFile();
+                    if (file) {
+                        readGroupMediaFile(file);
+                    }
+                });
+            }
+            if (groupMediaCrop && groupMediaFrame) {
+                groupMediaCrop.addEventListener("pointerdown", (event) => {
+                    if (!groupMediaCropActive) {
+                        return;
+                    }
+                    const handle = event.target instanceof Element
+                        ? event.target.closest("[data-group-media-handle]")?.getAttribute("data-group-media-handle")
+                        : null;
+                    groupMediaCrop.setPointerCapture(event.pointerId);
+                    if (handle) {
+                        const anchorX = handle.includes("w")
+                            ? groupMediaCropBox.x + groupMediaCropBox.w
+                            : groupMediaCropBox.x;
+                        const anchorY = handle.includes("n")
+                            ? groupMediaCropBox.y + groupMediaCropBox.h
+                            : groupMediaCropBox.y;
+                        groupMediaCropDrag = {
+                            mode: "resize",
+                            handle,
+                            anchorX,
+                            anchorY
+                        };
+                    } else {
+                        groupMediaCropDrag = {
+                            mode: "move",
+                            startX: event.clientX,
+                            startY: event.clientY,
+                            originX: groupMediaCropBox.x,
+                            originY: groupMediaCropBox.y
+                        };
+                    }
+                });
+                groupMediaCrop.addEventListener("pointermove", (event) => {
+                    if (!groupMediaCropDrag) {
+                        return;
+                    }
+                    if (groupMediaCropDrag.mode === "resize") {
+                        const rects = getGroupMediaRects();
+                        if (!rects) {
+                            return;
+                        }
+                        const { frameRect } = rects;
+                        const pointerX = event.clientX - frameRect.left;
+                        const pointerY = event.clientY - frameRect.top;
+                        const proposedW = Math.abs(pointerX - groupMediaCropDrag.anchorX);
+                        const proposedH = Math.abs(pointerY - groupMediaCropDrag.anchorY);
+                        if (proposedW === 0 && proposedH === 0) {
+                            return;
+                        }
+                        const aspect = getGroupMediaAspect();
+                        let width = proposedW;
+                        let height = proposedH;
+                        if (proposedW / proposedH > aspect) {
+                            width = proposedH * aspect;
+                            height = proposedH;
+                        } else {
+                            width = proposedW;
+                            height = proposedW / aspect;
+                        }
+                        const size = constrainGroupMediaSize(width, height);
+                        let x = groupMediaCropDrag.anchorX;
+                        let y = groupMediaCropDrag.anchorY;
+                        if (groupMediaCropDrag.handle.includes("w")) {
+                            x = groupMediaCropDrag.anchorX - size.w;
+                        }
+                        if (groupMediaCropDrag.handle.includes("n")) {
+                            y = groupMediaCropDrag.anchorY - size.h;
+                        }
+                        groupMediaCropBox = clampGroupMediaCrop(x, y, size.w, size.h);
+                        positionGroupMediaCrop();
+                        return;
+                    }
+                    const deltaX = event.clientX - groupMediaCropDrag.startX;
+                    const deltaY = event.clientY - groupMediaCropDrag.startY;
+                    const nextX = groupMediaCropDrag.originX + deltaX;
+                    const nextY = groupMediaCropDrag.originY + deltaY;
+                    groupMediaCropBox = clampGroupMediaCrop(nextX, nextY, groupMediaCropBox.w, groupMediaCropBox.h);
+                    positionGroupMediaCrop();
+                });
+                groupMediaCrop.addEventListener("pointerup", (event) => {
+                    if (!groupMediaCropDrag) {
+                        return;
+                    }
+                    groupMediaCrop.releasePointerCapture(event.pointerId);
+                    groupMediaCropDrag = null;
+                });
+                groupMediaCrop.addEventListener("pointercancel", () => {
+                    groupMediaCropDrag = null;
+                });
+            }
+            if (groupMediaCropToggle) {
+                groupMediaCropToggle.addEventListener("click", () => {
+                    toggleGroupMediaCrop();
+                });
+            }
+            if (groupMediaCropApply) {
+                groupMediaCropApply.addEventListener("click", () => {
+                    applyGroupMediaCrop();
+                });
+            }
+            if (groupMediaApply) {
+                groupMediaApply.addEventListener("click", () => {
+                    applyGroupMediaUpdate();
+                });
+            }
+            if (groupSettingsNameApply) {
+                groupSettingsNameApply.addEventListener("click", () => {
+                    applyGroupNameUpdate();
+                });
+            }
+            groupLayoutOpenButtons.forEach((button) => {
+                button.addEventListener("click", () => {
+                    openGroupLayoutModal();
+                });
+            });
+            if (groupLayoutClose) {
+                groupLayoutClose.addEventListener("click", closeGroupLayoutModal);
+            }
+            if (groupLayoutApply) {
+                groupLayoutApply.addEventListener("click", applyGroupLayoutUpdate);
+            }
+            if (groupLayoutReset) {
+                groupLayoutReset.addEventListener("click", resetAllGroupLayouts);
+            }
+            groupLayoutModeButtons.forEach((button) => {
+                button.addEventListener("click", () => {
+                    if (!groupLayoutDraft) {
+                        return;
+                    }
+                    const mode = button.getAttribute("data-group-layout-mode");
+                    if (!mode) {
+                        return;
+                    }
+                    groupLayoutDraft.gradientMode = mode;
+                    groupLayoutDirty = true;
+                    applyGroupLayoutDraft();
+                });
+            });
+            if (groupLayoutColorStart) {
+                groupLayoutColorStart.addEventListener("input", () => {
+                    if (!groupLayoutDraft) {
+                        return;
+                    }
+                    groupLayoutDraft.gradientStart = groupLayoutColorStart.value;
+                    groupLayoutDirty = true;
+                    applyGroupLayoutDraft();
+                });
+            }
+            if (groupLayoutColorEnd) {
+                groupLayoutColorEnd.addEventListener("input", () => {
+                    if (!groupLayoutDraft) {
+                        return;
+                    }
+                    groupLayoutDraft.gradientEnd = groupLayoutColorEnd.value;
+                    groupLayoutDirty = true;
+                    applyGroupLayoutDraft();
+                });
+            }
+            groupLayoutItems.forEach((item) => {
+                item.addEventListener("pointerdown", (event) => {
+                    if (!groupLayoutDraft || !groupLayoutCanvas) {
+                        return;
+                    }
+                    const key = item.getAttribute("data-layout-item");
+                    if (!key || !groupLayoutDraft[key]) {
+                        return;
+                    }
+                    setGroupLayoutSelection(key);
+                    const rect = getLayoutCanvasRect();
+                    if (!rect) {
+                        return;
+                    }
+                    const itemRect = item.getBoundingClientRect();
+                    groupLayoutDrag = {
+                        key,
+                        offsetX: event.clientX - itemRect.left,
+                        offsetY: event.clientY - itemRect.top,
+                        width: itemRect.width,
+                        height: itemRect.height
+                    };
+                    item.setPointerCapture(event.pointerId);
+                });
+            });
+            groupLayoutHandles.forEach((handle) => {
+                handle.addEventListener("pointerdown", (event) => {
+                    if (!groupLayoutDraft || !groupLayoutCanvas || !groupLayoutSelectedKey) {
+                        return;
+                    }
+                    event.stopPropagation();
+                    event.preventDefault();
+                    const box = getLayoutItemBox(groupLayoutSelectedKey);
+                    if (!box) {
+                        return;
+                    }
+                    const handleKey = handle.getAttribute("data-group-layout-handle");
+                    if (!handleKey) {
+                        return;
+                    }
+                    groupLayoutResize = {
+                        key: groupLayoutSelectedKey,
+                        handle: handleKey,
+                        startX: event.clientX,
+                        startY: event.clientY,
+                        startLeft: box.left,
+                        startTop: box.top,
+                        startWidth: box.width,
+                        startHeight: box.height
+                    };
+                    handle.setPointerCapture(event.pointerId);
+                });
+            });
+            if (groupLayoutCanvas) {
+                groupLayoutCanvas.addEventListener("pointerdown", (event) => {
+                    if (!(event.target instanceof Element)) {
+                        return;
+                    }
+                    if (event.target.closest("[data-layout-item]") || event.target.closest("[data-group-layout-handle]")) {
+                        return;
+                    }
+                    setGroupLayoutSelection(null);
+                });
+            }
+            window.addEventListener("pointermove", (event) => {
+                if (!groupLayoutDrag || !groupLayoutDraft || !groupLayoutCanvas) {
+                    if (!groupLayoutResize || !groupLayoutDraft || !groupLayoutCanvas) {
+                        return;
+                    }
+                }
+                const rect = getLayoutCanvasRect();
+                if (!rect) {
+                    return;
+                }
+                const grid = 8;
+                if (groupLayoutResize) {
+                    const deltaX = event.clientX - groupLayoutResize.startX;
+                    const deltaY = event.clientY - groupLayoutResize.startY;
+                    let left = groupLayoutResize.startLeft;
+                    let top = groupLayoutResize.startTop;
+                    let width = groupLayoutResize.startWidth;
+                    let height = groupLayoutResize.startHeight;
+                    if (groupLayoutResize.handle.includes("e")) {
+                        width = groupLayoutResize.startWidth + deltaX;
+                    }
+                    if (groupLayoutResize.handle.includes("s")) {
+                        height = groupLayoutResize.startHeight + deltaY;
+                    }
+                    if (groupLayoutResize.handle.includes("w")) {
+                        width = groupLayoutResize.startWidth - deltaX;
+                        left = groupLayoutResize.startLeft + deltaX;
+                    }
+                    if (groupLayoutResize.handle.includes("n")) {
+                        height = groupLayoutResize.startHeight - deltaY;
+                        top = groupLayoutResize.startTop + deltaY;
+                    }
+                    width = Math.round(width / grid) * grid;
+                    height = Math.round(height / grid) * grid;
+                    left = Math.round(left / grid) * grid;
+                    top = Math.round(top / grid) * grid;
+                    const minSize = getLayoutMinSize(groupLayoutResize.key);
+                    width = Math.max(width, minSize.w);
+                    height = Math.max(height, minSize.h);
+                    left = Math.min(Math.max(left, 0), rect.width - width);
+                    top = Math.min(Math.max(top, 0), rect.height - height);
+                    const baseSize = {
+                        width: groupLayoutDraft.baseWidth || rect.width,
+                        height: groupLayoutDraft.baseHeight || rect.height
+                    };
+                    const baseRect = toBaseRect({ x: left, y: top, w: width, h: height }, rect, baseSize);
+                    const nextPos = clampToBounds(baseRect, baseSize);
+                    groupLayoutDraft[groupLayoutResize.key] = nextPos;
+                    const clampedLayout = clampLayoutSafeAreas(groupLayoutDraft, baseSize, "editor");
+                    groupLayoutDraft = { ...groupLayoutDraft, ...clampedLayout };
+                    groupLayoutDirty = true;
+                    groupLayoutSized = true;
+                    applyGroupLayoutDraft();
+                    const metrics = getLayoutItemMetrics(
+                        Array.from(groupLayoutItems).find(
+                            (item) => item.getAttribute("data-layout-item") === groupLayoutResize.key
+                        ),
+                        nextPos
+                    );
+                    updateLayoutGuides(metrics);
+                    return;
+                }
+                let left = event.clientX - rect.left - groupLayoutDrag.offsetX;
+                let top = event.clientY - rect.top - groupLayoutDrag.offsetY;
+                left = Math.round(left / grid) * grid;
+                top = Math.round(top / grid) * grid;
+                const maxLeft = rect.width - groupLayoutDrag.width;
+                const maxTop = rect.height - groupLayoutDrag.height;
+                left = Math.min(Math.max(left, 0), maxLeft);
+                top = Math.min(Math.max(top, 0), maxTop);
+                const baseSize = {
+                    width: groupLayoutDraft.baseWidth || rect.width,
+                    height: groupLayoutDraft.baseHeight || rect.height
+                };
+                const baseRect = toBaseRect(
+                    { x: left, y: top, w: groupLayoutDrag.width, h: groupLayoutDrag.height },
+                    rect,
+                    baseSize
+                );
+                const nextPos = clampToBounds(baseRect, baseSize);
+                groupLayoutDraft[groupLayoutDrag.key] = nextPos;
+                const clampedLayout = clampLayoutSafeAreas(groupLayoutDraft, baseSize, "editor");
+                groupLayoutDraft = { ...groupLayoutDraft, ...clampedLayout };
+                groupLayoutDirty = true;
+                applyGroupLayoutDraft();
+                const activeItem = Array.from(groupLayoutItems).find(
+                    (item) => item.getAttribute("data-layout-item") === groupLayoutDrag.key
+                );
+                const metrics = activeItem ? getLayoutItemMetrics(activeItem, nextPos) : null;
+                updateLayoutGuides(metrics);
+            });
+            window.addEventListener("pointerup", (event) => {
+                if (!groupLayoutDrag && !groupLayoutResize) {
+                    return;
+                }
+                if (groupLayoutDrag) {
+                    const activeItem = Array.from(groupLayoutItems).find(
+                        (item) => item.getAttribute("data-layout-item") === groupLayoutDrag.key
+                    );
+                    if (activeItem) {
+                        activeItem.releasePointerCapture(event.pointerId);
+                    }
+                }
+                if (groupLayoutResize) {
+                    const activeHandle = Array.from(groupLayoutHandles).find((handle) =>
+                        handle.hasPointerCapture(event.pointerId)
+                    );
+                    if (activeHandle) {
+                        activeHandle.releasePointerCapture(event.pointerId);
+                    }
+                }
+                groupLayoutDrag = null;
+                groupLayoutResize = null;
+                clearLayoutGuides();
+            });
+
+            profileModalTabs.forEach((tab) => {
+                tab.addEventListener("click", () => {
+                    const value = tab.getAttribute("data-profile-tab");
+                    if (value) {
+                        setProfileTab(value);
+                    }
+                });
+            });
+
+            dmThreads.forEach((thread) => {
+                thread.addEventListener("click", (event) => {
+                    const target = event.target;
+                    if (!(target instanceof Element)) {
+                        return;
+                    }
+                    const trigger = target.closest(".dm-message-avatar, .dm-name");
+                    if (!trigger) {
+                        return;
+                    }
+                    const group = target.closest(".dm-message-group");
+                    if (!group) {
+                        return;
+                    }
+                    const name = group.getAttribute("data-profile-name") || "User";
+                    const userId = group.getAttribute("data-profile-user-id") || "";
+                    openProfileModal(name, userId || null);
+                });
+            });
+
+            if (profileModalClose) {
+                profileModalClose.addEventListener("click", closeProfileModal);
+            }
+            document.addEventListener("keydown", (event) => {
+                if (event.key === "Escape") {
+                    closeProfileModal();
+                    closeGroupModal();
+                    closeGroupJoinModal();
+                    closeGroupCreateModal();
+                    closeGroupSettingsModal();
+                    closeGroupMediaModal();
+                    closeGroupLayoutModal();
+                }
+            });
+
+            if (dmSendButton && dmInputField) {
+                dmSendButton.addEventListener("click", sendMessage);
+                dmInputField.addEventListener("keydown", (event) => {
+                    const tag = dmInputField.tagName.toLowerCase();
+                    if (tag === "textarea") {
+                        if (event.key === "Enter" && !event.shiftKey) {
+                            event.preventDefault();
+                            sendMessage();
+                        }
+                        return;
+                    }
+                    if (event.key === "Enter") {
+                        event.preventDefault();
+                        sendMessage();
+                    }
+                });
+            }
+
+        const saved = localStorage.getItem("omexi_dm_focus");
+        if (saved === NOTES_KEY) {
+            await openNotes();
+            return;
+        }
+        if (saved === FRIENDS_KEY) {
+            openFriends();
+            return;
+        }
+        if (saved === GROUPS_KEY) {
+            await openGroups();
+            const savedGroupId = localStorage.getItem(GROUP_ACTIVE_KEY);
+            if (savedGroupId) {
+                const group = getGroupById(savedGroupId);
+                if (group) {
+                    await openGroupChat(group);
+                    return;
+                }
+            }
+            return;
+        }
+        const savedButton = saved
+            ? document.querySelector(`[data-dm-focus="${saved}"][data-username]:not([hidden])`)
+            : null;
+        const fallbackButton = document.querySelector("[data-dm-focus][data-username]:not([hidden])");
+        const initialButton = savedButton || fallbackButton;
+        if (initialButton) {
+            await openDm(initialButton);
+            return;
+        }
+        showEmptyDmState();
+        };
+
+        init();
+    });
+</script>
+    </body>
+</html>
+

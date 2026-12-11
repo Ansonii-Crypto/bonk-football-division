@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+        <title>Omexi</title>
+        <link rel="stylesheet" href="shell.css" />
+        <script src="shell.js" defer></script>
+    </head>
+    <body>
+        <header class="titlebar">
+            <div class="brand" aria-label="Omexi desktop">
+                <img class="brand-mark" src="../assets/omexi.png" alt="" />
+                <span class="brand-name">omexi</span>
+                <span class="brand-divider" aria-hidden="true"></span>
+                <span class="brand-caption">Desktop</span>
+            </div>
+            <div class="titlebar-actions">
+                <span class="connection-status" data-status="disconnected">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span id="status-label">Disconnected</span>
+                </span>
+                <button id="connection-button" class="connection-button" type="button">Connection</button>
+            </div>
+        </header>
+
+        <main id="connection-screen" class="connection-screen">
+            <div class="connection-layout">
+                <section class="welcome" aria-labelledby="welcome-heading">
+                    <img class="app-symbol" src="../assets/omexi.png" alt="" />
+                    <p class="eyebrow">Make yourself at home</p>
+                    <h1 id="welcome-heading">A little closer<br />to your people.</h1>
+                    <p class="welcome-copy">Your conversations and communities, with a place of their own on your desktop.</p>
+                    <div class="welcome-note"><span aria-hidden="true"></span>Same Omexi. A new home.</div>
+                </section>
+
+                <section class="connection-card" aria-labelledby="connection-heading">
+                    <div class="card-heading">
+                        <span class="section-number" aria-hidden="true">01 / CONNECT</span>
+                        <span id="card-status" class="card-status">Ready when you are</span>
+                    </div>
+                    <h2 id="connection-heading">Open your Omexi</h2>
+                    <p id="connection-description" class="card-copy">Connect to your server to pick up where you left off.</p>
+
+                    <form id="connection-form" novalidate>
+                        <label for="server-url">Server address</label>
+                        <input id="server-url" name="server-url" type="url" inputmode="url" autocomplete="url" spellcheck="false" value="http://localhost:3000" aria-describedby="server-help connection-error" required />
+                        <p id="server-help" class="field-help">The address is saved on this device.</p>
+                        <div id="connection-error" class="connection-error" role="alert" hidden></div>
+                        <button id="connect-button" class="connect-button" type="submit">
+                            <span id="connect-label">Connect to Omexi</span>
+                            <span class="button-arrow" aria-hidden="true">&#8594;</span>
+                            <span class="button-spinner" aria-hidden="true" hidden></span>
+                        </button>
+                    </form>
+
+                    <div class="local-note">
+                        <span class="local-note-icon" aria-hidden="true">i</span>
+                        <p>Using a local server? Keep it running on this computer while you use Omexi.</p>
+                    </div>
+                </section>
+            </div>
+            <footer class="screen-footer"><span>Omexi for Windows</span><span id="version-label"></span></footer>
+        </main>
+        <p id="connection-announcement" class="sr-only" role="status" aria-live="polite"></p>
+    </body>
+</html>

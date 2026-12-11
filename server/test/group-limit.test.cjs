@@ -1,0 +1,249 @@
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const { randomBytes } = require("node:crypto");
+const { once } = require("node:events");
+const fs = require("node:fs/promises");
+const net = require("node:net");
+const os = require("node:os");
+const path = require("node:path");
+const { test } = require("node:test");
+const { setTimeout: delay } = require("node:timers/promises");
+const argon2 = require("argon2");
+const sqlite = require("sqlite3");
+
+const root = path.resolve(__dirname, "..");
+
+async function availablePort() {
+    const reservation = net.createServer();
+    reservation.listen(0, "127.0.0.1");
+    await once(reservation, "listening");
+    const { port } = reservation.address();
+    await new Promise((resolve) => reservation.close(resolve));
+    return port;
+}
+
+async function startFixture(t, prepare) {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "omexi-group-limit-"));
+    const source = path.join(directory, "src");
+    let child;
+    t.after(async () => {
+        if (child && child.exitCode === null && child.signalCode === null) {
+            const exited = once(child, "exit");
+            child.kill();
+            await exited;
+        }
+        await fs.rm(directory, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    });
+
+    await fs.cp(path.join(root, "src"), source, {
+        recursive: true,
+        filter: (entry) => entry === path.join(root, "src") || (entry.endsWith(".js") && !entry.includes(".bak."))
+    });
+    if (prepare) await prepare(directory);
+    const port = await availablePort();
+    child = spawn(process.execPath, [path.join(source, "index.js")], {
+        cwd: directory,
+        env: {
+            ...process.env,
+            PORT: String(port),
+            NODE_ENV: "test",
+            NODE_PATH: path.join(root, "node_modules"),
+            SESSION_SECRET: randomBytes(32).toString("hex")
+        },
+        windowsHide: true
+    });
+    let output = "";
+    child.stdout.on("data", (chunk) => { output += chunk; });
+    child.stderr.on("data", (chunk) => { output += chunk; });
+    for (let attempt = 0; attempt < 150; attempt += 1) {
+        if (output.includes(`Omexi server running on http://localhost:${port}`)) {
+            return { directory, request: fixtureRequester(port) };
+        }
+        if (child.exitCode !== null || child.signalCode !== null) break;
+        await delay(50);
+    }
+    assert.fail(`Fixture server failed to start: ${output}`);
+}
+
+function fixtureRequester(port) {
+    return async (endpoint, { data, cookie, method = data ? "POST" : "GET" } = {}) => {
+        const response = await fetch(`http://127.0.0.1:${port}/api/${endpoint}`, {
+            method,
+            headers: { ...(data && { "Content-Type": "application/json" }), ...(cookie && { Cookie: cookie }) },
+            body: data && JSON.stringify(data),
+            signal: AbortSignal.timeout(12000)
+        });
+        return {
+            status: response.status,
+            body: await response.json(),
+            cookie: response.headers.get("set-cookie")?.split(";")[0]
+        };
+    };
+}
+
+async function readGroupCounts(directory) {
+    const db = new sqlite.Database(path.join(directory, "omexi.db"), sqlite.OPEN_READONLY);
+    try {
+        return await new Promise((resolve, reject) => db.get(`
+            SELECT (SELECT COUNT(*) FROM groups) AS groups,
+                   (SELECT COUNT(*) FROM channels WHERE type = 'group') AS channels
+        `, (error, counts) => error ? reject(error) : resolve(counts)));
+    } finally {
+        await new Promise((resolve) => db.close(resolve));
+    }
+}
+
+async function register(request, username) {
+    const result = await request("register", {
+        data: { username, email: `${username}@example.test`, password: "test-password" }
+    });
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    assert.ok(result.cookie);
+    return result.cookie;
+}
+
+test("group memberships share a hard limit across simultaneous creates and joins", { timeout: 30000 }, async (t) => {
+    const { directory, request } = await startFixture(t);
+    const member = await register(request, "limit-member");
+    const host = await register(request, "limit-host");
+    const create = (cookie, name) => request("groups", { cookie, data: { name } });
+    const join = (cookie, group) => request("groups/join", { cookie, data: { invite_code: group.invite_code } });
+
+    let owned;
+    for (let i = 0; i < 19; i += 1) {
+        const result = await create(member, `Membership ${i + 1}`);
+        assert.equal(result.status, 200, JSON.stringify(result.body));
+        owned = result.body.group;
+    }
+    const inviteA = (await create(host, "Invite group A")).body.group;
+    const inviteB = (await create(host, "Invite group B")).body.group;
+    assert.ok(inviteA && inviteB);
+
+    const [created, joinedA, joinedB] = await Promise.all([
+        create(member, "Concurrent creation"), join(member, inviteA), join(member, inviteB)
+    ]);
+    const simultaneous = [created, joinedA, joinedB];
+    assert.equal(simultaneous.filter(({ status }) => status === 200).length, 1, JSON.stringify(simultaneous));
+    for (const result of simultaneous.filter(({ status }) => status !== 200)) {
+        assert.equal(result.status, 409);
+        assert.equal(result.body.code, "GROUP_LIMIT_REACHED");
+    }
+
+    for (const result of [
+        await create(member, "Over the limit"),
+        await join(member, joinedA.status === 200 ? inviteB : inviteA)
+    ]) {
+        assert.equal(result.status, 409);
+        assert.equal(result.body.code, "GROUP_LIMIT_REACHED");
+    }
+    const rejoined = await join(member, owned);
+    assert.equal(rejoined.status, 200, JSON.stringify(rejoined.body));
+    assert.equal(rejoined.body.group.id, owned.id);
+    assert.equal((await request("groups", { cookie: member })).body.groups.length, 20);
+
+    const groups = created.status === 200 ? 22 : 21;
+    assert.deepEqual(await readGroupCounts(directory), { groups, channels: groups }, "rejected creations leave no group or channel behind");
+});
+
+test("only one simultaneous join claims the fiftieth group membership", { timeout: 30000 }, async (t) => {
+    const { directory, request } = await startFixture(t);
+    const owner = await register(request, "capacity-owner");
+    const firstGuest = await register(request, "capacity-first");
+    const secondGuest = await register(request, "capacity-second");
+    const created = await request("groups", { cookie: owner, data: { name: "Almost full group" } });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const { id, invite_code } = created.body.group;
+    const db = new sqlite.Database(path.join(directory, "omexi.db"));
+    try {
+        await new Promise((resolve, reject) => db.exec(`
+            WITH RECURSIVE seats(number) AS (
+                SELECT 1 UNION ALL SELECT number + 1 FROM seats WHERE number < 48
+            )
+            INSERT INTO users (username, public_username, discriminator, email, password_hash, created_at, updated_at)
+            SELECT 'seeded-member-' || number, 'seeded-member-' || number, '0000',
+                   'seeded-member-' || number || '@example.test', 'unused', 1, 1
+            FROM seats;
+            INSERT INTO group_members (group_id, user_id, created_at)
+            SELECT ${id}, id, 1 FROM users WHERE username LIKE 'seeded-member-%';
+        `, (error) => error ? reject(error) : resolve()));
+    } finally {
+        await new Promise((resolve) => db.close(resolve));
+    }
+    const join = (cookie) => request("groups/join", { cookie, data: { invite_code } });
+    const attempts = await Promise.all([join(firstGuest), join(secondGuest)]);
+    assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 400]);
+    assert.equal(attempts.find(({ status }) => status === 200).body.group.member_count, 50);
+    assert.equal(attempts.find(({ status }) => status === 400).body.error, "Group is full");
+    const rejoined = await join(owner);
+    assert.equal(rejoined.status, 200);
+    assert.equal(rejoined.body.group.member_count, 50);
+    assert.equal((await request(`groups/${id}/members`, { cookie: owner })).body.members.length, 50);
+});
+
+async function seedGroupsBeforeOwnership(directory) {
+    const db = new sqlite.Database(path.join(directory, "omexi.db"));
+    try {
+        const hash = await argon2.hash("fixture-password");
+        await new Promise((resolve, reject) => db.exec(`
+            CREATE TABLE users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL,
+                email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
+                created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, session_version INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE groups (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+                invite_code TEXT, created_at INTEGER NOT NULL
+            );
+            CREATE TABLE group_members (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, UNIQUE(group_id, user_id)
+            );
+            INSERT INTO groups VALUES
+                (1, 'Legacy group', 'legacy-group', 100),
+                (2, 'Ambiguous history', 'ambiguous-history', 200),
+                (3, 'Missing creator', 'missing-creator', 300);
+            INSERT INTO group_members (group_id, user_id, created_at) VALUES
+                (1, 1, 100), (1, 2, 101), (2, 1, 200), (2, 2, 200), (3, 2, 301);
+        `, (error) => error ? reject(error) : resolve()));
+        await new Promise((resolve, reject) => db.run(`
+            INSERT INTO users (id, username, email, password_hash, created_at, updated_at) VALUES
+                (1, 'legacy-owner', 'legacy-owner@example.test', ?, 1, 1),
+                (2, 'legacy-member', 'legacy-member@example.test', ?, 2, 2)
+        `, [hash, hash], (error) => error ? reject(error) : resolve()));
+    } finally {
+        await new Promise((resolve) => db.close(resolve));
+    }
+}
+
+test("group management belongs to proven legacy creators and new group creators", { timeout: 30000 }, async (t) => {
+    const { request } = await startFixture(t, seedGroupsBeforeOwnership);
+    const login = async (username) => {
+        const result = await request("login", { data: { username, password: "fixture-password" } });
+        assert.equal(result.status, 200, JSON.stringify(result.body));
+        return result.cookie;
+    };
+    const owner = await login("legacy-owner");
+    const member = await login("legacy-member");
+    const list = async (cookie) => (await request("groups", { cookie })).body.groups;
+    const update = (groupId, cookie, data) => request(`groups/${groupId}`, { cookie, method: "PATCH", data });
+    assert.deepEqual(Object.fromEntries((await list(owner)).map((group) => [group.id, group.is_owner])), { 1: true, 2: false });
+    assert.deepEqual(Object.fromEntries((await list(member)).map((group) => [group.id, group.is_owner])), { 1: false, 2: false, 3: false });
+
+    assert.equal((await update(1, owner, { description: "Saved by the original owner." })).status, 200);
+    assert.equal((await update(1, member, { description: "An unauthorized edit." })).status, 403);
+    assert.equal((await update(2, owner, { name: "Cannot claim an ambiguous group" })).status, 403);
+    assert.equal((await update(3, member, { name: "Cannot claim a group without provenance" })).status, 403);
+    assert.equal((await list(member)).find((group) => group.id === 1).description, "Saved by the original owner.");
+
+    const created = await request("groups", { cookie: member, data: { name: "Member's own group" } });
+    assert.equal(created.status, 200);
+    assert.equal(created.body.group.is_owner, true);
+    const { id, channel_id, invite_code } = created.body.group;
+    const joined = await request("groups/join", { cookie: owner, data: { invite_code } });
+    assert.equal(joined.status, 200);
+    assert.equal(joined.body.group.is_owner, false);
+    assert.equal((await update(id, owner, { icon_url: "" })).status, 403, "ownership is specific to the group");
+    assert.equal((await update(id, member, { icon_url: "" })).status, 200);
+    assert.equal((await request(`groups/${id}/members`, { cookie: owner })).status, 200);
+    assert.equal((await request(`channels/${channel_id}/messages`, { cookie: owner, data: { body: "Still able to chat." } })).status, 200);
+});

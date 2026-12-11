@@ -1,0 +1,168 @@
+.group-chat-icon {
+    display: none;
+}
+
+.dm-panel.is-groups-chat .dm-chat > .dm-header {
+    container-type: inline-size;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 9px;
+    border: 1px solid #e7d9cc;
+    border-radius: 12px;
+    background: #fffaf5;
+    font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.dm-panel.is-groups-chat .dm-chat > .dm-header .dm-header-title {
+    display: flex;
+    flex: 1 1 112px;
+    align-items: center;
+    min-width: 0;
+    gap: 10px;
+}
+
+.dm-panel.is-groups-chat .dm-chat > .dm-header .eyebrow {
+    display: none;
+}
+
+.dm-panel.is-groups-chat .dm-chat > .dm-header h2 {
+    color: #342821;
+    font: 650 16px/1.25 "Segoe UI", system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.dm-panel.is-groups-chat .group-chat-icon {
+    display: grid;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border: 1px solid #ebd0bf;
+    border-radius: 9px;
+    background-color: #f5e0d1;
+    color: #88503a;
+    font-weight: 650;
+}
+
+.dm-panel.is-groups-chat .dm-chat > .dm-header .dm-header-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+}
+
+.dm-panel.is-groups-chat .dm-chat > .dm-header .dm-header-actions > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 36px;
+    width: auto;
+    height: 36px;
+    padding: 0 9px;
+    border: 1px solid #e4d8cd;
+    border-radius: 7px;
+    background: #fffdfa;
+    color: #664b3d;
+    font: 600 12px/1 "Segoe UI", system-ui, sans-serif;
+    letter-spacing: 0;
+    text-transform: none;
+    transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.dm-panel.is-groups-chat .dm-chat > .dm-header .dm-header-actions > [hidden] {
+    display: none;
+}
+
+.dm-panel.is-groups-chat .dm-chat > .dm-header .dm-header-actions .dm-header-invite {
+    border-color: #ecd1bf;
+    background: #f8e9dd;
+    color: #8c492e;
+}
+
+.dm-panel.is-groups-chat .dm-chat > .dm-header .dm-header-invite::before {
+    content: none;
+}
+
+.dm-panel.is-groups-chat .dm-chat > .dm-header .dm-header-actions > button:hover,
+.dm-panel.is-groups-chat .dm-chat > .dm-header .dm-header-actions > button:focus-visible {
+    border-color: #d7b19b;
+    background: #f5e3d6;
+    box-shadow: none;
+    transform: none;
+}
+
+.dm-panel.is-groups-chat .dm-chat > .dm-header .dm-header-actions > button:focus-visible {
+    outline: 2px solid #b46843;
+    outline-offset: 2px;
+}
+
+.dm-header-actions > button svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.groups-member {
+    position: relative;
+}
+
+.dm-panel.is-groups-chat .dm-profile .groups-side-header {
+    justify-content: space-between;
+}
+
+.groups-side-header .eyebrow {
+    margin: 0;
+}
+
+.groups-member:has(> .groups-member-banner) {
+    padding-top: 12px;
+}
+
+.groups-member-banner {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 24px;
+    overflow: hidden;
+    opacity: .58;
+    mask-image: linear-gradient(#000 40%, transparent);
+    pointer-events: none;
+}
+
+.groups-member-banner > span {
+    position: absolute;
+    top: 50%;
+    width: 100%;
+    aspect-ratio: 4 / 1;
+    transform: translateY(-50%);
+}
+
+.groups-member > :is(.groups-member-avatar, .groups-member-body) {
+    position: relative;
+}
+
+.groups-member-avatar {
+    border: 0;
+}
+
+.groups-member.is-offline {
+    opacity: 1;
+}
+
+.groups-member.is-offline .groups-member-body {
+    opacity: .7;
+}
+
+@container (max-width: 385px) {
+    .dm-panel.is-groups-chat .dm-chat > .dm-header .dm-header-actions > button {
+        width: 36px;
+        padding: 0;
+    }
+
+    .dm-header-actions > button > span { display: none; }
+}

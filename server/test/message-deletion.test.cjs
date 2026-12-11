@@ -1,0 +1,507 @@
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const { randomBytes } = require("node:crypto");
+const { once } = require("node:events");
+const fs = require("node:fs/promises");
+const net = require("node:net");
+const os = require("node:os");
+const path = require("node:path");
+const { test } = require("node:test");
+const { setTimeout: delay } = require("node:timers/promises");
+const { Database } = require("sqlite3");
+const WebSocket = require("ws");
+
+async function startFixture(t) {
+    const serverRoot = path.resolve(__dirname, "..");
+    const fixture = await fs.mkdtemp(path.join(os.tmpdir(), "omexi-message-delete-"));
+    const source = path.join(fixture, "src");
+    let child;
+    t.after(async () => {
+        if (child && child.exitCode === null && child.signalCode === null) {
+            const exited = once(child, "exit");
+            child.kill();
+            await exited;
+        }
+        await fs.rm(fixture, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    });
+    await fs.cp(path.join(serverRoot, "src"), source, {
+        recursive: true,
+        filter: (entry) => entry === path.join(serverRoot, "src") || (entry.endsWith(".js") && !entry.includes(".bak."))
+    });
+    const reservation = net.createServer();
+    reservation.listen(0, "127.0.0.1");
+    await once(reservation, "listening");
+    const { port } = reservation.address();
+    await new Promise((resolve) => reservation.close(resolve));
+    child = spawn(process.execPath, [path.join(source, "index.js")], {
+        cwd: fixture,
+        env: {
+            ...process.env,
+            PORT: String(port),
+            NODE_ENV: "test",
+            NODE_PATH: path.join(serverRoot, "node_modules"),
+            SESSION_SECRET: randomBytes(32).toString("hex")
+        },
+        windowsHide: true
+    });
+    let output = "";
+    child.stdout.on("data", (chunk) => { output += chunk; });
+    child.stderr.on("data", (chunk) => { output += chunk; });
+    for (let attempt = 0; attempt < 150; attempt += 1) {
+        if (output.includes(`Omexi server running on http://localhost:${port}`)) {
+            return { url: `http://127.0.0.1:${port}`, databasePath: path.join(fixture, "omexi.db") };
+        }
+        if (child.exitCode !== null || child.signalCode !== null) break;
+        await delay(50);
+    }
+    assert.fail(`Fixture server failed to start: ${output}`);
+}
+
+async function socketFor(t, url, cookie) {
+    const ws = new WebSocket(url.replace(/^http/, "ws") + "/ws", { headers: { Cookie: cookie } });
+    t.after(() => ws.terminate());
+    await once(ws, "open", { signal: AbortSignal.timeout(5000) });
+    const events = [];
+    ws.on("message", (message) => events.push(JSON.parse(message)));
+    return {
+        events,
+        async waitFor(predicate) {
+            for (let attempt = 0; attempt < 100; attempt += 1) {
+                const found = events.find(predicate);
+                if (found) return found;
+                await delay(25);
+            }
+            assert.fail("Expected a live event");
+        },
+        subscribe(channelId) { ws.send(JSON.stringify({ type: "subscribe", channelId })); }
+    };
+}
+
+test("conversations preserve history and replies while only senders can delete", { timeout: 30000 }, async (t) => {
+    const { url, databasePath } = await startFixture(t);
+    async function request(endpoint, { method = "GET", data, cookie } = {}) {
+        const response = await fetch(`${url}/api/${endpoint}`, {
+            method,
+            headers: { ...(data && { "Content-Type": "application/json" }), ...(cookie && { Cookie: cookie }) },
+            body: data && JSON.stringify(data),
+            signal: AbortSignal.timeout(5000)
+        });
+        return {
+            status: response.status,
+            body: await response.json(),
+            cookie: response.headers.get("set-cookie")?.split(";")[0]
+        };
+    }
+    const post = (endpoint, cookie, data) => request(endpoint, { method: "POST", cookie, data });
+    const patch = (endpoint, cookie, data) => request(endpoint, { method: "PATCH", cookie, data });
+    const remove = (endpoint, cookie) => request(endpoint, { method: "DELETE", cookie });
+    async function register(username) {
+        const result = await post("register", undefined, {
+            username, email: `${username}@example.test`, password: "fixture-password"
+        });
+        assert.equal(result.status, 200, JSON.stringify(result.body));
+        assert.ok(result.cookie);
+        return result.cookie;
+    }
+    const owner = await register("message-owner");
+    const member = await register("message-member");
+    const outsider = await register("message-outsider");
+    const senderWindow = await socketFor(t, url, owner);
+    const otherWindow = await socketFor(t, url, member);
+
+    const dmResult = await post("channels/dm", owner, { username: "message-member" });
+    assert.equal(dmResult.status, 200);
+    const groupResult = await post("groups", owner, { name: "Deletion test group" });
+    assert.equal(groupResult.status, 200);
+    const joined = await post("groups/join", member, { invite_code: groupResult.body.group.invite_code });
+    assert.equal(joined.status, 200);
+    const dmId = dmResult.body.channel.id;
+    const groupId = groupResult.body.group.channel_id;
+
+    for (const channelId of [dmId, groupId]) {
+        const endpoint = `channels/${channelId}/messages`;
+        otherWindow.subscribe(channelId);
+        await otherWindow.waitFor((event) => event.type === "subscribed" && event.channelId === channelId);
+        const first = await post(endpoint, owner, { body: "Older message" });
+        const second = await post(endpoint, owner, { body: "Latest message" });
+        assert.equal(first.status, 200);
+        assert.equal(second.status, 200);
+        const id = second.body.message.id;
+        const latest = await request(`${endpoint}?limit=1`, { cookie: member });
+        assert.deepEqual(latest.body.messages.map((message) => message.id), [id], "a history limit still returns the latest message");
+
+        assert.equal((await remove(`${endpoint}/${id}`, member)).status, 404, "a participant cannot delete someone else's message");
+        assert.equal((await remove(`${endpoint}/${id}`, outsider)).status, 403, "a nonmember cannot delete messages");
+        const wrongChannel = channelId === dmId ? groupId : dmId;
+        assert.equal((await remove(`channels/${wrongChannel}/messages/${id}`, owner)).status, 404);
+        assert.equal((await remove(`${endpoint}/${id}`, owner)).status, 200);
+        await otherWindow.waitFor((event) => event.type === "message_deleted" && event.channelId === channelId && event.messageId === id);
+        const history = await request(endpoint, { cookie: member });
+        assert.deepEqual(history.body.messages.map((message) => message.id), [first.body.message.id]);
+    }
+
+    const groupMessages = `channels/${groupId}/messages`;
+    const memberMessage = await post(groupMessages, member, { body: "Written by a group member" });
+    assert.equal(memberMessage.status, 200);
+    const originalId = memberMessage.body.message.id;
+    const memberMessageEndpoint = `${groupMessages}/${originalId}`;
+    const reply = await post(groupMessages, owner, { body: "Reply to the member", reply_to_id: originalId });
+    assert.equal(reply.status, 200);
+    const replyId = reply.body.message.id;
+    const sentReply = await otherWindow.waitFor((event) => event.type === "message" && event.message.id === replyId);
+    assert.deepEqual(sentReply.message.reply_to, { body: "Written by a group member", author: "message-member" });
+    assert.deepEqual(sentReply.message.reply_to_ids, [originalId]);
+    assert.deepEqual(sentReply.message.replies, [sentReply.message.reply_to]);
+    const crossChannel = await post(`channels/${dmId}/messages`, owner, { body: "Wrong group", reply_to_id: originalId });
+    assert.equal(crossChannel.status, 404, "a reply cannot link to another conversation");
+    assert.equal((await remove(memberMessageEndpoint, owner)).status, 404, "group owners cannot delete another author's message");
+    assert.equal((await remove(memberMessageEndpoint, member)).status, 200);
+    const replyHistory = await request(groupMessages, { cookie: owner });
+    const orphanedReply = replyHistory.body.messages.find((message) => message.id === replyId);
+    assert.equal(orphanedReply.reply_to_id, originalId);
+    assert.equal(orphanedReply.reply_to, null, "deleting an original removes its quoted content");
+    assert.deepEqual(orphanedReply.replies, [null]);
+
+    const note = await post("notes", owner, { text: "Private note" });
+    assert.equal(note.status, 200);
+    const noteEndpoint = `notes/${note.body.note.id}`;
+    assert.equal((await post("notes", member, { text: "Wrong account", reply_to_id: note.body.note.id })).status, 404);
+    const noteReply = await post("notes", owner, { text: "Private reply", reply_to_id: note.body.note.id });
+    assert.equal(noteReply.status, 200);
+    assert.equal(noteReply.body.note.reply_to.body, "Private note");
+    assert.equal((await remove(noteEndpoint, member)).status, 404, "notes are owned by their author");
+    assert.equal((await remove(noteEndpoint, owner)).status, 200);
+    await senderWindow.waitFor((event) => event.type === "note_deleted" && event.noteId === note.body.note.id);
+    const privateReply = (await request("notes", { cookie: owner })).body.notes[0];
+    assert.equal(privateReply.text, "Private reply");
+    assert.equal(privateReply.reply_to, null);
+    assert.equal((await remove(`notes/${privateReply.id}`, owner)).status, 200);
+    assert.deepEqual((await request("notes", { cookie: owner })).body.notes, []);
+    assert.ok(!otherWindow.events.some((event) => event.type === "note_deleted"), "other accounts do not receive private note events");
+
+    await t.test("conversation avatars update on new messages or a fresh history load", async () => {
+        const image = Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGfkAAAAASUVORK5CYII=", "base64"
+        );
+        const crop = { x: 0, y: 0, w: 1, h: 1, radius: 25 };
+        const upload = await fetch(`${url}/api/me/profile-images/avatar`, {
+            method: "PUT",
+            headers: { Cookie: owner, "Content-Type": "image/png", "x-omexi-image-crop": JSON.stringify(crop) },
+            body: image
+        });
+        assert.equal(upload.status, 200);
+        otherWindow.subscribe(groupId);
+        await otherWindow.waitFor((event) => event.type === "subscribed" && event.channelId === groupId);
+        const first = (await post(groupMessages, owner, { body: "First saved avatar" })).body.message;
+        assert.deepEqual(first.avatar, {
+            revision: first.avatar.revision, type: "image/png", crop,
+            url: `/api/channels/${groupId}/avatars/${first.user_id}?v=${first.avatar.revision}`
+        });
+        const live = await otherWindow.waitFor((event) => event.type === "message" && event.message.id === first.id);
+        assert.deepEqual(live.message.avatar, first.avatar);
+        const imageUrl = url + first.avatar.url;
+        const avatar = await fetch(imageUrl, { headers: { Cookie: member } });
+        assert.equal(avatar.status, 200);
+        assert.equal(avatar.headers.get("content-type"), "image/png");
+        assert.match(avatar.headers.get("cache-control"), /private, max-age=\d+, immutable/);
+        assert.equal(avatar.headers.get("vary"), "Cookie");
+        assert.deepEqual(Buffer.from(await avatar.arrayBuffer()), image);
+        assert.equal((await fetch(imageUrl, { headers: { Cookie: outsider } })).status, 403);
+        assert.equal((await fetch(imageUrl)).status, 401);
+        assert.equal((await fetch(imageUrl, {
+            cache: "force-cache", headers: { Cookie: member, "If-None-Match": avatar.headers.get("etag") }
+        })).status, 304);
+
+        const newCrop = { ...crop, radius: 50 };
+        const changed = await request("me/profile-images/avatar", {
+            method: "PATCH", cookie: owner, data: { crop: newCrop, revision: first.avatar.revision }
+        });
+        assert.equal(changed.status, 200);
+        const second = (await post(groupMessages, owner, { body: "New avatar crop" })).body.message;
+        assert.notEqual(second.avatar.url, first.avatar.url);
+        assert.deepEqual(second.avatar.crop, newCrop);
+        assert.equal(live.message.avatar.url, first.avatar.url, "the earlier live message keeps its avatar revision");
+        const refreshed = await request(groupMessages, { cookie: member });
+        assert.deepEqual(refreshed.body.messages.find((message) => message.id === first.id).avatar, second.avatar);
+        const dm = (await post(`channels/${dmId}/messages`, owner, { body: "Same avatar in a DM" })).body.message;
+        assert.equal(dm.avatar.revision, second.avatar.revision);
+        assert.equal((await fetch(url + dm.avatar.url, { headers: { Cookie: member } })).status, 200);
+
+        assert.equal((await remove("me/profile-images/avatar", owner)).status, 200);
+        assert.equal((await post(groupMessages, owner, { body: "No avatar" })).body.message.avatar, null);
+        const withoutAvatar = await request(groupMessages, { cookie: member });
+        assert.equal(withoutAvatar.body.messages.find((message) => message.id === first.id).avatar, null);
+    });
+
+    await t.test("expanded profiles and rosters show current media to connected accounts", async () => {
+        const image = Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGfkAAAAASUVORK5CYII=", "base64"
+        );
+        const crops = {
+            avatar: { x: 0, y: 0, w: 1, h: 1, radius: 25 },
+            banner: { x: 0, y: 0, w: 1, h: 0.5 }
+        };
+        for (const kind of Object.keys(crops)) {
+            const uploaded = await fetch(`${url}/api/me/profile-images/${kind}`, {
+                method: "PUT",
+                headers: { Cookie: owner, "Content-Type": "image/png", "x-omexi-image-crop": JSON.stringify(crops[kind]) },
+                body: image
+            });
+            assert.equal(uploaded.status, 200);
+        }
+        const rosterPeer = await register("roster-profile-peer");
+        const joinedProfileGroup = await post("groups/join", rosterPeer, { invite_code: groupResult.body.group.invite_code });
+        assert.equal(joinedProfileGroup.status, 200);
+        const rosterEndpoint = `groups/${groupResult.body.group.id}/members`;
+        const roster = await request(rosterEndpoint, { cookie: rosterPeer });
+        const ownerProfile = roster.body.members.find((entry) => entry.public_username === "message-owner");
+        const profileEndpoint = `users/${ownerProfile.id}/profile-images`;
+        assert.equal(roster.status, 200);
+        assert.deepEqual(roster.body.members.find((entry) => entry.public_username === "roster-profile-peer").media,
+            { avatar: null, banner: null });
+        assert.deepEqual((await request(profileEndpoint, { cookie: rosterPeer })).body.media, ownerProfile.media);
+        assert.deepEqual((await request(profileEndpoint, { cookie: owner })).body.media, ownerProfile.media);
+        const dm = await post("channels/dm", member, { username: "message-owner" });
+        assert.deepEqual(dm.body.other_user.media, ownerProfile.media);
+
+        for (const [kind, metadata] of Object.entries(ownerProfile.media)) {
+            assert.deepEqual(metadata, {
+                url: `/api/${profileEndpoint}/${kind}?v=${metadata.revision}`,
+                revision: metadata.revision, type: "image/png", crop: crops[kind]
+            });
+            const display = await fetch(url + metadata.url, { headers: { Cookie: rosterPeer } });
+            assert.equal(display.status, 200);
+            assert.equal(display.headers.get("content-type"), "image/png");
+            assert.match(display.headers.get("cache-control"), /private, max-age=\d+, immutable/);
+            assert.deepEqual(Buffer.from(await display.arrayBuffer()), image);
+            assert.equal((await fetch(url + metadata.url, { headers: { Cookie: outsider } })).status, 403);
+            assert.equal((await fetch(url + metadata.url)).status, 401);
+        }
+        assert.equal((await fetch(`${url}/api/${profileEndpoint}?channel=${groupId}`, { headers: { Cookie: outsider } })).status, 403);
+
+        assert.equal((await remove("me/profile-images/banner", owner)).status, 200);
+        assert.equal((await request(profileEndpoint, { cookie: rosterPeer })).body.media.banner, null);
+        assert.equal((await remove("me/profile-images/avatar", owner)).status, 200);
+    });
+
+    await t.test("plain text and attached code persist together through HTTP and WebSocket", async () => {
+        const code = { text: "  const value = '<text>';\n\tconsole.log(value);\n", width: 75, position: "left" };
+        for (const endpoint of [`channels/${dmId}/messages`, groupMessages]) {
+            const saved = await post(endpoint, owner, { body: "Two words", code_block: code });
+            assert.equal(saved.status, 200);
+            assert.deepEqual(saved.body.message.code_block, code);
+            const history = await request(endpoint, { cookie: member });
+            const entry = history.body.messages.find((message) => message.id === saved.body.message.id);
+            assert.equal(entry.body, "Two words");
+            assert.deepEqual(entry.code_block, code);
+            if (endpoint === groupMessages) {
+                const live = await otherWindow.waitFor((event) => event.type === "message" && event.message.id === entry.id);
+                assert.deepEqual(live.message.code_block, code);
+            }
+        }
+
+        const attachmentOnly = { text: "  code without a caption", width: 100 };
+        const saved = await post("notes", owner, { code_block: attachmentOnly });
+        assert.equal(saved.status, 200);
+        assert.equal(saved.body.note.text, "");
+        assert.deepEqual((await request("notes", { cookie: owner })).body.notes[0].code_block, attachmentOnly);
+        const noteResponse = await post("notes", owner, { text: "Answer", reply_to_id: saved.body.note.id });
+        assert.equal(noteResponse.body.note.reply_to.body, "Code block");
+        assert.deepEqual((await request("notes", { cookie: member })).body.notes, []);
+        assert.equal((await post(groupMessages, owner, { body: "Bad width", code_block: { ...code, width: 33 } })).status, 400);
+        assert.equal((await post(groupMessages, owner, { code_block: { ...code, position: "diagonal" } })).status, 400);
+        assert.equal((await post("notes", owner, { code_block: { ...code, text: " \n\t" } })).status, 400);
+    });
+
+    await t.test("inline code persists the caption and side notes as one message", async () => {
+        const parts = ["Above \u{1F44B}", "Left\nMore left", "Right\nMore right", "Below"];
+        const body = parts.join("\n");
+        const code = {
+            text: "run();",
+            width: 50,
+            position: "center",
+            caption_lengths: parts.map((part) => part.length)
+        };
+        const saved = await post(groupMessages, owner, { body: ` ${body}\n`, code_block: code });
+        assert.equal(saved.status, 200, JSON.stringify(saved.body));
+        const id = saved.body.message.id;
+        assert.equal(saved.body.message.body, body);
+        assert.deepEqual(saved.body.message.code_block, code);
+
+        const live = await otherWindow.waitFor((event) => event.type === "message" && event.message.id === id);
+        assert.equal(live.message.body, body);
+        assert.deepEqual(live.message.code_block, code);
+        const messageHistory = async () => (await request(groupMessages, { cookie: member }))
+            .body.messages.find((message) => message.id === id);
+        assert.deepEqual((await messageHistory()).code_block, code);
+
+        const noteCode = { ...code, width: 100, caption_lengths: [parts[0].length, 0, 0, parts[3].length] };
+        const noteText = [parts[0], parts[3]].join("\n");
+        const note = await post("notes", owner, { text: noteText, code_block: noteCode });
+        assert.equal(note.status, 200, JSON.stringify(note.body));
+        const notes = await request("notes", { cookie: owner });
+        const noteEntry = notes.body.notes.find((entry) => entry.id === note.body.note.id);
+        assert.equal(noteEntry.text, noteText);
+        assert.deepEqual(noteEntry.code_block, noteCode);
+
+        assert.equal((await post(groupMessages, owner, { body: parts.join(" "), code_block: code })).status, 400,
+            "caption offsets must end at the newline separating two sections");
+        assert.equal((await post(groupMessages, owner, { body, code_block: { ...code, position: "left" } })).status, 400,
+            "a left-aligned block has no space for a left side note");
+        assert.equal((await post(groupMessages, owner, { body, code_block: { ...code, position: "right" } })).status, 400,
+            "a right-aligned block has no space for a right side note");
+        assert.equal((await post(groupMessages, owner, { body, code_block: { ...code, width: 100 } })).status, 400,
+            "a full-width block has no space for side notes");
+        const malformed = { ...code, caption_lengths: [0, 0, -1, 0] };
+        assert.equal((await post("notes", owner, { text: noteText, code_block: malformed })).status, 400);
+
+        const leftCode = { ...code, position: "left", caption_lengths: [0, 0, parts[2].length, 0] };
+        const leftNote = await post("notes", owner, { text: parts[2], code_block: leftCode });
+        assert.equal(leftNote.status, 200, JSON.stringify(leftNote.body));
+        assert.deepEqual(leftNote.body.note.code_block, leftCode);
+
+        const defaultCode = { text: code.text, width: 50, caption_lengths: [0, parts[1].length, 0, 0] };
+        const defaultNote = await post("notes", owner, { text: parts[1], code_block: defaultCode });
+        assert.equal(defaultNote.status, 200, JSON.stringify(defaultNote.body));
+        assert.deepEqual(defaultNote.body.note.code_block, defaultCode);
+
+        await new Promise((resolve, reject) => {
+            const database = new Database(databasePath);
+            database.run("UPDATE messages SET code_block = ? WHERE id = ?", [JSON.stringify(malformed), id], (error) => {
+                database.close((closeError) => {
+                    if (error || closeError) reject(error || closeError);
+                    else resolve();
+                });
+            });
+        });
+        const recovered = await messageHistory();
+        assert.equal(recovered.body, body);
+        assert.deepEqual(recovered.code_block, { text: code.text, width: code.width, position: code.position });
+    });
+
+    await t.test("edit saves inline captions with stable code and ordered revisions", async () => {
+        const firstCaption = ["Above", "Left", "Right", "Below"];
+        const code = {
+            text: "  alert('hello');\n",
+            width: 50,
+            position: "center",
+            language: "javascript",
+            caption_lengths: firstCaption.map((part) => part.length)
+        };
+        const original = (await post(groupMessages, member, { body: "Message being replied to" })).body.message;
+        const sent = await post(groupMessages, owner, {
+            body: firstCaption.join("\n"), code_block: code, reply_to_id: original.id
+        });
+        assert.equal(sent.status, 200);
+        assert.deepEqual(sent.body.message.code_block, code);
+        assert.equal((await post(groupMessages, owner, {
+            body: firstCaption.join("\n"), code_block: { ...code, language: "executable" }
+        })).status, 400);
+
+        const messageId = sent.body.message.id;
+        const endpoint = `${groupMessages}/${messageId}`;
+        const editedCaption = ["Above", "New left text", "Right \u{1F44B}", "Below"];
+        const body = editedCaption.join("\n");
+        const expectedCode = { ...code, caption_lengths: editedCaption.map((part) => part.length) };
+        const payload = { body, caption_lengths: expectedCode.caption_lengths };
+        assert.equal((await patch(endpoint, member, payload)).status, 404, "only the sender may edit a message");
+        assert.equal((await patch(endpoint, outsider, payload)).status, 403);
+        assert.equal((await patch(endpoint, owner, { body })).status, 400, "a body edit cannot accidentally flatten the saved caption layout");
+        assert.equal((await patch(endpoint, owner, { ...payload, caption_lengths: [body.length, 0, 0, 2] })).status, 400);
+
+        const edited = await patch(endpoint, owner, payload);
+        assert.equal(edited.status, 200, JSON.stringify(edited.body));
+        const firstRevision = edited.body.message.updated_at;
+        assert.ok(Number.isSafeInteger(firstRevision));
+        assert.deepEqual(edited.body.message, {
+            id: messageId, channel_id: groupId, body, code_block: expectedCode, updated_at: firstRevision
+        });
+        const live = await otherWindow.waitFor((event) => event.type === "message_edited" && event.message.id === messageId);
+        assert.deepEqual(live.message, edited.body.message);
+
+        const second = await patch(endpoint, owner, { ...payload, body: body.replace("New left text", "Now left text") });
+        assert.equal(second.status, 200);
+        assert.ok(second.body.message.updated_at > firstRevision, "every successful edit gets a newer revision");
+        const history = await request(groupMessages, { cookie: member });
+        const stored = history.body.messages.find(({ id }) => id === messageId);
+        assert.deepEqual(stored.code_block, expectedCode);
+        assert.equal(stored.body, second.body.message.body);
+        assert.equal(stored.updated_at, second.body.message.updated_at);
+        assert.equal(stored.created_at, sent.body.message.created_at);
+        assert.deepEqual(stored.reply_to_ids, [original.id]);
+
+        const noteCode = { text: "print(1)", width: 100, language: "python", caption_lengths: [4, 0, 0, 0] };
+        const note = await post("notes", owner, { text: "Note", code_block: noteCode });
+        assert.equal(note.status, 200);
+        const noteId = note.body.note.id;
+        const noteEndpoint = `notes/${noteId}`;
+        const nextNote = { text: "Revised", caption_lengths: [7, 0, 0, 0] };
+        assert.equal((await patch(noteEndpoint, member, nextNote)).status, 404);
+        const updatedNote = await patch(noteEndpoint, owner, nextNote);
+        assert.equal(updatedNote.status, 200);
+        assert.deepEqual(updatedNote.body.note.code_block, { ...noteCode, caption_lengths: nextNote.caption_lengths });
+        const noteUpdate = await senderWindow.waitFor((event) => event.type === "note_edited" && event.note.id === noteId);
+        assert.deepEqual(noteUpdate.note, updatedNote.body.note);
+        assert.ok(!otherWindow.events.some((event) => event.type === "note_edited"));
+        const notes = await request("notes", { cookie: owner });
+        const storedNote = notes.body.notes.find(({ id }) => id === noteId);
+        assert.equal(storedNote.text, nextNote.text);
+        assert.equal(storedNote.updated_at, updatedNote.body.note.updated_at);
+        assert.equal(storedNote.created_at, note.body.note.created_at);
+    });
+
+    await t.test("up to four replies persist in selection order and survive deletion of an original", async () => {
+        const dmMessages = `channels/${dmId}/messages`;
+        const foreign = (await post(dmMessages, owner, { body: "Private DM target" })).body.message.id;
+        for (const endpoint of [dmMessages, groupMessages]) {
+            const originals = [];
+            for (const body of ["First target", "Second target", "Third target", "Fourth target"]) {
+                const response = await post(endpoint, owner, { body });
+                assert.equal(response.status, 200);
+                originals.push(response.body.message);
+            }
+            const selected = [originals[2], originals[0], originals[3], originals[1]];
+            const ids = selected.map(({ id }) => id);
+            const quotes = selected.map(({ body }) => ({ body, author: "message-owner" }));
+
+            const multiple = await post(endpoint, member, { body: "Four replies", reply_to_ids: ids });
+            assert.equal(multiple.status, 200);
+            const { message } = multiple.body;
+            assert.deepEqual(message.reply_to_ids, ids);
+            assert.deepEqual(message.replies, quotes);
+            assert.equal(message.reply_to_id, ids[0], "legacy clients receive the first target");
+            assert.deepEqual(message.reply_to, quotes[0]);
+
+            if (endpoint === groupMessages) {
+                const live = await otherWindow.waitFor((event) => event.type === "message" && event.message.id === message.id);
+                assert.deepEqual(live.message.reply_to_ids, ids);
+                assert.deepEqual(live.message.replies, quotes);
+                assert.equal((await post(endpoint, member, { body: "Across channels", reply_to_ids: [ids[0], foreign] })).status, 404);
+            }
+            assert.equal((await post(endpoint, owner, { body: "Too many targets", reply_to_ids: [...ids, Number.MAX_SAFE_INTEGER] })).status, 400);
+            assert.equal((await post(endpoint, owner, { body: "Duplicate target", reply_to_ids: [ids[0], ids[0]] })).status, 400);
+
+            assert.equal((await remove(`${endpoint}/${ids[1]}`, owner)).status, 200);
+            const history = await request(`${endpoint}?limit=1`, { cookie: owner });
+            const recorded = history.body.messages[0];
+            assert.equal(recorded.id, message.id, "rejected requests did not create partial messages");
+            assert.deepEqual(recorded.reply_to_ids, ids);
+            assert.deepEqual(recorded.replies, [quotes[0], null, quotes[2], quotes[3]]);
+        }
+
+        const note1 = (await post("notes", owner, { text: "First note target" })).body.note;
+        const note2 = (await post("notes", owner, { text: "Second note target" })).body.note;
+        const foreignNote = (await post("notes", member, { text: "Other account's note" })).body.note;
+        const ids = [note2.id, note1.id];
+        const note = await post("notes", owner, { text: "Two note replies", reply_to_ids: ids });
+        assert.equal(note.status, 200);
+        assert.deepEqual(note.body.note.reply_to_ids, ids);
+        assert.deepEqual(note.body.note.replies.map(({ body }) => body), [note2.text, note1.text]);
+        assert.equal((await post("notes", owner, { text: "Wrong account", reply_to_ids: [note1.id, foreignNote.id] })).status, 404);
+        assert.equal((await remove(`notes/${note2.id}`, owner)).status, 200);
+        const notes = (await request("notes", { cookie: owner })).body.notes;
+        assert.equal(notes.at(-1).id, note.body.note.id);
+        assert.deepEqual(notes.at(-1).reply_to_ids, ids);
+        assert.deepEqual(notes.at(-1).replies, [null, { body: note1.text, author: "" }]);
+    });
+});

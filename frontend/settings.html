@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Omexi - Security Settings</title>
+        <link rel="stylesheet" href="css/main.css" />
+    </head>
+    <body>
+        <div class="page">
+            <section class="card" aria-label="Account security">
+                <p class="eyebrow">Security</p>
+                <h1>Account settings</h1>
+                <p class="subtext">Reauthenticate to change your password or log out other devices.</p>
+
+                <form id="reauth-form" novalidate>
+                    <label class="field">
+                        <span>Current password</span>
+                        <input type="password" name="current-password" autocomplete="current-password" required />
+                    </label>
+                    <p class="error" id="reauth-error"></p>
+                    <button type="submit" class="primary">Reauthenticate</button>
+                </form>
+
+                <div class="divider"></div>
+
+                <form id="change-password-form" novalidate>
+                    <label class="field">
+                        <span>New password</span>
+                        <input type="password" name="new-password" autocomplete="new-password" required />
+                    </label>
+                    <p class="error" id="change-password-error"></p>
+                    <button type="submit" class="primary">Change password</button>
+                </form>
+
+                <button class="ghost" id="logout-others" type="button">Logout other devices</button>
+
+                <div class="divider"></div>
+
+                <button class="ghost" id="reveal-password" type="button">Reveal last typed password</button>
+                <p class="note" id="revealed-password"></p>
+            </section>
+        </div>
+
+        <script src="/js/api.js?v=1" defer></script>
+        <script src="/js/settings-security.js?v=1" defer></script>
+    </body>
+</html>

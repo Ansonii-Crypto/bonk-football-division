@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Omexi - Sign In</title>
+        <link rel="stylesheet" href="css/main.css?v=6" />
+    </head>
+    <body>
+        <div class="page">
+            <header class="hero">
+                <p class="eyebrow">Omexi Platform</p>
+                <h1>Welcome back to your workspace.</h1>
+                <p class="subtext">Sign in with your username and discriminator to continue building.</p>
+            </header>
+
+            <section class="card" aria-label="Authentication">
+                <div class="panels">
+                    <form class="panel is-active" id="signin" aria-labelledby="Sign In" method="post" action="" novalidate autocomplete="off" onsubmit="return false;">
+                        <div class="field-row field-row--handle">
+                            <label class="field">
+                                <span>Username</span>
+                                <input type="text" name="handle" placeholder="yourname" autocomplete="username" minlength="3" maxlength="20" pattern="(?=.{3,20}$)(?=.*[A-Za-z0-9])[A-Za-z0-9][A-Za-z0-9_.-]*[A-Za-z0-9_]" required />
+                            </label>
+                            <label class="field field--compact">
+                                <span>Discriminator</span>
+                                <input type="text" name="discriminator" placeholder="0000" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="off" required />
+                            </label>
+                        </div>
+                        <p class="error" id="signin-handle-error"></p>
+                        <p class="error" id="signin-discriminator-error"></p>
+                        <a class="link link-inline" href="#" data-panel="recovery" data-recovery="username">Forgotten handle?</a>
+                        <label class="field">
+                            <span>Password</span>
+                            <input type="password" id="signin-password" name="password" placeholder="Enter your password" autocomplete="off" required />
+                        </label>
+                        <p class="error" id="signin-password-error"></p>
+                        <a class="link link-inline" href="#" data-panel="recovery" data-recovery="password">Forgotten password?</a>
+                        <label class="checkbox full">
+                            <input type="checkbox" data-role="show-password" data-password-target="signin-password" />
+                            <span>Show password</span>
+                        </label>
+                        <label class="checkbox full">
+                            <input type="checkbox" name="remember" />
+                            <span>Remember me</span>
+                        </label>
+                        <button type="submit" class="primary">Sign In</button>
+                        <p class="error" id="signin-form-error"></p>
+                        <p class="note">No account yet? <a class="link" href="/signup.html">Sign up</a>.</p>
+                    </form>
+
+                    <form class="panel" id="recovery" aria-labelledby="Recovery" novalidate>
+                        <div class="recovery-step is-active" data-step="request">
+                            <p class="eyebrow" data-recovery-title>Account recovery</p>
+                            <p class="subtext" data-recovery-note>Enter your email. We will send a verification code.</p>
+                            <label class="field">
+                                <span>Email</span>
+                                <input type="email" name="recovery-email" placeholder="you@omexi.io" autocomplete="email" required />
+                            </label>
+                            <p class="error" id="recovery-email-error"></p>
+                            <button type="submit" class="primary">Send verification code</button>
+                            <p class="error" id="recovery-form-error"></p>
+                            <p class="note">Back to <a class="link switch" href="#" data-panel="signin">Sign in</a>.</p>
+                        </div>
+
+                        <div class="recovery-step" data-step="verify">
+                            <p class="eyebrow" data-recovery-title>Verify your code</p>
+                            <p class="subtext" data-recovery-note>Enter the 6-digit code we sent to your email.</p>
+                            <label class="field">
+                                <span>Verification code</span>
+                                <input type="text" name="recovery-code" placeholder="123456" inputmode="numeric" autocomplete="one-time-code" />
+                            </label>
+                            <p class="error" id="recovery-code-error"></p>
+                            <label class="field">
+                                <span>New password</span>
+                                <input type="password" name="recovery-password" placeholder="Create a new password" autocomplete="new-password" />
+                            </label>
+                            <p class="error" id="recovery-password-error"></p>
+                            <button type="button" class="primary" data-recovery-verify>Verify &amp; reset password</button>
+                            <p class="error" id="recovery-verify-error"></p>
+                            <p class="note">Back to <a class="link switch" href="#" data-panel="signin">Sign in</a>.</p>
+                        </div>
+
+                        <div class="recovery-step" data-step="result">
+                            <p class="eyebrow">Success</p>
+                            <p class="subtext" data-recovery-result>Check your inbox for next steps.</p>
+                            <button type="button" class="primary switch" data-panel="signin">Return to sign in</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </div>
+
+        <script src="/js/api.js?v=1" defer></script>
+        <script src="../js/main.js?v=5" defer></script>
+    </body>
+</html>

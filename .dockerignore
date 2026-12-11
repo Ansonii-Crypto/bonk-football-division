@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!frontend/
+!frontend/**
+!server/
+!server/package.json
+!server/package-lock.json
+!server/src/
+!server/src/*.js
+
+**/.env
+**/.env.*
+**/*.db
+**/*.db-*
+**/*.bak.*
+frontend/__*

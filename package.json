@@ -1,18 +1,49 @@
 {
-    "name": "bonk-football-division",
-    "version": "1.0.0",
-    "private": true,
-    "type": "module",
-    "scripts": {
-        "build": "node code/javascript/build.mjs",
-        "dev": "wrangler dev",
-        "test": "node --test worker/tests/*.test.mjs tests/*.test.mjs",
-        "db:migrate:local": "wrangler d1 migrations apply bonk-football-division --local",
-        "db:migrate:remote": "wrangler d1 migrations apply bonk-football-division --remote",
-        "deploy": "wrangler deploy"
+  "name": "omexi-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Omexi desktop client",
+  "author": "Omexi",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "node desktop/run.cjs",
+    "dev": "node desktop/dev.cjs",
+    "test": "node --test desktop/test/*.test.cjs server/test/*.test.cjs",
+    "test:desktop": "node desktop/run.cjs desktop/test/smoke.cjs",
+    "test:app": "node desktop/run.cjs desktop/test/full-app-smoke.cjs",
+    "test:groups": "node desktop/run.cjs desktop/test/groups-smoke.cjs",
+    "pack": "electron-builder --dir --win --x64",
+    "dist": "node desktop/build.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.omexi.desktop",
+    "productName": "Omexi",
+    "asar": true,
+    "directories": { "output": "dist" },
+    "files": [
+      "desktop/main.cjs",
+      "desktop/preload.cjs",
+      "desktop/config.cjs",
+      "desktop/ui/**/*",
+      "desktop/assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "desktop/assets/omexi.ico",
+      "target": ["nsis"],
+      "artifactName": "Omexi-Setup-${version}.${ext}"
     },
-    "devDependencies": {
-        "jsdom": "29.1.1",
-        "wrangler": "4.160.0"
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Omexi"
     }
+  }
 }

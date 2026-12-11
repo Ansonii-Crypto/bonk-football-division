@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Omexi - Sign Up</title>
+        <link rel="stylesheet" href="css/main.css" />
+    </head>
+    <body>
+        <div class="page">
+            <header class="hero">
+                <p class="eyebrow">Omexi Platform</p>
+                <h1>Create your account.</h1>
+                <p class="subtext">Join the platform and we will assign the next available discriminator for your username.</p>
+            </header>
+
+            <section class="card" aria-label="Authentication">
+                <div class="panels">
+                    <form class="panel is-active" id="signup" aria-labelledby="Sign Up" method="post" action="" novalidate autocomplete="off" onsubmit="return false;">
+                        <div class="field-row field-row--handle">
+                            <label class="field">
+                                <span>Username</span>
+                                <input type="text" name="username" placeholder="omexi_ava" autocomplete="username" minlength="3" maxlength="20" pattern="(?=.{3,20}$)(?=.*[A-Za-z0-9])[A-Za-z0-9][A-Za-z0-9_.-]*[A-Za-z0-9_]" required />
+                            </label>
+                            <label class="field field--compact">
+                                <span>Discriminator</span>
+                                <input type="text" name="discriminator" placeholder="Auto" readonly aria-readonly="true" autocomplete="off" />
+                            </label>
+                        </div>
+                        <p class="error" id="signup-username-error"></p>
+                        <p class="note note-inline">The next available discriminator will be assigned automatically.</p>
+                        <label class="field">
+                            <span>Email</span>
+                            <input type="email" name="email" placeholder="hello@omexi.io" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required />
+                        </label>
+                        <p class="error" id="signup-email-error"></p>
+                        <label class="field">
+                            <span>Password</span>
+                            <input type="password" id="signup-password" name="password" placeholder="Create a password" autocomplete="new-password" required />
+                        </label>
+                        <p class="error" id="signup-password-error"></p>
+                        <label class="checkbox full">
+                            <input type="checkbox" data-role="show-password" data-password-target="signup-password" />
+                            <span>Show password</span>
+                        </label>
+                        <label class="checkbox full">
+                            <input type="checkbox" id="signup-terms" />
+                            <span>I agree to the <a class="link" href="#">terms of service</a> and <a class="link" href="#">privacy policy</a>.</span>
+                        </label>
+                        <p class="error" id="signup-terms-error"></p>
+                        <button type="submit" class="primary">Create account</button>
+                        <p class="error" id="signup-form-error"></p>
+                        <p class="note">Already have an account? <a class="link" href="/login.html">Sign in</a>.</p>
+                    </form>
+                </div>
+            </section>
+        </div>
+
+        <script src="/js/api.js?v=1" defer></script>
+        <script src="../js/main.js?v=1" defer></script>
+    </body>
+</html>

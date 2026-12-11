@@ -1,0 +1,91 @@
+const apiFetch = async (path, options = {}) => {
+    const response = await fetch(path, {
+        credentials: "include",
+        headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+        },
+        ...options
+    });
+
+    let data = null;
+    try {
+        data = await response.json();
+    } catch (error) {
+        data = null;
+    }
+
+    if (!response.ok) {
+        const message = data?.error || "Request failed";
+        const err = new Error(message);
+        err.status = response.status;
+        err.data = data;
+        throw err;
+    }
+
+    return data;
+};
+
+const api = {
+    register: (payload) => apiFetch("/api/register", { method: "POST", body: JSON.stringify(payload) }),
+    login: (payload) => apiFetch("/api/login", { method: "POST", body: JSON.stringify(payload) }),
+    logout: () => apiFetch("/api/logout", { method: "POST" }),
+    me: () => apiFetch("/api/me"),
+    reauth: (payload) => apiFetch("/api/reauth", { method: "POST", body: JSON.stringify(payload) }),
+    changePassword: (payload) => apiFetch("/api/change-password", { method: "POST", body: JSON.stringify(payload) }),
+    logoutOthers: () => apiFetch("/api/logout-others", { method: "POST" }),
+    updateDisplayName: (payload) => apiFetch("/api/me/display-name", { method: "PUT", body: JSON.stringify(payload) }),
+    updateHandle: (payload) => apiFetch("/api/me/handle", { method: "PUT", body: JSON.stringify(payload) }),
+    updateStatus: (payload) => apiFetch("/api/me/status", { method: "PUT", body: JSON.stringify(payload) }),
+    getProfileImages: () => apiFetch("/api/me/profile-images"),
+    getUserProfileImages: (userId, channelId, signal) => apiFetch(
+        `/api/users/${encodeURIComponent(userId)}/profile-images${channelId ? `?channel=${encodeURIComponent(channelId)}` : ""}`,
+        { cache: "no-store", signal }
+    ),
+    uploadProfileImage: (kind, file, crop) => apiFetch(`/api/me/profile-images/${kind}`, {
+        method: "PUT",
+        headers: { "Content-Type": file.type, ...(crop && { "X-Omexi-Image-Crop": JSON.stringify(crop) }) },
+        body: file
+    }),
+    updateProfileImageCrop: (kind, crop, revision) => apiFetch(`/api/me/profile-images/${kind}`, {
+        method: "PATCH", body: JSON.stringify({ crop, revision })
+    }),
+    removeProfileImage: (kind) => apiFetch(`/api/me/profile-images/${kind}`, { method: "DELETE" }),
+    updateMessageSurface: (payload) => apiFetch("/api/me/message-surface", { method: "PUT", body: JSON.stringify(payload) }),
+    getFriends: () => apiFetch("/api/friends"),
+    getFriendRequests: () => apiFetch("/api/friends/requests"),
+    getFriendSuggestions: (limit = 6) => apiFetch(`/api/friends/suggestions?limit=${encodeURIComponent(limit)}`),
+    createFriendRequest: (payload) => apiFetch("/api/friends/requests", { method: "POST", body: JSON.stringify(payload) }),
+    cancelFriendRequest: (requestId) => apiFetch(`/api/friends/requests/${requestId}`, { method: "DELETE" }),
+    acceptFriendRequest: (requestId) => apiFetch(`/api/friends/requests/${requestId}/accept`, { method: "POST" }),
+    rejectFriendRequest: (requestId) => apiFetch(`/api/friends/requests/${requestId}/reject`, { method: "POST" }),
+    getNotes: () => apiFetch("/api/notes"),
+    addNote: (payload) => apiFetch("/api/notes", { method: "POST", body: JSON.stringify(payload) }),
+    editNote: (noteId, payload) => apiFetch(`/api/notes/${noteId}`, { method: "PATCH", body: JSON.stringify(payload) }),
+    deleteNote: (noteId) => apiFetch(`/api/notes/${noteId}`, { method: "DELETE" }),
+    getOrCreateDmChannel: (payload) => apiFetch("/api/channels/dm", { method: "POST", body: JSON.stringify(payload) }),
+    getGroupLayoutTemplates: () => apiFetch("/api/group-layout-templates"),
+    createGroupLayoutTemplate: (payload) => apiFetch("/api/group-layout-templates", { method: "POST", body: JSON.stringify(payload) }),
+    getGroups: () => apiFetch("/api/groups", { cache: "no-store" }),
+    createGroup: (payload) => apiFetch("/api/groups", { method: "POST", body: JSON.stringify(payload) }),
+    joinGroup: (payload) => apiFetch("/api/groups/join", { method: "POST", body: JSON.stringify(payload) }),
+    updateGroup: (groupId, payload) =>
+        apiFetch(`/api/groups/${groupId}`, { method: "PATCH", body: JSON.stringify(payload) }),
+    getGroupMembers: (groupId) => apiFetch(`/api/groups/${groupId}/members`),
+    getChannelMessages: (channelId) => apiFetch(`/api/channels/${channelId}/messages`),
+    sendChannelMessage: (channelId, payload) =>
+        apiFetch(`/api/channels/${channelId}/messages`, { method: "POST", body: JSON.stringify(payload) }),
+    editChannelMessage: (channelId, messageId, payload) =>
+        apiFetch(`/api/channels/${channelId}/messages/${messageId}`, { method: "PATCH", body: JSON.stringify(payload) }),
+    deleteChannelMessage: (channelId, messageId) =>
+        apiFetch(`/api/channels/${channelId}/messages/${messageId}`, { method: "DELETE" }),
+    forgotPassword: (payload) => apiFetch("/api/forgot-password", { method: "POST", body: JSON.stringify(payload) }),
+    forgotUsername: (payload) => apiFetch("/api/forgot-username", { method: "POST", body: JSON.stringify(payload) }),
+    verifyReset: (payload) => apiFetch("/api/verify-reset", { method: "POST", body: JSON.stringify(payload) })
+};
+
+window.omexiApi = api;
+
+
+
+
