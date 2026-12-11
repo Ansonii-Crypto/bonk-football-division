@@ -3346,7 +3346,11 @@
             }
         };
 
-        const loadFriendRequestState = async () => {
+        let friendStateRefresh = null;
+        let friendStateRefreshQueued = false;
+        let friendStateLoaded = false;
+
+        const refreshFriendRequestState = async () => {
             const fallbackIncoming = FALLBACK_INCOMING_FRIEND_REQUESTS
                 .map((request, index) => normalizeFriendRequestSummary(request, index))
                 .filter(Boolean);
@@ -3370,6 +3374,7 @@
                     api.getFriendRequests(),
                     api.getFriendSuggestions(FRIEND_SUGGESTION_LIMIT)
                 ]);
+                if (friendStateRefreshQueued) return;
                 currentFriends = Array.isArray(friendsResult?.friends)
                     ? friendsResult.friends.map((friend, index) => normalizeFriendSummary(friend, index)).filter(Boolean)
                     : [];
@@ -3382,7 +3387,9 @@
                 friendRequestSuggestions = Array.isArray(suggestionResult?.suggestions)
                     ? suggestionResult.suggestions.map((entry, index) => normalizeFriendSuggestion(entry, index)).filter(Boolean)
                     : fallbackSuggestions;
+                friendStateLoaded = true;
             } catch (error) {
+                if (friendStateLoaded || friendStateRefreshQueued) return;
                 currentFriends = [];
                 incomingFriendRequests = fallbackIncoming;
                 outgoingFriendRequests = fallbackOutgoing;
@@ -3390,15 +3397,20 @@
             }
 
             renderFriendRequestUi();
-            if (!currentFocus) {
-                const savedFocus = getStoredDmFocus();
-                const savedButton = savedFocus ? findDmUserButtonByFocus(savedFocus) : null;
-                const fallbackButton = getDmUserButtons()[0] || null;
-                const initialButton = savedButton || fallbackButton;
-                if (initialButton) {
-                    void openDm(initialButton);
-                }
+        };
+
+        const loadFriendRequestState = () => {
+            if (friendStateRefresh) {
+                friendStateRefreshQueued = true;
+                return friendStateRefresh;
             }
+            friendStateRefresh = (async () => {
+                do {
+                    friendStateRefreshQueued = false;
+                    await refreshFriendRequestState();
+                } while (friendStateRefreshQueued);
+            })().finally(() => { friendStateRefresh = null; });
+            return friendStateRefresh;
         };
 
         const queueFriendRequest = async (rawValue) => {
@@ -8719,6 +8731,7 @@
                     return;
                 }
                 socketReconnectAttempt = 0;
+                void loadFriendRequestState();
                 if (currentChannelId) {
                     subscribeToChannel(currentChannelId);
                     void refreshSocketChannel(connectedSocket, currentChannelId);
@@ -8756,6 +8769,8 @@
                     applyNoteDeletion(payload.noteId);
                 } else if (payload?.type === "note_edited") {
                     if (applyMessageEdit(notesMessages, payload.note) && currentFocus === NOTES_KEY) renderNotes({ preserveScroll: true });
+                } else if (payload?.type === "friends_changed") {
+                    void loadFriendRequestState();
                 }
             });
             connectedSocket.addEventListener("close", () => {
@@ -9115,7 +9130,13 @@
                         persistSelfIdentity();
                     });
             }
-            void loadFriendRequestState();
+            void loadFriendRequestState().then(() => {
+                if (currentFocus) return;
+                const savedFocus = getStoredDmFocus();
+                const savedButton = savedFocus ? findDmUserButtonByFocus(savedFocus) : null;
+                const initialButton = savedButton || getDmUserButtons()[0];
+                if (initialButton) void openDm(initialButton);
+            });
 
             connectSocket();
 

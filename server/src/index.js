@@ -521,6 +521,12 @@ const broadcastToUser = (userId, payload) => {
     }
 };
 
+const broadcastFriendChanges = (requesterUserId, recipientUserId) => {
+    const event = { type: "friends_changed" };
+    broadcastToUser(requesterUserId, event);
+    broadcastToUser(recipientUserId, event);
+};
+
 app.post("/api/register", registerLimiter, async (req, res) => {
     const rawUsername = req.body?.username || "";
     const rawDiscriminator = req.body?.discriminator || "";
@@ -765,13 +771,14 @@ app.post("/api/friends/requests", requireAuth, async (req, res) => {
         "INSERT INTO friend_requests (requester_user_id, recipient_user_id, created_at, updated_at) VALUES (?, ?, ?, ?)",
         [req.user.id, otherUser.id, now, now]
     );
+    broadcastFriendChanges(req.user.id, otherUser.id);
 
     return res.status(201).json({
         request: {
+            ...toPublicIdentity(otherUser),
             id: result.lastID,
             created_at: now,
             updated_at: now,
-            ...toPublicIdentity(otherUser),
             user_id: otherUser.id
         }
     });
@@ -791,7 +798,10 @@ app.delete("/api/friends/requests/:id", requireAuth, async (req, res) => {
         return res.status(403).json({ error: "Forbidden" });
     }
 
-    await run("DELETE FROM friend_requests WHERE id = ?", [requestId]);
+    const deleted = await run("DELETE FROM friend_requests WHERE id = ?", [requestId]);
+    if (deleted.changes > 0) {
+        broadcastFriendChanges(request.requester_user_id, request.recipient_user_id);
+    }
     return res.json({ ok: true });
 });
 
@@ -811,6 +821,7 @@ app.post("/api/friends/requests/:id/accept", requireAuth, async (req, res) => {
 
     await createFriendship(request.requester_user_id, request.recipient_user_id);
     await run("DELETE FROM friend_requests WHERE id = ?", [requestId]);
+    broadcastFriendChanges(request.requester_user_id, request.recipient_user_id);
     return res.json({ ok: true });
 });
 
@@ -828,7 +839,10 @@ app.post("/api/friends/requests/:id/reject", requireAuth, async (req, res) => {
         return res.status(403).json({ error: "Forbidden" });
     }
 
-    await run("DELETE FROM friend_requests WHERE id = ?", [requestId]);
+    const deleted = await run("DELETE FROM friend_requests WHERE id = ?", [requestId]);
+    if (deleted.changes > 0) {
+        broadcastFriendChanges(request.requester_user_id, request.recipient_user_id);
+    }
     return res.json({ ok: true });
 });
 

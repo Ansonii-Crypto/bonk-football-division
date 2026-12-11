@@ -109,6 +109,50 @@ test("conversations preserve history and replies while only senders can delete",
     const senderWindow = await socketFor(t, url, owner);
     const otherWindow = await socketFor(t, url, member);
 
+    await t.test("friend request changes notify only the accounts involved", async (t) => {
+        const senderName = "friend-sender";
+        const recipientName = "friend-recipient";
+        const sender = await register(senderName);
+        const recipient = await register(recipientName);
+        const outsiderWindow = await socketFor(t, url, outsider);
+        const requests = "friends/requests";
+        const participants = await Promise.all([socketFor(t, url, sender), socketFor(t, url, recipient)]);
+        async function mutate(action, actionStatus, pending) {
+            const offsets = participants.map(({ events }) => events.length);
+            const checkedAction = action().then((result) => {
+                assert.equal(result.status, actionStatus, JSON.stringify(result.body));
+                return result;
+            });
+            const notified = Promise.all(participants.map((client, i) =>
+                client.waitFor((event, index) => index >= offsets[i] && event.type === "friends_changed")
+            )).then(async (events) => {
+                assert.deepEqual(events, [{ type: "friends_changed" }, { type: "friends_changed" }]);
+                const [senderState, recipientState] = await Promise.all([
+                    request(requests, { cookie: sender }), request(requests, { cookie: recipient })
+                ]);
+                assert.deepEqual(senderState.body.outgoing.map(({ username }) => username), pending ? [recipientName] : []);
+                assert.deepEqual(recipientState.body.incoming.map(({ username }) => username), pending ? [senderName] : []);
+                return recipientState.body.incoming[0]?.id;
+            });
+            const [result, requestId] = await Promise.all([checkedAction, notified]);
+            if (pending) assert.equal(result.body.request.id, requestId);
+            return requestId;
+        }
+
+        const send = () => mutate(() => post(requests, sender, { username: recipientName }), 201, true);
+        const cancelled = await send();
+        await mutate(() => remove(`${requests}/${cancelled}`, sender), 200, false);
+        const rejected = await send();
+        await mutate(() => post(`${requests}/${rejected}/reject`, recipient), 200, false);
+        const accepted = await send();
+        await mutate(() => post(`${requests}/${accepted}/accept`, recipient), 200, false);
+        const senderFriends = await request("friends", { cookie: sender });
+        const recipientFriends = await request("friends", { cookie: recipient });
+        assert.deepEqual(senderFriends.body.friends.map(({ username }) => username), [recipientName]);
+        assert.deepEqual(recipientFriends.body.friends.map(({ username }) => username), [senderName]);
+        assert.ok(!outsiderWindow.events.some(({ type }) => type === "friends_changed"));
+    });
+
     const dmResult = await post("channels/dm", owner, { username: "message-member" });
     assert.equal(dmResult.status, 200);
     const groupResult = await post("groups", owner, { name: "Deletion test group" });
