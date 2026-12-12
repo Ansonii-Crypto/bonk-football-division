@@ -8,7 +8,95 @@
     const lineCount = (text) => text.split("\n").length;
     const languages = { html: "HTML", css: "CSS", javascript: "JavaScript", python: "Python", text: "Plain text" };
     const codeLanguage = (block) => Object.hasOwn(languages, block?.language) ? block.language : "text";
+    const indentWidth = 4;
+    const indentStep = " ".repeat(indentWidth);
+    const closingBrackets = { "{": "}", "[": "]", "(": ")" };
+    const voidElements = new Set("area base br col embed hr img input link meta param source track wbr".split(" "));
+    const rawTextElements = new Set(["script", "style", "textarea", "title"]);
     const highlightedBlocks = new Map();
+
+    function htmlClosingTag(before) {
+        const tags = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][\w.:-]*)(?=[\s/>]|$)((?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^"'<>])*)(>|$)/gi;
+        let rawText = "";
+        for (const [, slash, name, attributes, end] of before.matchAll(tags)) {
+            if (!name) continue;
+            const tag = name.toLowerCase();
+            if (rawText) {
+                if (slash && end && tag === rawText) rawText = "";
+                continue;
+            }
+            if (slash || attributes.trimEnd().endsWith("/") || voidElements.has(tag)) continue;
+            if (end) {
+                if (rawTextElements.has(tag)) rawText = tag;
+                continue;
+            }
+            if (!/^(?:"[^"]*"|'[^']*'|[^"'])*$/.test(attributes)) continue;
+            return "</" + name + ">";
+        }
+        return "";
+    }
+
+    function bindCodeInput(field, languageInput, caret) {
+        const updateCaret = () => {
+            const offset = field.selectionDirection === "backward" ? field.selectionStart : field.selectionEnd;
+            const lines = field.value.slice(0, offset).split("\n");
+            const column = Array.from(lines.at(-1)).length + 1;
+            caret.textContent = "Line " + lines.length + ", column " + column;
+        };
+        for (const event of ["input", "focus", "selectionchange", "select"]) {
+            field.addEventListener(event, updateCaret);
+        }
+
+        const replaceSelection = (event, text, caretOffset = text.length) => {
+            const { selectionStart, selectionEnd, maxLength } = field;
+            if (maxLength >= 0 && field.value.length - selectionEnd + selectionStart + text.length > maxLength) return;
+            event.preventDefault();
+            // The browser's text insertion command keeps the replacement in the undo history.
+            const inserted = document.activeElement === field && document.execCommand?.("insertText", false, text);
+            if (!inserted) {
+                field.setRangeText(text);
+                field.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            field.setSelectionRange(selectionStart + caretOffset, selectionStart + caretOffset);
+            updateCaret();
+        };
+
+        field.addEventListener("keydown", (event) => {
+            if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (event.key !== "Tab" && event.key !== "Enter") return;
+            const before = field.value.slice(0, field.selectionStart);
+            const line = before.slice(before.lastIndexOf("\n") + 1);
+            if (event.key === "Tab" && !event.shiftKey) {
+                let column = 0;
+                for (const character of line) column += character === "\t" ? indentWidth - column % indentWidth : 1;
+                event.preventDefault();
+                replaceSelection(event, " ".repeat(indentWidth - column % indentWidth));
+            } else if (event.key === "Enter" && languageInput.value !== "text") {
+                const language = languageInput.value;
+                const indent = line.match(/^[\t ]*/)[0];
+                const trimmed = line.trimEnd();
+                const closer = language === "html"
+                    ? (trimmed.endsWith(">") ? htmlClosingTag(before.trimEnd().slice(0, -1)) : "")
+                    : closingBrackets[trimmed.at(-1)];
+                const nested = closer || (language === "python" && line.trimEnd().endsWith(":"));
+                if (!indent && !nested) return;
+                const nextLine = "\n" + indent + (nested ? indentStep : "");
+                const following = field.value.slice(field.selectionEnd);
+                const onSeparateLine = closer && following.slice(0, closer.length).toLowerCase() === closer.toLowerCase();
+                replaceSelection(event, nextLine + (onSeparateLine ? "\n" + indent : ""), nextLine.length);
+            }
+        });
+
+        field.addEventListener("beforeinput", (event) => {
+            if (languageInput.value !== "html" || event.isComposing || event.inputType !== "insertText" ||
+                event.data !== ">" || field.selectionStart !== field.selectionEnd) return;
+            const before = field.value.slice(0, field.selectionStart);
+            const closer = htmlClosingTag(before);
+            if (!closer || field.value.slice(field.selectionEnd).trimStart().toLowerCase().startsWith(closer.toLowerCase())) return;
+            replaceSelection(event, ">" + closer, 1);
+        });
+        return updateCaret;
+    }
 
     function highlightedCode(block, escapeHtml) {
         const language = codeLanguage(block);
@@ -214,6 +302,7 @@
         const editor = composer.querySelector("[data-chat-code-editor]");
         const codeInput = editor.querySelector("[data-chat-code-input]");
         const languageInput = editor.querySelector("[data-chat-code-language]");
+        const updateCodeCaret = bindCodeInput(codeInput, languageInput, editor.querySelector("[data-chat-code-caret]"));
         const widthButton = editor.querySelector("[data-chat-code-width]");
         const positionButtons = editor.querySelectorAll("[data-chat-code-position]");
         const use = editor.querySelector("[data-chat-code-use]");
@@ -277,6 +366,7 @@
             syncDraft();
             syncPanels();
             codeInput.focus({ preventScroll: true });
+            updateCodeCaret();
         }
 
         function nextWidth() {

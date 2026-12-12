@@ -110,6 +110,7 @@
 
 .groups-member {
     position: relative;
+    font-family: inherit;
 }
 
 .dm-panel.is-groups-chat .dm-profile .groups-side-header {
@@ -120,8 +121,18 @@
     margin: 0;
 }
 
-.groups-member:has(> .groups-member-banner) {
+.groups-member:has(> .groups-member-banner:not([hidden])) {
     padding-top: 12px;
+}
+
+.groups-member[aria-expanded="true"] {
+    border-color: #d9af98;
+    background: #f8e8db;
+}
+
+.groups-member:focus-visible {
+    outline: 2px solid #b46843;
+    outline-offset: -2px;
 }
 
 .groups-member-banner {
@@ -156,6 +167,119 @@
 
 .groups-member.is-offline .groups-member-body {
     opacity: .7;
+}
+
+.groups-member-profile {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 0 12px;
+    overflow: hidden;
+    border: 1px solid #e7d7ca;
+    border-radius: 12px;
+    background: #fffaf5;
+    box-shadow: 0 4px 14px rgba(72, 44, 29, .12);
+    color: #342821;
+    font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.groups-member-profile-banner {
+    height: 60px;
+    background-color: #eecdb8;
+    background-image: var(--profile-media-image, linear-gradient(120deg, #eaded0, #efc5ab));
+}
+
+.groups-member-profile-close {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid #edddcf;
+    border-radius: 7px;
+    background: #fffaf5;
+    color: #795b48;
+    cursor: pointer;
+}
+
+.groups-member-profile-close svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+}
+
+.groups-member-profile-content {
+    display: grid;
+    gap: 8px;
+    padding: 0 10px 10px;
+}
+
+.groups-member-profile-identity {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    min-width: 0;
+}
+
+.groups-member-profile-avatar {
+    flex: 0 0 44px;
+    height: 44px;
+    margin-top: -16px;
+    background-color: #ead3c3;
+    border: 2px solid #fffaf5;
+    border-radius: 50%;
+}
+
+.groups-member-profile-meta {
+    flex: 1;
+    min-width: 0;
+    padding-top: 6px;
+}
+
+.groups-member-profile-meta h3,
+.groups-member-profile-meta p {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.groups-member-profile-meta h3 { font-size: 13px; }
+.groups-member-profile-meta p { font-size: 11px; }
+
+.groups-member-profile-status {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.groups-member-profile-meta p,
+.groups-member-profile-status { color: #795b48; }
+
+.groups-member-profile-expand {
+    padding: 6px 8px;
+    border: 1px solid #ecd1bf;
+    border-radius: 7px;
+    background: #f8e9dd;
+    color: #844a33;
+    font: 600 12px/1.2 "Segoe UI", system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.groups-member-profile :is(.groups-member-profile-close, .groups-member-profile-expand):hover {
+    border-color: #d9af98;
+    background: #f5e3d6;
+}
+
+.groups-member-profile :is(.groups-member-profile-close, .groups-member-profile-expand):focus-visible {
+    outline: 2px solid #b46843;
+    outline-offset: 1px;
 }
 
 @container (max-width: 385px) {

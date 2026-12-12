@@ -578,6 +578,30 @@ async function run() {
     select.value = 'html';
     select.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
+  assert.deepEqual(await evaluate(`(() => {
+    const field = document.querySelector('[data-chat-code-input]');
+    const caret = document.querySelector('[data-chat-code-caret]');
+    field.value = '<ul';
+    field.focus();
+    field.setSelectionRange(3, 3);
+    field.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: '>', cancelable: true }));
+    const completed = [field.value, field.selectionStart];
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    const indented = [field.value, caret.textContent];
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }));
+    return [completed, indented, [field.value, caret.textContent]];
+  })()`), [['<ul></ul>', 4], ['<ul>\n    \n</ul>', 'Line 2, column 5'],
+    ['<ul>\n        \n</ul>', 'Line 2, column 9']], 'HTML tag pairing, newline indentation, Tab spaces and cursor position');
+  assert.equal(await evaluate(`(() => {
+    const field = document.querySelector('[data-chat-code-input]');
+    return ['<img', '<br /', '<div title="<ul', '<!-- <ul', '<script>const s="<ul', '<ul</ul>'].every((text) => {
+      field.value = text;
+      const offset = text === '<ul</ul>' ? 3 : text.length;
+      field.setSelectionRange(offset, offset);
+      const key = new InputEvent('beforeinput', { inputType: 'insertText', data: '>', cancelable: true });
+      return field.dispatchEvent(key) && field.value === text;
+    });
+  })()`), true, 'HTML completion skips void elements, quotes, comments, script text and existing closing tags');
   await setCodeDraft(code);
   assert.ok(await evaluate(`(() => {
     const editor = document.querySelector('[data-chat-code-editor]');
@@ -753,6 +777,16 @@ async function run() {
   await click(`${annotatedRow} .dm-message-actions`);
   await click('#message-actions [data-action="edit"]');
   const activeEdit = '.dm-message-edit';
+  assert.equal(await evaluate(`document.querySelector('.dm-message-edit-label').textContent`), 'Editing message');
+  assert.equal(await evaluate(`Boolean(document.querySelector('.dm-message-line.is-editing .dm-message-actions'))`), false);
+  assert.equal(await evaluate(`(() => {
+    const layout = document.querySelector('.chat-edit-fields');
+    const code = layout.querySelector('[data-message-code]').getBoundingClientRect();
+    const left = layout.querySelector('[data-chat-caption-slot="left"] .chat-side-note-toggle').getBoundingClientRect();
+    const right = layout.querySelector('[data-chat-caption-slot="right"] .chat-side-note-toggle').getBoundingClientRect();
+    return Math.abs(left.left - code.left - 5) < 1 && Math.abs(code.right - right.right - 5) < 1 &&
+      Math.abs(left.top - code.top - 5) < 1 && Math.abs(right.top - code.top - 5) < 1;
+  })()`), true, 'side note controls use matching corner insets in the message editor');
   assert.equal(await evaluate(`document.querySelector('.dm-message-edit [data-edit-textarea]').value`), aboveText);
   assert.equal(await evaluate(`document.querySelector('.dm-message-edit [data-message-code]').textContent`), 'line one\nline two');
   const editedRight = 'Revised note on the right';

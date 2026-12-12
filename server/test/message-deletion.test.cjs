@@ -117,6 +117,22 @@ test("conversations preserve history and replies while only senders can delete",
         const outsiderWindow = await socketFor(t, url, outsider);
         const requests = "friends/requests";
         const participants = await Promise.all([socketFor(t, url, sender), socketFor(t, url, recipient)]);
+        const image = Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGfkAAAAASUVORK5CYII=", "base64"
+        );
+        const avatarCrop = { x: 0, y: 0, w: 1, h: 1, radius: 24 };
+        async function uploadImage(cookie, kind, crop) {
+            const response = await fetch(`${url}/api/me/profile-images/${kind}`, {
+                method: "PUT",
+                headers: { Cookie: cookie, "Content-Type": "image/png", "x-omexi-image-crop": JSON.stringify(crop) },
+                body: image
+            });
+            assert.equal(response.status, 200);
+            return (await response.json()).url;
+        }
+        await uploadImage(sender, "avatar", avatarCrop);
+        await uploadImage(recipient, "avatar", avatarCrop);
+        const senderBanner = await uploadImage(sender, "banner", { x: 0, y: 0, w: 1, h: 0.25 });
         async function mutate(action, actionStatus, pending) {
             const offsets = participants.map(({ events }) => events.length);
             const checkedAction = action().then((result) => {
@@ -141,7 +157,24 @@ test("conversations preserve history and replies while only senders can delete",
 
         const send = () => mutate(() => post(requests, sender, { username: recipientName }), 201, true);
         const cancelled = await send();
+        const senderRequests = await request(requests, { cookie: sender });
+        const recipientRequests = await request(requests, { cookie: recipient });
+        const { avatar: incomingAvatar, user_id: senderId } = recipientRequests.body.incoming[0];
+        const { avatar: outgoingAvatar } = senderRequests.body.outgoing[0];
+        for (const [avatar, cookie] of [[incomingAvatar, recipient], [outgoingAvatar, sender]]) {
+            assert.deepEqual(avatar.crop, avatarCrop);
+            const display = await fetch(url + avatar.url, { headers: { Cookie: cookie } });
+            assert.equal(display.status, 200);
+            assert.equal(display.headers.get("cache-control"), "private, no-store");
+            assert.deepEqual(Buffer.from(await display.arrayBuffer()), image);
+            assert.equal((await fetch(url + avatar.url, { headers: { Cookie: outsider } })).status, 403);
+        }
+        assert.equal((await fetch(url + senderBanner.replace("/me/", `/users/${senderId}/`), {
+            headers: { Cookie: recipient }
+        })).status, 403, "a pending request only permits avatars");
         await mutate(() => remove(`${requests}/${cancelled}`, sender), 200, false);
+        assert.equal((await fetch(url + incomingAvatar.url, { headers: { Cookie: recipient } })).status, 403);
+        assert.equal((await fetch(url + outgoingAvatar.url, { headers: { Cookie: sender } })).status, 403);
         const rejected = await send();
         await mutate(() => post(`${requests}/${rejected}/reject`, recipient), 200, false);
         const accepted = await send();
@@ -150,6 +183,8 @@ test("conversations preserve history and replies while only senders can delete",
         const recipientFriends = await request("friends", { cookie: recipient });
         assert.deepEqual(senderFriends.body.friends.map(({ username }) => username), [recipientName]);
         assert.deepEqual(recipientFriends.body.friends.map(({ username }) => username), [senderName]);
+        assert.deepEqual(senderFriends.body.friends[0].avatar, outgoingAvatar);
+        assert.deepEqual(recipientFriends.body.friends[0].avatar, incomingAvatar);
         assert.ok(!outsiderWindow.events.some(({ type }) => type === "friends_changed"));
     });
 

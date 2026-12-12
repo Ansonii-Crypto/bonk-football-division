@@ -13,6 +13,7 @@ const { dataDirectory, run, get, all, init, createGroupForUser, MAX_GROUPS_PER_U
 const { sendOtp, sendUsername, isSmtpConfigured } = require("./mailer");
 const { loginLimiter, registerLimiter, resetLimiter } = require("./rateLimit");
 const { requireAuth, requirePageAuth, requireRecentAuth } = require("./auth");
+const { initServers, mountServerRoutes } = require("./servers");
 const { validateGroupChatBackground, readGroupChatBackground } = require("./validate");
 const { profileImageTypes, isValidProfileImage } = require("./validate");
 const { normalizeUsername, normalizeEmail, normalizeDiscriminator, normalizeMessageSurfacePattern, normalizeMessageSurfaceColor, isValidUsername, isValidDiscriminator, isValidMessageSurfacePattern, isValidMessageSurfaceColor, isValidEmailNode, validatePassword } = require("./validate");
@@ -93,6 +94,7 @@ app.use(
 );
 
 app.use(sessionMiddleware);
+mountServerRoutes(app);
 
 const regenerateSession = (req) =>
     new Promise((resolve, reject) => {
@@ -290,6 +292,7 @@ const toFriendRequestSummary = (row) => ({
     display_name: row.display_name,
     discriminator: row.discriminator,
     status_text: row.status_text || "",
+    avatar: peerProfileImage(row.user_id, "avatar", row),
     ...getMessageSurfaceSettings(row)
 });
 
@@ -300,6 +303,7 @@ const toFriendSummary = (row) => ({
     discriminator: row.discriminator,
     status_text: row.status_text || "",
     is_online: isUserOnline(row.user_id),
+    avatar: peerProfileImage(row.user_id, "avatar", row),
     ...getMessageSurfaceSettings(row)
 });
 
@@ -354,12 +358,14 @@ const loadFriends = (userId) =>
                 u.message_surface_color_2,
                 u.message_surface_color_3,
                 u.message_surface_color_4,
-                u.message_surface_color_5
+                u.message_surface_color_5,
+                avatar.revision, avatar.content_type, avatar.crop_json
          FROM friends f
          JOIN users u ON u.id = CASE
              WHEN f.user_one_id = ? THEN f.user_two_id
              ELSE f.user_one_id
          END
+         LEFT JOIN user_profile_images avatar ON avatar.user_id = u.id AND avatar.kind = 'avatar'
          WHERE f.user_one_id = ? OR f.user_two_id = ?
          ORDER BY display_name COLLATE NOCASE ASC`,
         [userId, userId, userId]
@@ -378,9 +384,11 @@ const loadIncomingFriendRequests = (userId) =>
                 COALESCE(NULLIF(u.public_username, ''), u.username) AS public_username,
                 COALESCE(NULLIF(u.display_name, ''), NULLIF(u.public_username, ''), u.username) AS display_name,
                 u.discriminator,
-                u.status_text
+                u.status_text,
+                avatar.revision, avatar.content_type, avatar.crop_json
          FROM friend_requests fr
          JOIN users u ON u.id = fr.requester_user_id
+         LEFT JOIN user_profile_images avatar ON avatar.user_id = u.id AND avatar.kind = 'avatar'
          WHERE fr.recipient_user_id = ?
          ORDER BY fr.created_at DESC`,
         [userId]
@@ -393,9 +401,11 @@ const loadOutgoingFriendRequests = (userId) =>
                 COALESCE(NULLIF(u.public_username, ''), u.username) AS public_username,
                 COALESCE(NULLIF(u.display_name, ''), NULLIF(u.public_username, ''), u.username) AS display_name,
                 u.discriminator,
-                u.status_text
+                u.status_text,
+                avatar.revision, avatar.content_type, avatar.crop_json
          FROM friend_requests fr
          JOIN users u ON u.id = fr.recipient_user_id
+         LEFT JOIN user_profile_images avatar ON avatar.user_id = u.id AND avatar.kind = 'avatar'
          WHERE fr.requester_user_id = ?
          ORDER BY fr.created_at DESC`,
         [userId]
@@ -1871,18 +1881,28 @@ app.get("/api/users/:id/profile-images/:kind", requireAuth, async (req, res) => 
     if (!Number.isSafeInteger(userId) || userId < 1 || !profileImageKinds.has(kind) ||
         typeof revision !== "string" || !/^[0-9a-f-]{36}$/.test(revision)) return res.sendStatus(404);
     const access = await getPeerProfileAccess(req.user.id, userId, Number(req.query.channel));
-    if (!access) return res.sendStatus(403);
+    if (!access) {
+        if (kind !== "avatar") return res.sendStatus(403);
+        const viewerId = req.user.id;
+        const pending = await get(
+            `SELECT 1 FROM friend_requests
+             WHERE (requester_user_id = ? AND recipient_user_id = ?)
+                OR (requester_user_id = ? AND recipient_user_id = ?) LIMIT 1`,
+            [viewerId, userId, userId, viewerId]
+        );
+        if (!pending) return res.sendStatus(403);
+    }
     const image = await get(
         "SELECT content_type, content FROM user_profile_images WHERE user_id = ? AND kind = ? AND revision = ?",
         [userId, kind, revision]
     );
     if (!image) return res.sendStatus(404);
-    return sendCachedProfileImage(res, revision, image);
+    return sendCachedProfileImage(res, revision, image, { cache: Boolean(access) });
 });
 
-function sendCachedProfileImage(res, revision, image) {
+function sendCachedProfileImage(res, revision, image, { cache = true } = {}) {
     return res.vary("Cookie")
-        .set("Cache-Control", "private, max-age=86400, immutable")
+        .set("Cache-Control", cache ? "private, max-age=86400, immutable" : "private, no-store")
         .set("ETag", `"${revision}"`)
         .set("X-Content-Type-Options", "nosniff")
         .type(image.content_type)
@@ -2257,6 +2277,7 @@ wss.on("connection", (ws) => {
 
 const start = async () => {
     await init();
+    await initServers();
     app.get("*", (req, res, next) => {
         if (req.path.startsWith("/api")) {
             return next();

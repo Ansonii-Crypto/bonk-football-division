@@ -914,6 +914,10 @@ async function run() {
   const action = (name) => `#message-actions [data-action="${name}"]`;
   await until(() => queryCount(`${originalRow} .dm-message-actions`), 'incoming group message actions');
   const ownerTile = `.groups-member[data-profile-id="${identity.id}"]`;
+  const memberPreview = '[data-group-member-profile]';
+  const previewAvatar = `${memberPreview} [data-profile-image="avatar"]`;
+  const previewBanner = `${memberPreview} [data-profile-image="banner"]`;
+  const previewOpen = () => evaluate(`!document.querySelector(${JSON.stringify(memberPreview)}).hidden`);
   const profileAvatar = '.profile-modal .profile-modal-avatar';
   const profileBanner = '.profile-modal .profile-modal-banner';
   const imagePaint = (selector) => evaluate(`(() => {
@@ -925,17 +929,25 @@ async function run() {
     (await imagePaint(`${ownerTile} .groups-member-banner > span`)).includes(`${peerProfileUrl}/banner`),
     'the group roster paints the peer avatar and banner');
   await click(ownerTile);
+  await until(async () => (await previewOpen()) &&
+    (await imagePaint(previewAvatar)).includes(`${peerProfileUrl}/avatar`) &&
+    (await imagePaint(previewBanner)).includes(`${peerProfileUrl}/banner`),
+  'a member click opens the side profile with both saved images');
+  assert.equal(await modalOpen('[data-profile-modal]'), false);
+  await click(`${memberPreview} [data-group-member-profile-expand]`);
   await until(async () => (await modalOpen('[data-profile-modal]')) &&
     (await imagePaint(profileAvatar)).includes(`${peerProfileUrl}/avatar`) &&
     (await imagePaint(profileBanner)).includes(`${peerProfileUrl}/banner`),
   'the expanded member profile shows both saved images');
+  assert.equal(await previewOpen(), false);
   await click('[data-profile-close]');
   const viewerId = await evaluate('window.omexiApi.me().then(({user}) => user.id)');
   await click(`.groups-member[data-profile-id="${viewerId}"]`);
-  assert.equal(await modalOpen('[data-profile-modal]'), true);
-  assert.ok(!(await imagePaint(profileAvatar)).includes(peerProfileUrl) && !(await imagePaint(profileBanner)).includes(peerProfileUrl),
+  assert.equal(await previewOpen(), true);
+  assert.ok(!(await imagePaint(previewAvatar)).includes(peerProfileUrl) && !(await imagePaint(previewBanner)).includes(peerProfileUrl),
     'opening a different account restores its own image placeholders');
-  await click('[data-profile-close]');
+  await click(`${memberPreview} [data-group-member-profile-close]`);
+  assert.equal(await previewOpen(), false);
   const avatarCheck = (selector, expression) => evaluate(`(() => {
     const avatar = document.querySelector(${JSON.stringify(selector)})?.closest('.dm-message-group')
       .querySelector('.dm-message-avatar .dm-user-avatar-mini');
@@ -950,6 +962,13 @@ async function run() {
     image.src = ${JSON.stringify(original.avatar.url)};
     return image.decode().then(() => true, () => false);
   })()`), true, 'the peer avatar image really loads');
+
+  const rosterAvatar = await uploadOwnerImage('avatar', await profilePng(24, 24, '#388675'), { x: 0, y: 0, w: 1, h: 1, radius: 24 });
+  const rosterBanner = await uploadOwnerImage('banner', await profilePng(160, 40, '#9e6b61'), bannerCrop);
+  await evaluate(`document.querySelector(${JSON.stringify(ownerTile)}).dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }))`);
+  await until(async () => (await imagePaint(`${ownerTile} .groups-member-avatar`)).includes(rosterAvatar.url.split('?')[1]) &&
+    (await imagePaint(`${ownerTile} .groups-member-banner > span`)).includes(rosterBanner.url.split('?')[1]),
+  'hovering a member refreshes its avatar and banner without reopening the group');
 
   const nextAvatar = await uploadOwnerImage('avatar', animatedGif, { x: 0, y: 0, w: 1, h: 1, radius: 36 });
   const nextBanner = await uploadOwnerImage('banner', await profilePng(160, 40, '#6e729a'), bannerCrop);

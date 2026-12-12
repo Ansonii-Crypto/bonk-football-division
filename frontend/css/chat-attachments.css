@@ -175,6 +175,12 @@
 }
 
 .chat-code-editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.chat-code-caret {
+    margin: -4px 0 0;
+    color: #756256;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
 .chat-code-editor-actions button { padding: 5px 8px; font: inherit; white-space: nowrap; }
 .chat-code-editor-actions [data-chat-code-remove] { margin-right: auto; }
 .chat-code-editor-actions [data-chat-code-use] { background: #ebd6c5; }
@@ -243,13 +249,16 @@
 .chat-caption-mirror.is-empty { color: #857168; }
 
 .chat-side-note-toggle {
+    --side-note-offset: 3px;
+    --side-note-size: 20px;
+    --side-note-top: 0px;
     position: absolute;
-    top: 0;
+    top: var(--side-note-top);
     z-index: 1;
     display: grid;
     place-items: center;
-    width: 20px;
-    height: 20px;
+    width: var(--side-note-size);
+    height: var(--side-note-size);
     padding: 0;
     border: 1px solid #e6d8ca;
     border-radius: 5px;
@@ -258,8 +267,12 @@
     cursor: pointer;
 }
 
-[data-chat-caption-slot="left"] > .chat-side-note-toggle { right: -23px; }
-[data-chat-caption-slot="right"] > .chat-side-note-toggle { left: -23px; }
+[data-chat-caption-slot="left"] > .chat-side-note-toggle {
+    right: calc(0px - var(--side-note-size) - var(--side-note-offset));
+}
+[data-chat-caption-slot="right"] > .chat-side-note-toggle {
+    left: calc(0px - var(--side-note-size) - var(--side-note-offset));
+}
 .chat-side-note-toggle:hover { background: #f1e4d8; }
 .chat-side-note-toggle:focus-visible { outline: 2px solid #d87a52; outline-offset: -2px; }
 .chat-side-note-toggle[aria-expanded="true"] svg path:last-child { display: none; }
@@ -314,10 +327,54 @@
     margin: 0;
     overflow: auto;
 }
-.chat-edit-fields:has([data-chat-caption-slot="left"]:not([hidden])) .chat-code-block { padding-left: 27px; }
-.chat-edit-fields:has([data-chat-caption-slot="right"]:not([hidden])) .chat-code-block { padding-right: 27px; }
-.dm-message-edit > textarea { display: block; width: 100%; resize: vertical; font: inherit; }
-.dm-message-edit-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.chat-edit-fields .chat-side-note-toggle {
+    --side-note-offset: 5px;
+    --side-note-top: 5px;
+}
+.chat-edit-fields:has([data-chat-caption-slot="left"]:not([hidden])) .chat-code-block { padding-left: 30px; }
+.chat-edit-fields:has([data-chat-caption-slot="right"]:not([hidden])) .chat-code-block { padding-right: 30px; }
+
+.dm-message-edit {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    padding: 9px 10px;
+    color: var(--ink);
+    background: var(--panel);
+    border: 1px solid #e6d8ca;
+    border-radius: 9px;
+}
+.dm-message-edit-label { margin: 0; color: #795b48; font-size: 12px; font-weight: 650; }
+.dm-message-edit-body { min-width: 0; }
+.dm-message-edit-body > textarea {
+    display: block;
+    width: 100%;
+    padding: 7px 8px;
+    resize: vertical;
+    border: 1px solid #e6d8ca;
+    border-radius: 6px;
+    color: inherit;
+    background: #fffdfa;
+    font: inherit;
+}
+.dm-message-edit-body .chat-edit-fields { padding-block: 0; }
+.dm-message-edit-actions { display: flex; justify-content: flex-end; gap: 7px; }
+.dm-message-edit-actions button {
+    min-height: 30px;
+    padding: 4px 11px;
+    border: 1px solid #e6d8ca;
+    border-radius: 6px;
+    background: #fcf8f3;
+    color: #644d3e;
+    font: 600 12px "Segoe UI", system-ui, sans-serif;
+    cursor: pointer;
+}
+.dm-message-edit-actions button:hover { background: #f1e4d8; }
+.dm-message-edit-actions [data-edit-action="save"] { background: #9a482d; border-color: #9a482d; color: #fff; }
+.dm-message-edit-actions [data-edit-action="save"]:hover { background: #853d26; border-color: #853d26; }
+.dm-message-edit-actions button:disabled { opacity: .6; cursor: default; }
+.dm-message-edit :is(textarea, button):focus-visible { outline: 2px solid #bd623d; outline-offset: 1px; }
+.dm-message-edit .chat-edit-fields textarea:focus-visible { outline-offset: -2px; }
 
 .dm-message-line.has-code::before { display: none; }
 .chat-code-message {

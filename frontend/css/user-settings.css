@@ -392,6 +392,10 @@
     clip-path: var(--peer-avatar-clip, circle(50%));
 }
 
+[data-directory-avatar][data-profile-media="avatar"] {
+    border: 0;
+}
+
 .user-settings-redesigned .user-settings-pattern-grid {
     display: grid;
     grid-auto-flow: row;

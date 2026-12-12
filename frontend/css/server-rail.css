@@ -1,0 +1,200 @@
+.server-orb--add,
+.server-orb--joined {
+    flex: 0 0 auto;
+    padding: 0;
+    border: 1px solid #e7c8b6;
+    color: #85482d;
+    background: #fff8f1;
+    box-shadow: 0 3px 8px #693a2414;
+}
+
+.server-orb--add {
+    position: relative;
+    border-style: dashed;
+}
+
+.server-orb--add::before,
+.server-orb--add::after {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    border-radius: 2px;
+    background: currentColor;
+    content: "";
+}
+
+.server-orb--add::before {
+    width: 15px;
+    height: 2px;
+}
+
+.server-orb--add::after {
+    width: 2px;
+    height: 15px;
+}
+
+.server-orb--add:hover,
+.server-orb--joined:hover {
+    border-color: #d99f81;
+    background: #f9e7dc;
+    box-shadow: 0 3px 9px #693a241c;
+}
+
+.server-orb--joined {
+    font: 700 0.8rem/1 sans-serif;
+}
+
+.server-rail-list {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    min-height: 0;
+    overflow: auto;
+    margin: -4px;
+    padding: 4px;
+    list-style: none;
+    scrollbar-width: none;
+}
+
+.server-rail-list:empty {
+    display: none;
+}
+
+.server-dialog {
+    width: min(28rem, calc(100% - 28px));
+    max-height: calc(100% - 28px);
+    overflow: auto;
+    padding: 20px;
+    border: 1px solid #e9d6c8;
+    border-radius: 22px;
+    color: var(--ink);
+    background: #fffaf5;
+    box-shadow: 0 20px 60px #46322438;
+}
+
+.server-dialog::backdrop {
+    background: #2418106b;
+}
+
+.server-dialog [hidden] {
+    display: none;
+}
+
+.server-dialog-header,
+.server-dialog-choices,
+.server-dialog-footer,
+.server-dialog-invite-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.server-dialog-header {
+    justify-content: space-between;
+    padding-bottom: 14px;
+}
+
+.server-dialog-header h2 {
+    min-width: 0;
+    margin: 0;
+    font-size: 1.25rem;
+    overflow-wrap: anywhere;
+}
+
+.server-dialog-choices > button {
+    flex: 1;
+}
+
+.server-dialog-panel {
+    display: grid;
+    gap: 8px;
+}
+
+.server-dialog-panel label,
+.server-dialog-note,
+.server-dialog-status {
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+.server-dialog-panel label {
+    color: #5a4237;
+    font-weight: 600;
+}
+
+.server-dialog-note,
+.server-dialog-status[role="status"] {
+    color: #6b5246;
+}
+
+.server-dialog-status[role="alert"] {
+    color: #963b31;
+}
+
+.server-dialog-panel input {
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px solid #e9d6c8;
+    border-radius: 10px;
+    color: var(--ink);
+    background: white;
+    font: inherit;
+}
+
+.server-dialog-footer {
+    justify-content: flex-end;
+    margin-top: 6px;
+}
+
+.server-dialog-action,
+.server-dialog-close {
+    padding: 8px 12px;
+    border: 1px solid #e8d1c1;
+    border-radius: 10px;
+    color: #5a3a29;
+    background: #f9eee5;
+    font: inherit;
+    cursor: pointer;
+}
+
+.server-dialog-close {
+    flex: 0 0 28px;
+    height: 28px;
+    padding: 0;
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
+.server-dialog-action:hover,
+.server-dialog-close:hover {
+    background: #f3e0d3;
+}
+
+.server-dialog-action--primary {
+    border-color: #9d4c2d;
+    color: #fff;
+    background: #a8522f;
+}
+
+.server-dialog-action--primary:hover {
+    background: #934628;
+}
+
+.server-dialog-action:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.server-dialog :focus-visible {
+    outline: 2px solid #a8522f;
+    outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+    .server-rail-list {
+        grid-auto-flow: column;
+        grid-auto-columns: max-content;
+        min-width: 0;
+    }
+}
