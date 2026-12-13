@@ -94,7 +94,7 @@ app.use(
 );
 
 app.use(sessionMiddleware);
-mountServerRoutes(app);
+mountServerRoutes(app, { notifyServerRemoval });
 
 const regenerateSession = (req) =>
     new Promise((resolve, reject) => {
@@ -411,9 +411,6 @@ const loadOutgoingFriendRequests = (userId) =>
         [userId]
     );
 
-const getChannelById = (channelId) =>
-    get("SELECT id, type, group_id FROM channels WHERE id = ?", [channelId]);
-
 const MAX_GROUP_MEMBERS = 50;
 const isGroupLimitError = (error) => error?.code === "SQLITE_CONSTRAINT" && error.message.endsWith(GROUP_LIMIT_REACHED);
 const sendGroupLimitError = (res) => res.status(409).json({
@@ -441,30 +438,25 @@ const ensureGroupInviteCode = async (groupId) => {
     return inviteCode;
 };
 
-const isChannelMember = async (userId, channelId) => {
-    const channel = await getChannelById(channelId);
-    if (!channel) {
-        return false;
-    }
-    if (channel.type === "dm") {
-        const row = await get(
-            "SELECT 1 FROM dm_participants WHERE channel_id = ? AND user_id = ?",
-            [channelId, userId]
-        );
-        return Boolean(row);
-    }
-    if (channel.type === "group") {
-        const row = await get(
-            "SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?",
-            [channel.group_id, userId]
-        );
-        return Boolean(row);
-    }
-    return false;
-};
+const channelMembershipSql = `
+    SELECT channel.type FROM channels AS channel WHERE channel.id = ?1 AND (
+        (channel.type = 'dm' AND EXISTS (
+            SELECT 1 FROM dm_participants WHERE channel_id = channel.id AND user_id = ?2
+        )) OR (channel.type = 'group' AND EXISTS (
+            SELECT 1 FROM group_members WHERE group_id = channel.group_id AND user_id = ?2
+        )) OR (channel.type = 'server' AND EXISTS (
+            SELECT 1 FROM server_channels
+            JOIN server_members ON server_members.server_id = server_channels.server_id
+            WHERE server_channels.id = channel.server_channel_id AND server_members.user_id = ?2
+        ))
+    )
+`;
+const getChannelMembership = (userId, channelId) => get(channelMembershipSql, [channelId, userId]);
+const isChannelMember = async (userId, channelId) => Boolean(await getChannelMembership(userId, channelId));
 
 const channelRooms = new Map();
 const activeSocketUsers = new Map();
+let serverMembershipRevision = 0;
 
 const markUserConnected = (userId) => {
     const key = String(userId || "");
@@ -510,6 +502,20 @@ const removeFromRoom = (channelId, ws) => {
     }
     ws.subscriptions.delete(key);
 };
+
+function notifyServerRemoval({ serverId, userIds, channelIds }) {
+    serverMembershipRevision += 1;
+    const affected = new Set(userIds);
+    const revokedRooms = new Set(channelIds.map(String));
+    const notice = JSON.stringify({ type: "server_membership_changed", serverId });
+    for (const client of wss.clients) {
+        if (!affected.has(client.userId)) continue;
+        for (const channelId of client.subscriptions) {
+            if (revokedRooms.has(channelId)) removeFromRoom(channelId, client);
+        }
+        if (client.readyState === 1) client.send(notice);
+    }
+}
 
 const broadcastToRoom = (channelId, payload) => {
     const room = channelRooms.get(String(channelId));
@@ -1565,12 +1571,16 @@ app.post("/api/channels/:id/messages", requireAuth, async (req, res) => {
     const storedReplyIds = replyIds.length > 1 ? replyTargets : null;
     const result = await run(
         `INSERT INTO messages (channel_id, user_id, body, created_at, reply_to_id, reply_to_ids, code_block)
-         SELECT ?, ?, ?, ?, ?, ?, ?
-         WHERE (SELECT COUNT(*) FROM messages WHERE channel_id = ? AND id IN (SELECT value FROM json_each(?))) = ?`,
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+         WHERE EXISTS (${channelMembershipSql})
+           AND (SELECT COUNT(*) FROM messages WHERE channel_id = ?1 AND id IN (SELECT value FROM json_each(?8))) = ?9`,
         [channelId, req.user.id, body, createdAt, replyIds[0] ?? null, storedReplyIds, storedCodeBlock,
-            channelId, replyTargets, replyIds.length]
+            replyTargets, replyIds.length]
     );
-    if (!result.changes) return res.status(404).json({ error: "The original message is unavailable." });
+    if (!result.changes) {
+        if (!(await isChannelMember(req.user.id, channelId))) return res.status(403).json({ error: "Forbidden" });
+        return res.status(404).json({ error: "The original message is unavailable." });
+    }
 
     const avatar = await get(
         "SELECT revision, content_type, crop_json FROM user_profile_images WHERE user_id = ? AND kind = 'avatar'",
@@ -1627,12 +1637,16 @@ app.patch("/api/channels/:id/messages/:messageId", requireAuth, async (req, res)
     if (!body && !attachment.codeBlock) return res.status(400).json({ error: "Message cannot be empty" });
 
     const updated = await get(
-        `UPDATE messages SET body = ?, code_block = ?, updated_at = MAX(?, COALESCE(updated_at, 0) + 1)
-         WHERE id = ? AND channel_id = ? AND user_id = ? AND updated_at IS ?
+        `UPDATE messages SET body = ?3, code_block = ?4, updated_at = MAX(?5, COALESCE(updated_at, 0) + 1)
+         WHERE id = ?6 AND channel_id = ?1 AND user_id = ?2 AND updated_at IS ?7
+           AND EXISTS (${channelMembershipSql})
          RETURNING updated_at`,
-        [body, attachment.storedCodeBlock, Date.now(), messageId, channelId, req.user.id, saved.updated_at]
+        [channelId, req.user.id, body, attachment.storedCodeBlock, Date.now(), messageId, saved.updated_at]
     );
-    if (!updated) return res.status(409).json({ error: "This message changed while you were editing it." });
+    if (!updated) {
+        if (!(await isChannelMember(req.user.id, channelId))) return res.status(403).json({ error: "Forbidden" });
+        return res.status(409).json({ error: "This message changed while you were editing it." });
+    }
 
     const message = { id: messageId, channel_id: channelId, body, code_block: attachment.codeBlock, updated_at: updated.updated_at };
     broadcastToRoom(channelId, { type: "message_edited", message });
@@ -1649,10 +1663,12 @@ app.delete("/api/channels/:id/messages/:messageId", requireAuth, async (req, res
         return res.status(403).json({ error: "Forbidden" });
     }
     const { changes } = await run(
-        "DELETE FROM messages WHERE id = ? AND channel_id = ? AND user_id = ?",
-        [messageId, channelId, req.user.id]
+        `DELETE FROM messages WHERE id = ?3 AND channel_id = ?1 AND user_id = ?2
+           AND EXISTS (${channelMembershipSql})`,
+        [channelId, req.user.id, messageId]
     );
     if (!changes) {
+        if (!(await isChannelMember(req.user.id, channelId))) return res.status(403).json({ error: "Forbidden" });
         return res.status(404).json({ error: "Message not found" });
     }
     broadcastToRoom(channelId, { type: "message_deleted", channelId, messageId });
@@ -2304,6 +2320,7 @@ server.on("upgrade", (req, socket, head) => {
             wss.handleUpgrade(req, socket, head, (ws) => {
                 ws.userId = req.session.userId;
                 ws.subscriptions = new Set();
+                ws.pendingSubscriptions = new Map();
                 wss.emit("connection", ws, req);
             });
         } catch (error) {
@@ -2330,7 +2347,17 @@ wss.on("connection", (ws) => {
             if (!Number.isFinite(channelId)) {
                 return;
             }
-            if (!(await isChannelMember(ws.userId, channelId))) {
+            const request = Symbol();
+            ws.pendingSubscriptions.set(channelId, request);
+            let revision, membership;
+            do {
+                revision = serverMembershipRevision;
+                membership = await getChannelMembership(ws.userId, channelId);
+                if (ws.readyState !== 1 || ws.pendingSubscriptions.get(channelId) !== request) return;
+                // A leave or deletion can invalidate a membership check already in flight.
+            } while (membership?.type === "server" && revision !== serverMembershipRevision);
+            ws.pendingSubscriptions.delete(channelId);
+            if (!membership) {
                 ws.send(JSON.stringify({ type: "error", message: "Forbidden" }));
                 return;
             }
@@ -2343,6 +2370,7 @@ wss.on("connection", (ws) => {
             if (!Number.isFinite(channelId)) {
                 return;
             }
+            ws.pendingSubscriptions.delete(channelId);
             removeFromRoom(channelId, ws);
         }
     });

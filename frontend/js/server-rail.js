@@ -22,16 +22,30 @@
     const cancel = workspace.querySelector("[data-server-cancel]");
     const setupError = workspace.querySelector("[data-server-setup-error]");
     const details = workspace.querySelector("[data-server-space-info]");
+    const channelList = workspace.querySelector("[data-server-channel-list]");
+    const noChannels = workspace.querySelector("[data-server-no-channels]");
+    const channelHeading = workspace.querySelector("[data-server-space-channel]");
     const invite = workspace.querySelector("[data-server-invite]");
     const inviteCode = document.getElementById("server-invite-code");
     const copyStatus = workspace.querySelector("[data-server-copy-status]");
     const members = workspace.querySelector("[data-server-member-pane]");
+    const memberGrid = members.closest(".server-workspace-grid");
+    const memberToggle = workspace.querySelector("[data-server-member-toggle]");
     const memberList = members.querySelector("[data-server-member-list]");
     const memberStatus = members.querySelector("[data-server-member-status]");
     const moreMembers = members.querySelector("[data-server-more-members]");
+    const memberProfile = members.querySelector("[data-server-member-profile]");
+    const memberProfileExpand = memberProfile.querySelector("[data-server-member-profile-expand]");
     const joinForm = dialog.querySelector('[data-server-panel="join"]');
     const joinError = joinForm.querySelector("[data-server-error]");
     const joinSubmit = joinForm.querySelector('button[type="submit"]');
+    const actions = document.getElementById("server-actions");
+    const membershipAction = actions.querySelector("button");
+    const deleteDialog = document.getElementById("server-delete-dialog");
+    const deleteForm = deleteDialog.querySelector("form");
+    const deleteCancel = deleteForm.querySelector('[type="button"]');
+    const deleteSubmit = deleteForm.querySelector('[type="submit"]');
+    const deleteError = deleteForm.querySelector("[data-server-delete-error]");
     const steps = ["name", "icon", "channel"];
 
     let servers = new Map();
@@ -40,9 +54,17 @@
     let lastView = "home";
     let listRevision = 0;
     let memberRevision = 0;
+    let channelRevision = 0;
+    let channels = [];
+    let selectedChannel = null;
     let memberCursor = null;
+    let selectedMember = null;
+    let memberMediaRequest = null;
     let dialogRevision = 0;
     let dialogTrigger;
+    let actionTarget;
+    let deleteTarget;
+    const removingServers = new Set();
 
     function initials(name) {
         const words = name.match(/[\p{L}\p{N}]+/gu) || [name];
@@ -76,6 +98,7 @@
                 button.title = server.name;
                 button.setAttribute("aria-label", server.name);
                 button.setAttribute("aria-controls", workspace.id);
+                button.setAttribute("aria-keyshortcuts", "Shift+F10");
                 if (server.id === selectedServer?.id) button.setAttribute("aria-current", "page");
                 paintIcon(button, server.name, server.icon_url);
                 item.append(button);
@@ -92,12 +115,17 @@
                 items.append(item);
             }
             rail.replaceChildren(items);
-            nextFocus?.focus();
+            if (activeId) (nextFocus || rail.parentElement.querySelector('[data-server-open="choose"]'))?.focus();
         }
         if (draft) renderDraftIcon();
     }
 
     function updateServerList() {
+        if (actionTarget && !servers.has(String(actionTarget.server.id))) closeServerActions();
+        if (selectedServer && !servers.has(String(selectedServer.id))) {
+            navigate(lastView);
+            focusServerRail();
+        }
         renderRails();
         window.dispatchEvent(new CustomEvent("omexi:servers-changed", { detail: { count: servers.size } }));
     }
@@ -118,17 +146,110 @@
         window.dispatchEvent(new CustomEvent("omexi:navigate", { detail: { view } }));
     }
 
+    function focusServerRail(trigger) {
+        const fallback = document.querySelector('.view.is-active [data-server-open="choose"]');
+        const target = trigger?.isConnected && trigger.closest(".view.is-active") ? trigger : fallback;
+        target?.focus({ preventScroll: true });
+    }
+
+    function closeServerActions() {
+        const target = actionTarget;
+        actionTarget = null;
+        actions.classList.remove("is-open");
+        actions.setAttribute("aria-hidden", "true");
+        return target;
+    }
+
+    function openServerActions(event) {
+        const trigger = event.target.closest("[data-server-id]");
+        const server = servers.get(trigger?.dataset.serverId);
+        if (!server) return;
+        event.preventDefault();
+        if (removingServers.has(String(server.id))) return;
+        actionTarget = { server, trigger };
+        membershipAction.textContent = server.is_owner ? "Delete server" : "Leave server";
+        actions.classList.add("is-open");
+        const bounds = trigger.getBoundingClientRect();
+        const { width, height } = actions.getBoundingClientRect();
+        const atPointer = event.clientX || event.clientY;
+        const x = atPointer ? event.clientX : bounds.right;
+        const y = atPointer ? event.clientY : bounds.bottom;
+        const left = Math.max(8, Math.min(x, window.innerWidth - width - 8));
+        const top = Math.max(8, Math.min(y, window.innerHeight - height - 8));
+        actions.style.setProperty("--dm-message-action-panel-left", left + "px");
+        actions.style.setProperty("--dm-message-action-panel-top", top + "px");
+        actions.setAttribute("aria-hidden", "false");
+        membershipAction.focus({ preventScroll: true });
+    }
+
+    async function removeServer(server) {
+        const id = String(server.id);
+        removingServers.add(id);
+        try {
+            if (server.is_owner) await api.deleteServer(id);
+            else await api.leaveServer(id);
+        } catch (error) {
+            if (error.status !== 404) throw error;
+        } finally {
+            removingServers.delete(id);
+        }
+        servers.delete(id);
+        void refreshServers();
+        updateServerList();
+    }
+
     function enterWorkspace() {
         const activeView = document.querySelector(".view.is-active")?.dataset.view;
         if (activeView && activeView !== "server") lastView = activeView;
         navigate("server");
     }
 
-    function showChannel(name) {
-        workspace.querySelector("[data-server-no-channels]").hidden = Boolean(name);
-        workspace.querySelector("[data-server-channel]").hidden = !name;
-        workspace.querySelector("[data-server-channel-name]").textContent = name || "";
-        workspace.querySelector("[data-server-space-channel]").textContent = name ? "#" + name : "Text channels";
+    function selectChannel(channel) {
+        if (selectedChannel?.channel_id === channel?.channel_id) return;
+        selectedChannel = channel;
+        channelHeading.textContent = channel ? "#" + channel.name : "Text channels";
+        for (const button of channelList.children) {
+            if (button.dataset.serverChannel === String(channel?.id)) button.setAttribute("aria-current", "page");
+            else button.removeAttribute("aria-current");
+        }
+        window.dispatchEvent(new CustomEvent("omexi:server-chat", {
+            detail: channel ? { ...channel, serverId: selectedServer.id } : null
+        }));
+    }
+
+    function showChannels(entries) {
+        channels = entries.filter((channel) => Number.isSafeInteger(channel?.channel_id));
+        noChannels.hidden = channels.length > 0;
+        const activeChannel = channels.find((channel) => channel.channel_id === selectedChannel?.channel_id) || channels[0] || null;
+        channelList.replaceChildren(...channels.map((channel) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "server-channel";
+            button.dataset.serverChannel = channel.id;
+            if (channel === activeChannel) button.setAttribute("aria-current", "page");
+            const marker = document.createElement("span");
+            marker.setAttribute("aria-hidden", "true");
+            marker.textContent = "#";
+            const name = document.createElement("span");
+            name.dataset.serverChannelName = "";
+            name.textContent = channel.name;
+            button.append(marker, name);
+            return button;
+        }));
+        selectChannel(activeChannel);
+    }
+
+    async function loadChannels(serverId) {
+        const revision = ++channelRevision;
+        try {
+            const result = await api.getServerChannels(serverId);
+            if (revision !== channelRevision || selectedServer?.id !== serverId) return;
+            if (channels.length === result.channels.length &&
+                channels.every((channel, index) => channel.channel_id === result.channels[index].channel_id)) return;
+            showChannels(result.channels);
+        } catch {
+            // The first channel from the server list remains available.
+        }
     }
 
     function renderDraftIcon() {
@@ -178,12 +299,13 @@
         setupForm.reset();
         updateCustomChannel();
         details.hidden = true;
-        members.hidden = true;
+        setMemberPaneVisible(false);
         setupForm.hidden = false;
         cancel.hidden = false;
         removeIcon.hidden = true;
         workspace.querySelector("[data-server-role]").textContent = "Setup";
-        showChannel("");
+        channelRevision += 1;
+        showChannels([]);
         enterWorkspace();
         renderRails();
         showStep(0);
@@ -225,6 +347,8 @@
         button.dataset.profileName = member.display_name || member.username;
         button.dataset.profileDiscriminator = member.discriminator || "0000";
         button.dataset.profileStatus = member.status_text || "";
+        button.setAttribute("aria-controls", memberProfile.id);
+        button.setAttribute("aria-expanded", "false");
         const avatar = document.createElement("span");
         avatar.className = "server-member-avatar";
         avatar.setAttribute("aria-hidden", "true");
@@ -234,6 +358,62 @@
         button.append(avatar, name);
         item.append(button);
         return item;
+    }
+
+    function paintMemberProfile(media) {
+        const renderer = window.omexiProfileMedia;
+        renderer?.paint(memberProfile.querySelector('[data-profile-image="avatar"]'), media?.avatar, "avatar");
+        renderer?.paint(memberProfile.querySelector('[data-profile-image="banner"]'), media?.banner, "banner");
+    }
+
+    function closeMemberProfile(restoreFocus = false) {
+        if (!selectedMember) return;
+        const trigger = selectedMember;
+        selectedMember = null;
+        memberMediaRequest?.abort();
+        memberMediaRequest = null;
+        trigger.setAttribute("aria-expanded", "false");
+        memberProfile.hidden = true;
+        paintMemberProfile(null);
+        if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
+    }
+
+    function openMemberProfile(trigger) {
+        if (members.inert || members.hidden) return;
+        const alreadyOpen = selectedMember === trigger;
+        closeMemberProfile(alreadyOpen);
+        if (alreadyOpen) return;
+
+        const { profileId, profileName, profileUsername, profileDiscriminator, profileStatus } = trigger.dataset;
+        selectedMember = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        memberProfile.querySelector("[data-server-member-profile-name]").textContent = profileName;
+        memberProfile.querySelector("[data-server-member-profile-handle]").textContent = `${profileUsername}#${profileDiscriminator}`;
+        const status = memberProfile.querySelector("[data-server-member-profile-status]");
+        status.textContent = profileStatus;
+        status.hidden = !profileStatus;
+        memberProfile.hidden = false;
+        memberProfileExpand.focus({ preventScroll: true });
+
+        const request = new AbortController();
+        memberMediaRequest = request;
+        void api.getUserProfileImages(profileId, null, request.signal).then(({ media }) => {
+            if (memberMediaRequest !== request) return;
+            paintMemberProfile(media);
+            window.omexiProfileMedia?.paint(trigger.querySelector(".server-member-avatar"), media?.avatar, "avatar", { still: true });
+        }).catch(() => {});
+    }
+
+    function setMemberPaneVisible(available) {
+        const collapsed = memberGrid.classList.contains("is-members-collapsed");
+        if (!available || collapsed) closeMemberProfile();
+        members.hidden = !available;
+        members.inert = !available || collapsed;
+        memberToggle.hidden = !available;
+        const label = collapsed ? "Show member list" : "Hide member list";
+        memberToggle.setAttribute("aria-expanded", String(!collapsed));
+        memberToggle.setAttribute("aria-label", label);
+        memberToggle.title = label;
     }
 
     async function loadMembers(after = 0) {
@@ -261,6 +441,7 @@
     }
 
     function showServer(server) {
+        const previousServerId = selectedServer?.id;
         resetDraft();
         selectedServer = server;
         workspace.querySelector("[data-server-role]").textContent = server.is_owner ? "Owner" : "Member";
@@ -270,11 +451,13 @@
         invite.hidden = !server.invite_code;
         copyStatus.hidden = true;
         details.hidden = false;
-        showChannel(server.channel?.name);
-        members.hidden = false;
+        closeMemberProfile();
+        setMemberPaneVisible(true);
         memberList.replaceChildren();
         memberCursor = null;
         enterWorkspace();
+        if (previousServerId !== server.id) showChannels(server.channel ? [server.channel] : []);
+        void loadChannels(server.id);
         renderRails();
         title.focus();
         void loadMembers();
@@ -323,7 +506,64 @@
             const server = servers.get(button?.dataset.serverId);
             if (server) showServer(server);
         });
+        rail.addEventListener("contextmenu", openServerActions);
+        rail.addEventListener("keydown", (event) => {
+            if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) openServerActions(event);
+        });
     }
+    document.addEventListener("pointerdown", (event) => {
+        if (actionTarget && !actions.contains(event.target)) closeServerActions();
+    });
+    actions.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" && event.key !== "Tab") return;
+        if (event.key === "Escape") event.preventDefault();
+        event.stopPropagation();
+        focusServerRail(closeServerActions()?.trigger);
+    });
+    membershipAction.addEventListener("click", async () => {
+        const target = closeServerActions();
+        if (!target) return;
+        const { server, trigger } = target;
+        focusServerRail(trigger);
+        if (server.is_owner) {
+            deleteTarget = target;
+            deleteDialog.querySelector("#server-delete-description").textContent =
+                server.name + " and its channel history will be permanently deleted. Its invite code will expire.";
+            deleteError.hidden = true;
+            deleteDialog.showModal();
+            return;
+        }
+        try {
+            await removeServer(server);
+        } catch (error) {
+            window.dispatchEvent(new CustomEvent("omexi:toast", { detail: {
+                message: error.message || "Could not leave the server.", variant: "error"
+            } }));
+        }
+    });
+    deleteCancel.addEventListener("click", () => deleteDialog.close());
+    deleteDialog.addEventListener("cancel", (event) => {
+        if (deleteSubmit.disabled) event.preventDefault();
+    });
+    deleteDialog.addEventListener("close", () => {
+        focusServerRail(deleteTarget?.trigger);
+        deleteTarget = null;
+    });
+    deleteForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!deleteTarget || deleteSubmit.disabled) return;
+        deleteCancel.disabled = deleteSubmit.disabled = true;
+        deleteError.hidden = true;
+        try {
+            await removeServer(deleteTarget.server);
+            deleteDialog.close();
+        } catch (error) {
+            deleteError.textContent = error.message || "Could not delete the server.";
+            deleteError.hidden = false;
+        } finally {
+            deleteCancel.disabled = deleteSubmit.disabled = false;
+        }
+    });
     dialog.querySelectorAll("[data-server-panel-target]").forEach((button) => {
         button.addEventListener("click", () => {
             const target = button.dataset.serverPanelTarget;
@@ -438,7 +678,33 @@
         }
     });
 
+    channelList.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-server-channel]");
+        if (button) selectChannel(channels.find((channel) => String(channel.id) === button.dataset.serverChannel) || null);
+    });
     moreMembers.addEventListener("click", () => void loadMembers(memberCursor ?? 0));
+    memberToggle.addEventListener("click", () => {
+        memberGrid.classList.toggle("is-members-collapsed");
+        setMemberPaneVisible(true);
+    });
+    memberList.addEventListener("click", (event) => {
+        const trigger = event.target instanceof Element && event.target.closest(".server-member");
+        if (!trigger) return;
+        event.stopPropagation();
+        openMemberProfile(trigger);
+    });
+    memberProfile.querySelector("[data-server-member-profile-close]").addEventListener("click", () => closeMemberProfile(true));
+    memberProfile.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        closeMemberProfile(true);
+    });
+    memberProfileExpand.addEventListener("click", () => {
+        if (!selectedMember) return;
+        window.dispatchEvent(new CustomEvent("omexi:open-member-profile", { detail: { trigger: selectedMember } }));
+    });
+    window.addEventListener("omexi:profile-opened", () => closeMemberProfile());
     workspace.querySelector("[data-server-copy]").addEventListener("click", async () => {
         try {
             await navigator.clipboard.writeText(inviteCode.value);
@@ -451,14 +717,19 @@
     });
 
     window.addEventListener("omexi:view-changed", (event) => {
+        closeServerActions();
         if (event.detail.view === "server") return;
         lastView = event.detail.view;
         if (!draft && !selectedServer) return;
         resetDraft();
         selectedServer = null;
         memberRevision += 1;
+        setMemberPaneVisible(false);
+        channelRevision += 1;
+        showChannels([]);
         renderRails();
     });
+    window.addEventListener("omexi:server-membership-changed", refreshServers);
     window.addEventListener("online", refreshServers);
     void refreshServers();
 })();

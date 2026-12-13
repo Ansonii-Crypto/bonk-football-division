@@ -73,6 +73,9 @@ const api = {
     getServers: () => apiFetch("/api/servers", { cache: "no-store" }),
     createServer: (payload) => apiFetch("/api/servers", { method: "POST", body: JSON.stringify(payload) }),
     joinServer: (inviteCode) => apiFetch("/api/servers/join", { method: "POST", body: JSON.stringify({ invite_code: inviteCode }) }),
+    leaveServer: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/membership`, { method: "DELETE" }),
+    deleteServer: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}`, { method: "DELETE" }),
+    getServerChannels: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/channels`, { cache: "no-store" }),
     getServerMembers: (serverId, after) => apiFetch(
         `/api/servers/${encodeURIComponent(serverId)}/members?after=${encodeURIComponent(after)}`,
         { cache: "no-store" }

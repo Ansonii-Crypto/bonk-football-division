@@ -117,8 +117,28 @@
     justify-content: space-between;
 }
 
+.dm-panel.is-groups-chat > .dm-profile {
+    position: relative;
+    z-index: 2;
+    overflow: visible;
+}
+
+.dm-panel.is-groups-chat .groups-panel--side {
+    height: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0;
+}
+
 .groups-side-header .eyebrow {
     margin: 0;
+}
+
+.groups-members-scroll {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    min-height: 0;
+    overflow-y: auto;
 }
 
 .groups-member:has(> .groups-member-banner:not([hidden])) {
@@ -170,10 +190,13 @@
 }
 
 .groups-member-profile {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin: 0 0 12px;
+    position: absolute;
+    inset-block-start: 12px;
+    inset-inline-end: calc(100% + 6px);
+    z-index: 3;
+    width: min(248px, calc(100vw - var(--omexi-member-pane-width) - 44px));
+    min-width: 0;
+    margin: 0;
     overflow: hidden;
     border: 1px solid #e7d7ca;
     border-radius: 12px;
@@ -181,6 +204,23 @@
     box-shadow: 0 4px 14px rgba(72, 44, 29, .12);
     color: #342821;
     font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.groups-member-profile:not([hidden]) {
+    animation: member-profile-enter 180ms ease-out;
+}
+
+.dm-panel.is-details-collapsed [data-group-member-profile] {
+    display: none;
+}
+
+@keyframes member-profile-enter {
+    from { opacity: 0; transform: translateX(26px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .groups-member-profile:not([hidden]) { animation: none; }
 }
 
 .groups-member-profile-banner {

@@ -50,13 +50,13 @@ const runOn = (connection, sql, params = []) =>
 
 const run = (sql, params = []) => runOn(db, sql, params);
 
-const withWriteTransaction = async (operation) => {
+const withWriteTransaction = async (operation, { foreignKeys = true } = {}) => {
     // The private connection keeps unrelated requests out of this transaction.
     const connection = new sqlite3.Database(dbPath);
     connection.configure("busyTimeout", 5000);
     const write = (sql, params) => runOn(connection, sql, params);
     try {
-        await write("PRAGMA foreign_keys = ON");
+        await write(foreignKeys ? "PRAGMA foreign_keys = ON" : "PRAGMA foreign_keys = OFF");
         await write("BEGIN IMMEDIATE");
         try {
             const result = await operation(write, (sql, params) => getOn(connection, sql, params));
@@ -69,6 +69,42 @@ const withWriteTransaction = async (operation) => {
     } finally {
         await new Promise((resolve) => connection.close(resolve));
     }
+};
+
+const channelTable = (name) => `
+    CREATE TABLE IF NOT EXISTS ${name} (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        type TEXT NOT NULL CHECK (type IN ('dm', 'group', 'server')),
+        group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE,
+        created_at INTEGER NOT NULL,
+        server_channel_id INTEGER UNIQUE REFERENCES server_channels(id) ON DELETE CASCADE,
+        CHECK ((type = 'server') = (server_channel_id IS NOT NULL))
+    );
+`;
+
+const migrateServerChatChannels = async () => {
+    const serverColumn = "SELECT 1 FROM pragma_table_info('channels') WHERE name = 'server_channel_id'";
+    if (await get(serverColumn)) return;
+    // SQLite requires a table rebuild to extend the existing channel type constraint.
+    // Keeping the same IDs preserves the child rows in messages and dm_participants.
+    await withWriteTransaction(async (write, read) => {
+        if (await read(serverColumn)) return;
+        const previousSequence = await read("SELECT seq FROM sqlite_sequence WHERE name = 'channels'");
+        await write(channelTable("channels_with_servers"));
+        await write(`
+            INSERT INTO channels_with_servers (id, type, group_id, created_at)
+            SELECT id, type, group_id, created_at FROM channels
+        `);
+        await write("DROP TABLE channels");
+        await write("ALTER TABLE channels_with_servers RENAME TO channels");
+        await write("CREATE INDEX idx_channels_group_id ON channels(group_id)");
+        if (previousSequence) {
+            const { changes } = await write(
+                "UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = 'channels'", [previousSequence.seq]
+            );
+            if (!changes) await write("INSERT INTO sqlite_sequence (name, seq) VALUES ('channels', ?)", [previousSequence.seq]);
+        }
+    }, { foreignKeys: false });
 };
 
 const createGroupForUser = ({ name, inviteCode, userId, createdAt }) => withWriteTransaction(async (write) => {
@@ -372,15 +408,7 @@ const init = async () => {
         END;
     `);
 
-    await run(`
-        CREATE TABLE IF NOT EXISTS channels (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            type TEXT NOT NULL CHECK (type IN ('dm', 'group')),
-            group_id INTEGER,
-            created_at INTEGER NOT NULL,
-            FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE
-        );
-    `);
+    await run(channelTable("channels"));
     await run("CREATE INDEX IF NOT EXISTS idx_channels_group_id ON channels(group_id);");
 
     await run(`
@@ -501,6 +529,7 @@ module.exports = {
     init,
     createGroupForUser,
     withWriteTransaction,
+    migrateServerChatChannels,
     openDmChannel,
     MAX_GROUPS_PER_USER,
     GROUP_LIMIT_REACHED

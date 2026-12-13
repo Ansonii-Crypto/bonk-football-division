@@ -1,5 +1,5 @@
 const { randomBytes } = require("node:crypto");
-const { all, get, run, withWriteTransaction } = require("./db");
+const { all, get, run, withWriteTransaction, migrateServerChatChannels } = require("./db");
 const { requireAuth } = require("./auth");
 const { isValidProfileImage } = require("./validate");
 
@@ -57,16 +57,24 @@ const initServers = async () => {
         SELECT id, ?, created_at FROM servers
         WHERE NOT EXISTS (SELECT 1 FROM server_channels WHERE server_id = servers.id);
     `, [defaultChannelName]);
+    await migrateServerChatChannels();
+    await run(`
+        INSERT INTO channels (type, created_at, server_channel_id)
+        SELECT 'server', created_at, id FROM server_channels
+        WHERE NOT EXISTS (SELECT 1 FROM channels WHERE server_channel_id = server_channels.id)
+    `);
 };
 
 const serverFields = `
     servers.id, servers.name, servers.owner_user_id, servers.invite_code,
-    servers.icon IS NOT NULL AS has_icon, channel.id AS channel_id, channel.name AS channel_name
+    servers.icon IS NOT NULL AS has_icon,
+    channel.id AS server_channel_id, channel.name AS channel_name, chat.id AS channel_id
 `;
 const firstChannel = `
     LEFT JOIN server_channels AS channel ON channel.id = (
         SELECT id FROM server_channels WHERE server_id = servers.id ORDER BY id LIMIT 1
     )
+    LEFT JOIN channels AS chat ON chat.server_channel_id = channel.id
 `;
 
 function toServer(row, userId) {
@@ -75,7 +83,7 @@ function toServer(row, userId) {
         id: row.id,
         name: row.name,
         icon_url: row.has_icon ? "/api/servers/" + row.id + "/icon" : "",
-        channel: { id: row.channel_id, name: row.channel_name },
+        channel: { id: row.server_channel_id, name: row.channel_name, channel_id: row.channel_id },
         is_owner: isOwner,
         ...(isOwner && { invite_code: row.invite_code })
     };
@@ -94,7 +102,26 @@ function readIcon(value) {
     return width > 0 && width <= 256 && icon.readUInt32BE(20) === width ? icon : undefined;
 }
 
-function mountServerRoutes(app) {
+function readServerMembership(read, serverId, userId) {
+    return read(`
+        SELECT servers.owner_user_id, server_members.user_id AS member_id
+        FROM servers
+        LEFT JOIN server_members ON server_members.server_id = servers.id AND server_members.user_id = ?
+        WHERE servers.id = ?;
+    `, [userId, serverId]);
+}
+
+async function readServerChatIds(read, serverId) {
+    const row = await read(`
+        SELECT json_group_array(channels.id) AS ids
+        FROM channels
+        JOIN server_channels ON server_channels.id = channels.server_channel_id
+        WHERE server_channels.server_id = ?;
+    `, [serverId]);
+    return JSON.parse(row.ids);
+}
+
+function mountServerRoutes(app, { notifyServerRemoval } = {}) {
     app.get("/api/servers", requireAuth, async (req, res) => {
         const servers = await all(`
             SELECT ${serverFields}
@@ -125,23 +152,25 @@ function mountServerRoutes(app) {
         }
         const inviteCode = randomBytes(16).toString("hex");
         const createdAt = Date.now();
-        const result = await withWriteTransaction(async (write) => {
+        const result = await withWriteTransaction(async (write, read) => {
             const server = await write(`
                 INSERT INTO servers (name, owner_user_id, invite_code, created_at, icon, creation_key)
                 VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(owner_user_id, creation_key) DO NOTHING;
             `, [name, req.user.id, inviteCode, createdAt, icon, creationKey]);
             if (server.changes) {
-                await write("INSERT INTO server_channels (server_id, name, created_at) VALUES (?, ?, ?)",
+                const { lastID } = await write("INSERT INTO server_channels (server_id, name, created_at) VALUES (?, ?, ?)",
                     [server.lastID, channel, createdAt]);
+                await write("INSERT INTO channels (type, created_at, server_channel_id) VALUES ('server', ?, ?)",
+                    [createdAt, lastID]);
             }
-            return server;
+            const row = await read(`
+                SELECT ${serverFields} FROM servers ${firstChannel}
+                WHERE servers.owner_user_id = ? AND (servers.id = ? OR servers.creation_key = ?);
+            `, [req.user.id, server.changes ? server.lastID : null, creationKey]);
+            return { server: row, created: Boolean(server.changes) };
         });
-        const server = await get(`
-            SELECT ${serverFields} FROM servers ${firstChannel}
-            WHERE servers.owner_user_id = ? AND (servers.id = ? OR servers.creation_key = ?);
-        `, [req.user.id, result.changes ? result.lastID : null, creationKey]);
-        return res.status(result.changes ? 201 : 200).json({ server: toServer(server, req.user.id) });
+        return res.status(result.created ? 201 : 200).json({ server: toServer(result.server, req.user.id) });
     });
 
     app.post("/api/servers/join", requireAuth, async (req, res) => {
@@ -149,18 +178,63 @@ function mountServerRoutes(app) {
         if (!/^[a-f0-9]{32}$/.test(inviteCode)) {
             return res.status(400).json({ error: "Enter a valid server invite code." });
         }
-        const server = await get(`
-            SELECT ${serverFields} FROM servers ${firstChannel} WHERE servers.invite_code = ?;
-        `, [inviteCode]);
+        const server = await withWriteTransaction(async (write, read) => {
+            const invited = await read(`
+                SELECT ${serverFields} FROM servers ${firstChannel} WHERE servers.invite_code = ?;
+            `, [inviteCode]);
+            if (!invited) return null;
+            await write(`
+                INSERT INTO server_members (server_id, user_id, joined_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(server_id, user_id) DO NOTHING;
+            `, [invited.id, req.user.id, Date.now()]);
+            return invited;
+        });
         if (!server) {
             return res.status(404).json({ error: "No server matches that invite code." });
         }
-        await run(`
-            INSERT INTO server_members (server_id, user_id, joined_at)
-            VALUES (?, ?, ?)
-            ON CONFLICT(server_id, user_id) DO NOTHING;
-        `, [server.id, req.user.id, Date.now()]);
         return res.json({ server: toServer(server, req.user.id) });
+    });
+
+    app.delete("/api/servers/:id/membership", requireAuth, async (req, res) => {
+        const serverId = Number(req.params.id);
+        if (!Number.isSafeInteger(serverId) || serverId < 1) return res.status(404).json({ error: "Server not found." });
+        const userId = req.user.id;
+        const result = await withWriteTransaction(async (write, read) => {
+            const membership = await readServerMembership(read, serverId, userId);
+            if (!membership?.member_id) return { status: 404, error: "Server not found." };
+            if (membership.owner_user_id === userId) return { status: 403, error: "The server owner cannot leave the server." };
+            const channelIds = await readServerChatIds(read, serverId);
+            await write("DELETE FROM server_members WHERE server_id = ? AND user_id = ?", [serverId, userId]);
+            return { channelIds };
+        });
+        if (result.error) return res.status(result.status).json({ error: result.error });
+        notifyServerRemoval?.({ serverId, userIds: [userId], channelIds: result.channelIds });
+        return res.json({ ok: true });
+    });
+
+    app.delete("/api/servers/:id", requireAuth, async (req, res) => {
+        const serverId = Number(req.params.id);
+        if (!Number.isSafeInteger(serverId) || serverId < 1) return res.status(404).json({ error: "Server not found." });
+        const userId = req.user.id;
+        const result = await withWriteTransaction(async (write, read) => {
+            const membership = await readServerMembership(read, serverId, userId);
+            if (membership?.owner_user_id !== userId) {
+                return membership?.member_id
+                    ? { status: 403, error: "Only the owner can delete the server." }
+                    : { status: 404, error: "Server not found." };
+            }
+            const channelIds = await readServerChatIds(read, serverId);
+            const members = await read("SELECT json_group_array(user_id) AS ids FROM server_members WHERE server_id = ?", [serverId]);
+            const userIds = [...new Set([userId, ...JSON.parse(members.ids)])];
+            // Early databases could have a membership table without a foreign key.
+            await write("DELETE FROM server_members WHERE server_id = ?", [serverId]);
+            await write("DELETE FROM servers WHERE id = ?", [serverId]);
+            return { channelIds, userIds };
+        });
+        if (result.error) return res.status(result.status).json({ error: result.error });
+        notifyServerRemoval?.({ serverId, ...result });
+        return res.json({ ok: true });
     });
 
     app.get("/api/servers/:id/icon", requireAuth, async (req, res) => {
@@ -171,6 +245,19 @@ function mountServerRoutes(app) {
         `, [req.params.id, req.user.id]);
         if (!server?.icon) return res.status(404).end();
         return res.type("png").set("Cache-Control", "private, no-cache").send(server.icon);
+    });
+
+    app.get("/api/servers/:id/channels", requireAuth, async (req, res) => {
+        const channels = await all(`
+            SELECT server_channels.id, server_channels.name, channels.id AS channel_id
+            FROM server_members
+            JOIN server_channels ON server_channels.server_id = server_members.server_id
+            JOIN channels ON channels.server_channel_id = server_channels.id
+            WHERE server_members.server_id = ? AND server_members.user_id = ?
+            ORDER BY server_channels.id
+        `, [req.params.id, req.user.id]);
+        if (!channels.length) return res.status(404).json({ error: "Server not found." });
+        return res.json({ channels });
     });
 
     app.get("/api/servers/:id/members", requireAuth, async (req, res) => {

@@ -262,8 +262,25 @@ test("server setup migrates existing memberships and finalizes once with its fir
                     server_id INTEGER NOT NULL, user_id INTEGER NOT NULL, joined_at INTEGER NOT NULL,
                     PRIMARY KEY (server_id, user_id)
                 );
+                CREATE TABLE channels (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL CHECK (type IN ('dm', 'group')),
+                    group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE, created_at INTEGER NOT NULL
+                );
+                CREATE TABLE dm_participants (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL,
+                    UNIQUE(channel_id, user_id)
+                );
+                CREATE TABLE messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL
+                );
                 INSERT INTO servers VALUES (1, 'Existing server', 1, 'existing-server', 1);
                 INSERT INTO server_members VALUES (1, 1, 1);
+                INSERT INTO channels VALUES (42, 'dm', NULL, 2), (500, 'dm', NULL, 3);
+                DELETE FROM channels WHERE id = 500;
+                INSERT INTO dm_participants (channel_id, user_id, created_at) VALUES (42, 1, 2), (42, 2, 2);
+                INSERT INTO messages (channel_id, user_id, body, created_at) VALUES (42, 2, 'Existing DM history', 3);
             `, (error) => error ? reject(error) : resolve()));
         } finally {
             await new Promise((resolve) => db.close(resolve));
@@ -276,6 +293,13 @@ test("server setup migrates existing memberships and finalizes once with its fir
     const migrated = (await request("servers", { cookie })).body.servers;
     assert.equal(migrated.length, 1);
     assert.equal(migrated[0].channel.name, "general");
+    const migratedChannelId = migrated[0].channel.channel_id;
+    assert.ok(migratedChannelId > 500, "migration keeps the previous channel ID high-water mark");
+    const channels = await request(`servers/${migrated[0].id}/channels`, { cookie });
+    assert.deepEqual(channels.body.channels, [migrated[0].channel]);
+    const oldHistory = await request("channels/42/messages", { cookie });
+    assert.deepEqual(oldHistory.body.messages.map(({ body }) => body), ["Existing DM history"]);
+    assert.equal((await request(`channels/${migratedChannelId}/messages`, { cookie, data: { body: "New server message" } })).status, 200);
 
     const invalid = await request("servers", { cookie, data: { name: "Discarded", channel_name: "###" } });
     assert.equal(invalid.status, 400);
@@ -293,4 +317,40 @@ test("server setup migrates existing memberships and finalizes once with its fir
     assert.equal(joined.body.server.invite_code, undefined);
     const members = await request(`servers/${server.id}/members`, { cookie: guest });
     assert.deepEqual(members.body.members.map((member) => member.username), ["legacy-owner", "server-setup-guest"]);
+});
+
+test("server members may leave and rejoin, and owners may delete servers and their invites", { timeout: 30000 }, async (t) => {
+    const { request } = await startFixture(t);
+    const [owner, member, visitor] = await Promise.all([
+        register(request, "lifecycle-owner"),
+        register(request, "lifecycle-member"),
+        register(request, "lifecycle-visitor")
+    ]);
+    const created = await request("servers", { cookie: owner, data: { name: "Workshop" } });
+    assert.equal(created.status, 201);
+    const server = created.body.server;
+    const endpoint = "servers/" + server.id;
+    const remove = (endpoint, cookie) => request(endpoint, { method: "DELETE", cookie });
+    const join = (cookie) => request("servers/join", { cookie, data: { invite_code: server.invite_code } });
+
+    assert.equal((await join(member)).status, 200);
+    assert.equal((await remove(endpoint + "/membership", owner)).status, 403);
+    assert.equal((await remove(endpoint, member)).status, 403);
+    assert.equal((await remove(endpoint + "/membership", visitor)).status, 404);
+    assert.equal((await remove(endpoint, visitor)).status, 404);
+
+    assert.equal((await remove(endpoint + "/membership", member)).status, 200);
+    assert.deepEqual((await request("servers", { cookie: member })).body.servers, []);
+    assert.equal((await request(endpoint + "/members", { cookie: member })).status, 404);
+    assert.deepEqual((await request("servers", { cookie: owner })).body.servers, [server]);
+    assert.equal((await join(member)).body.server.id, server.id);
+
+    const [deleted, concurrentJoin] = await Promise.all([remove(endpoint, owner), join(visitor)]);
+    assert.equal(deleted.status, 200);
+    assert.ok([200, 404].includes(concurrentJoin.status));
+    for (const cookie of [owner, member, visitor]) {
+        assert.deepEqual((await request("servers", { cookie })).body.servers, []);
+    }
+    assert.equal((await request(endpoint + "/members", { cookie: member })).status, 404);
+    assert.equal((await join(visitor)).status, 404);
 });

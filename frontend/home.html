@@ -12,13 +12,14 @@
         <link rel="stylesheet" href="css/chat-attachments.css?v=10" />
         <link rel="stylesheet" href="css/context-menu.css?v=1" />
         <link rel="stylesheet" href="css/group-cards.css?v=5" />
-        <link rel="stylesheet" href="css/group-chat.css?v=4" />
-        <link rel="stylesheet" href="css/chat-panels.css?v=3" />
+        <link rel="stylesheet" href="css/group-chat.css?v=6" />
+        <link rel="stylesheet" href="css/chat-panels.css?v=4" />
         <link rel="stylesheet" href="css/dm-sidebar.css?v=1" />
         <link rel="stylesheet" href="css/group-editor.css?v=5" />
         <link rel="stylesheet" href="css/user-settings.css?v=10" />
         <link rel="stylesheet" href="css/colour-picker.css?v=1" />
-        <link rel="stylesheet" href="css/server-rail.css?v=2" />
+        <link rel="stylesheet" href="css/server-rail.css?v=3" />
+        <link rel="stylesheet" href="css/server-chat.css?v=1" />
     </head>
     <body class="home-body" data-auth-pending>
         <div class="page home">
@@ -608,15 +609,17 @@
                                             <button class="groups-member-profile-expand" type="button" data-group-member-profile-expand>View full profile</button>
                                         </div>
                                     </section>
-                                    <div class="groups-side-section">
-                                        <p class="groups-title">Online</p>
-                                        <div class="groups-member-list" data-groups-members-online></div>
-                                        <p class="groups-empty" data-groups-online-empty>No members online.</p>
-                                    </div>
-                                    <div class="groups-side-section">
-                                        <p class="groups-title">Offline</p>
-                                        <div class="groups-member-list" data-groups-members-offline></div>
-                                        <p class="groups-empty" data-groups-offline-empty>No offline members.</p>
+                                    <div class="groups-members-scroll" data-groups-members-scroll>
+                                        <div class="groups-side-section">
+                                            <p class="groups-title">Online</p>
+                                            <div class="groups-member-list" data-groups-members-online></div>
+                                            <p class="groups-empty" data-groups-online-empty>No members online.</p>
+                                        </div>
+                                        <div class="groups-side-section">
+                                            <p class="groups-title">Offline</p>
+                                            <div class="groups-member-list" data-groups-members-offline></div>
+                                            <p class="groups-empty" data-groups-offline-empty>No offline members.</p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1353,16 +1356,21 @@
                                 <h1 id="server-workspace-title" tabindex="-1">New server</h1>
                                 <p class="server-dialog-note" data-server-role></p>
                             </div>
+                            <button class="dm-pane-toggle" type="button" data-server-member-toggle
+                                aria-controls="server-member-pane" aria-expanded="true" aria-label="Hide member list" title="Hide member list" hidden>
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="3.25" y="5.25" width="17.5" height="13.5" rx="2.5"/>
+                                    <path d="M9 5.5v13"/>
+                                    <path class="dm-pane-chevron" d="m15.75 9-3 3 3 3"/>
+                                </svg>
+                            </button>
                             <button class="server-dialog-action" type="button" data-server-cancel hidden>Cancel setup</button>
                         </header>
                         <div class="server-workspace-grid">
                             <aside class="server-channels" aria-label="Text channels">
                                 <h2>Text channels</h2>
                                 <p class="server-dialog-note" data-server-no-channels>No channels yet.</p>
-                                <div class="server-channel" data-server-channel hidden>
-                                    <span aria-hidden="true">#</span>
-                                    <span data-server-channel-name></span>
-                                </div>
+                                <div class="server-channel-list" data-server-channel-list></div>
                             </aside>
                             <div class="server-workspace-content">
                                 <form class="server-setup" data-server-setup hidden novalidate>
@@ -1416,13 +1424,35 @@
                                         </div>
                                         <p class="server-dialog-status" data-server-copy-status role="status" hidden></p>
                                     </div>
+                                    <div class="dm-chat server-chat" data-server-chat-host hidden></div>
                                 </section>
                             </div>
-                            <aside class="server-member-pane" data-server-member-pane aria-labelledby="server-members-title" hidden>
-                                <h2 id="server-members-title">Members</h2>
-                                <ul class="server-member-list" data-server-member-list></ul>
-                                <p class="server-dialog-note" data-server-member-status role="status" hidden></p>
-                                <button class="server-dialog-action" type="button" data-server-more-members hidden>More members</button>
+                            <aside class="server-member-pane" id="server-member-pane" data-server-member-pane aria-labelledby="server-members-title" hidden>
+                                <div class="server-member-header groups-side-header">
+                                    <h2 class="eyebrow" id="server-members-title">Members</h2>
+                                </div>
+                                <section class="groups-member-profile" id="server-member-profile" data-server-member-profile aria-labelledby="server-member-profile-name" hidden>
+                                    <div class="groups-member-profile-banner" data-profile-image="banner" aria-hidden="true"></div>
+                                    <button class="groups-member-profile-close" type="button" data-server-member-profile-close aria-label="Close member profile">
+                                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
+                                    </button>
+                                    <div class="groups-member-profile-content">
+                                        <div class="groups-member-profile-identity">
+                                            <span class="groups-member-profile-avatar" data-profile-image="avatar" aria-hidden="true"></span>
+                                            <div class="groups-member-profile-meta">
+                                                <h3 id="server-member-profile-name" data-server-member-profile-name></h3>
+                                                <p data-server-member-profile-handle></p>
+                                            </div>
+                                        </div>
+                                        <p class="groups-member-profile-status" data-server-member-profile-status></p>
+                                        <button class="groups-member-profile-expand" type="button" data-server-member-profile-expand>View full profile</button>
+                                    </div>
+                                </section>
+                                <div class="server-members-scroll">
+                                    <ul class="server-member-list" data-server-member-list></ul>
+                                    <p class="server-dialog-note" data-server-member-status role="status" hidden></p>
+                                    <button class="server-dialog-action" type="button" data-server-more-members hidden>More members</button>
+                                </div>
                             </aside>
                         </div>
                     </main>
@@ -1430,6 +1460,22 @@
             </div>
         </div>
 
+        <div class="dm-message-action-panel" id="server-actions" role="menu" aria-label="Server actions" aria-hidden="true">
+            <button class="dm-message-action" type="button" role="menuitem" tabindex="-1">Leave server</button>
+        </div>
+        <dialog class="server-dialog" id="server-delete-dialog" aria-labelledby="server-delete-title" aria-describedby="server-delete-description">
+            <div class="server-dialog-header">
+                <h2 id="server-delete-title">Delete server?</h2>
+            </div>
+            <form class="server-dialog-panel">
+                <p class="server-dialog-note" id="server-delete-description"></p>
+                <p class="server-dialog-status" data-server-delete-error role="alert" hidden></p>
+                <div class="server-dialog-footer">
+                    <button class="server-dialog-action" type="button" autofocus>Cancel</button>
+                    <button class="server-dialog-action server-dialog-action--primary" type="submit">Delete server</button>
+                </div>
+            </form>
+        </dialog>
         <dialog class="server-dialog" id="server-dialog" aria-labelledby="server-dialog-title">
             <div class="server-dialog-header">
                 <h2 id="server-dialog-title"></h2>
@@ -1463,8 +1509,8 @@
         <script src="/js/profile-crop.js?v=2"></script>
         <script src="/js/user-settings.js?v=8"></script>
         <script src="/js/chat-avatar.js?v=3"></script>
-        <script src="/js/api.js?v=10" defer></script>
-        <script src="/js/server-rail.js?v=2" defer></script>
+        <script src="/js/api.js?v=11" defer></script>
+        <script src="/js/server-rail.js?v=3" defer></script>
         <script src="../js/main.js?v=9" defer></script>
         <script>
     const setHomeCount = (name, count) => {
@@ -1671,6 +1717,12 @@
         const dmInput = document.querySelector(".dm-input");
         const dmInputField = dmInput ? dmInput.querySelector("textarea, input") : null;
         const dmSendButton = dmInput?.querySelector("[data-dm-send]");
+        const serverChatHost = document.querySelector("[data-server-chat-host]");
+        const chatThread = dmThreads[0];
+        const threadAnchor = document.createComment("Chat history");
+        const composerAnchor = document.createComment("Chat composer");
+        chatThread.before(threadAnchor);
+        dmInput.before(composerAnchor);
         const chatReply = dmInput.querySelector("[data-chat-reply]");
         const MAX_MESSAGE_REPLIES = 4;
         let composerReplies = [];
@@ -2217,6 +2269,24 @@
             directoryAvatarObservers.set(container, observer);
             elements.forEach((element) => observer.observe(element));
         };
+
+        const bindDirectoryAvatarHover = (container, rowSelector, getPeople, keepAnimating = () => false) => {
+            for (const type of ["pointerover", "pointerout"]) {
+                container?.addEventListener(type, (event) => {
+                    if (event.pointerType === "touch" || !(event.target instanceof Element)) return;
+                    const row = event.target.closest(rowSelector);
+                    if (!row || !container.contains(row) || (event.relatedTarget instanceof Node && row.contains(event.relatedTarget))) return;
+                    const avatar = row.querySelector("[data-directory-avatar]");
+                    if (!avatar) return;
+                    const person = getPeople().find((entry) => entry.userId === avatar.dataset.directoryAvatar);
+                    if (person?.avatar?.type !== "image/gif") return;
+                    const animate = type === "pointerover" || keepAnimating(person);
+                    window.omexiProfileMedia.paint(avatar, person.avatar, "avatar", { still: !animate });
+                });
+            }
+        };
+
+        const isFriendAvatarHovered = (avatar) => avatar.closest(".friends-item")?.matches(":hover");
 
         let dmContacts = [];
         let dmContactsRevision = 0;
@@ -3001,7 +3071,7 @@
                     if (!target.isConnected) continue;
                     paintGroupMemberMedia(target, findGroupMember(target.dataset.profileId)?.media);
                 }
-            }, { root: document.getElementById("dm-details"), rootMargin: "80px 0px" });
+            }, { root: document.querySelector("[data-groups-members-scroll]"), rootMargin: "80px 0px" });
 
             for (const list of [groupsOnlineList, groupsOfflineList]) {
                 for (const row of list?.children || []) {
@@ -3455,7 +3525,7 @@
             panel.innerHTML = friends.length
                 ? friends.map(buildFriendListItemMarkup).join("")
                 : `<p class="friends-empty">${emptyMessage}</p>`;
-            renderDirectoryAvatars(panel, friends);
+            renderDirectoryAvatars(panel, friends, isFriendAvatarHovered);
         };
 
         const renderFriendsDirectory = () => {
@@ -3514,7 +3584,7 @@
                 list.innerHTML = requests
                     .map((request) => buildFriendRequestItemMarkup(request, direction, showActions, layoutVariant))
                     .join("");
-                renderDirectoryAvatars(list, requests);
+                renderDirectoryAvatars(list, requests, isFriendAvatarHovered);
             }
             if (empty) {
                 empty.hidden = requests.length > 0;
@@ -4743,6 +4813,7 @@
             setProfileTab("servers");
             profileModal.classList.add("is-open");
             profileModal.setAttribute("aria-hidden", "false");
+            window.dispatchEvent(new Event("omexi:profile-opened"));
             (profileModalMessage.hidden ? profileModalTabs[0] : profileModalMessage)?.focus({ preventScroll: true });
 
             if (fetchProfile) {
@@ -5152,6 +5223,8 @@
                 toast.classList.remove("is-visible");
             };
         };
+
+        window.addEventListener("omexi:toast", ({ detail }) => showToast(detail.message, detail.variant));
 
         const clampColorValue = (value, min, max) => Math.min(Math.max(value, min), max);
         const normalizeAlpha = (value) => clampColorValue(Number.isFinite(value) ? value : 1, 0, 1);
@@ -7832,10 +7905,13 @@
         const openFriends = () => {
             resetDmInput();
             closeGroups();
+            unsubscribeFromChannel();
             currentFocus = FRIENDS_KEY;
             currentChannelId = null;
             currentMessages = [];
             currentMockKey = "";
+            activeDmContact = null;
+            messageEditor = null;
             setTitle("Friends");
             if (dmPanel) {
                 dmPanel.classList.add("is-friends");
@@ -7912,7 +7988,8 @@
             activeGroup = group;
             syncGroupSettingsAccess();
             currentFocus = GROUPS_KEY;
-            currentChannelId = group.channel_id || null;
+            const channelId = group.channel_id || null;
+            currentChannelId = channelId;
             currentMessages = [];
             currentMockKey = "";
             syncGroupChatIdentity(group);
@@ -7925,11 +8002,11 @@
             renderDmUserList();
             renderGroupMembers(null);
             await loadGroupMembers(group.id);
-            if (!dmPanel?.classList.contains("is-groups-chat") || activeGroup?.id !== group.id || !currentChannelId) {
+            if (!dmPanel?.classList.contains("is-groups-chat") || activeGroup?.id !== group.id || !channelId) {
                 return;
             }
-            await loadChannelMessages(currentChannelId);
-            subscribeToChannel(currentChannelId);
+            await loadChannelMessages(channelId);
+            if (activeGroup?.id === group.id && currentChannelId === channelId) subscribeToChannel(channelId);
         };
 
         const showGroupsList = () => {
@@ -8796,6 +8873,10 @@
         });
 
         document.addEventListener("contextmenu", (event) => {
+            if (event.defaultPrevented) {
+                closeMessageActions();
+                return;
+            }
             const target = event.target;
             if (!(target instanceof Element)) return;
             if (target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) {
@@ -8828,7 +8909,7 @@
             if (!(target instanceof Element)) {
                 return;
             }
-            const actionTrigger = target.closest(".dm-message-action-panel .dm-message-action");
+            const actionTrigger = messageActionPanel.contains(target) ? target.closest(".dm-message-action") : null;
             if (actionTrigger) {
                 event.preventDefault();
                 if (actionTrigger.hidden) return;
@@ -9111,17 +9192,19 @@
             renderMessages(currentMessages, options);
         };
 
+        let channelLoadRevision = 0;
         const loadChannelMessages = async (channelId) => {
+            const revision = ++channelLoadRevision;
             if (!api) {
                 currentMessages = [];
                 return;
             }
             try {
                 const result = await api.getChannelMessages(channelId);
-                if (currentChannelId !== channelId) return;
+                if (currentChannelId !== channelId || channelLoadRevision !== revision) return;
                 currentMessages = (result?.messages || []).filter((message) => !deletedChannelMessages.has(message.id));
             } catch (error) {
-                if (currentChannelId !== channelId) return;
+                if (currentChannelId !== channelId || channelLoadRevision !== revision) return;
                 currentMessages = [];
             }
             renderMessages(currentMessages);
@@ -9265,6 +9348,10 @@
                     if (applyMessageEdit(notesMessages, payload.note) && currentFocus === NOTES_KEY) renderNotes({ preserveScroll: true });
                 } else if (payload?.type === "friends_changed") {
                     void loadFriendRequestState();
+                } else if (payload?.type === "server_membership_changed") {
+                    window.dispatchEvent(new CustomEvent("omexi:server-membership-changed", {
+                        detail: { serverId: payload.serverId }
+                    }));
                 } else if (payload?.type === "dm_list_changed") {
                     void loadDmConversations();
                 }
@@ -9502,16 +9589,16 @@
                 dmContactsRevision += 1;
                 dmContacts = dmContacts.filter((entry) => entry.channelId !== channelId);
                 const restoreFocus = hadFocus && (document.activeElement === document.body || dmUserList.contains(document.activeElement));
-                if (currentFocus === contact.focusKey) {
-                    setStoredDmFocus("");
-                    messageEditor = null;
-                    resetDmInput();
-                    showEmptyDmState();
+                const wasActive = currentFocus === contact.focusKey;
+                if (wasActive) {
+                    setStoredDmFocus(FRIENDS_KEY);
+                    openFriends();
+                    clearThread();
                 } else {
                     renderDmUserList();
                 }
                 if (restoreFocus) {
-                    const next = focusTarget && findDmUserButtonByFocus(focusTarget);
+                    const next = !wasActive && focusTarget && findDmUserButtonByFocus(focusTarget);
                     (next || dmNavButtons.find((entry) => entry.dataset.dmFocus === FRIENDS_KEY))?.focus({ preventScroll: true });
                 }
                 void loadDmConversations();
@@ -9643,6 +9730,79 @@
             new MutationObserver(syncPanels).observe(dmPanel, { attributes: true, attributeFilter: ["class"] });
             syncPanels();
         };
+
+        const restoreStoredDmView = async () => {
+            const saved = getStoredDmFocus();
+            if (saved === NOTES_KEY) return openNotes();
+            if (saved === FRIENDS_KEY) return openFriends();
+            if (saved === GROUPS_KEY) {
+                await openGroups();
+                if (currentFocus !== GROUPS_KEY || activeServerChannel) return;
+                const group = getGroupById(getStoredGroupActive());
+                if (group) await openGroupChat(group);
+                return;
+            }
+            const button = (saved && findDmUserButtonByFocus(saved)) || getDmUserButtons()[0];
+            if (button) return openDm(button);
+            showEmptyDmState();
+        };
+
+        let activeServerChannel = null;
+        let restoreDmOnReturn = false;
+
+        const resetChannelConversation = () => {
+            resetDmInput();
+            closeMessageActions();
+            unsubscribeFromChannel();
+            channelLoadRevision += 1;
+            messageEditor = null;
+            activeDmContact = null;
+            activeGroup = null;
+            currentChannelId = null;
+            currentFocus = "";
+            currentMessages = [];
+            currentMockKey = "";
+            clearThread();
+        };
+
+        const closeServerChannel = () => {
+            if (!activeServerChannel) return;
+            resetChannelConversation();
+            activeServerChannel = null;
+            serverChatHost.hidden = true;
+            threadAnchor.after(chatThread);
+            composerAnchor.after(dmInput);
+            restoreDmOnReturn = true;
+        };
+
+        window.addEventListener("omexi:server-chat", async ({ detail: channel }) => {
+            if (!channel) {
+                closeServerChannel();
+                return;
+            }
+            const channelId = channel.channel_id;
+            if (activeServerChannel?.channel_id === channelId) return;
+            closeFriends();
+            closeGroups();
+            resetChannelConversation();
+            activeServerChannel = channel;
+            currentChannelId = channelId;
+            currentFocus = `server-channel:${channelId}`;
+            serverChatHost.append(chatThread, dmInput);
+            serverChatHost.hidden = false;
+            await loadChannelMessages(channelId);
+            if (activeServerChannel === channel && currentChannelId === channelId) subscribeToChannel(channelId);
+        });
+
+        window.addEventListener("omexi:view-changed", ({ detail }) => {
+            if (detail.view === "server") return;
+            closeServerChannel();
+            if (detail.view !== "dm" || !restoreDmOnReturn) return;
+            restoreDmOnReturn = false;
+            queueMicrotask(() => {
+                if (!currentFocus && document.querySelector('.view.is-active[data-view="dm"]')) void restoreStoredDmView();
+            });
+        });
 
         const init = async () => {
             const activeUser = readStoredActiveUser();
@@ -9942,18 +10102,16 @@
                 }
                 void openDm(button);
             });
-            for (const type of ["pointerover", "pointerout"]) {
-                dmUserList.addEventListener(type, (event) => {
-                    if (event.pointerType === "touch" || !(event.target instanceof Element)) return;
-                    const row = event.target.closest(".dm-user-row");
-                    if (!row || (event.relatedTarget instanceof Node && row.contains(event.relatedTarget))) return;
-                    const avatar = row.querySelector("[data-directory-avatar]");
-                    const contact = dmContacts.find((entry) => entry.userId === avatar?.dataset.directoryAvatar);
-                    if (contact?.avatar?.type !== "image/gif") return;
-                    const animate = type === "pointerover" || contact.focusKey === currentFocus;
-                    window.omexiProfileMedia.paint(avatar, contact.avatar, "avatar", { still: !animate });
-                });
-            }
+            bindDirectoryAvatarHover(dmUserList, ".dm-user-row", () => dmContacts, (contact) => contact.focusKey === currentFocus);
+        }
+        for (const panel of [friendsOnlinePanel, friendsAllPanel, friendsSideOnline, friendsSideOffline]) {
+            bindDirectoryAvatarHover(panel, ".friends-item", () => currentFriends);
+        }
+        for (const panel of [friendsPendingIncomingList, friendsSideIncomingList]) {
+            bindDirectoryAvatarHover(panel, ".friends-item", () => incomingFriendRequests);
+        }
+        for (const panel of [friendsPendingOutgoingList, friendsSideOutgoingList]) {
+            bindDirectoryAvatarHover(panel, ".friends-item", () => outgoingFriendRequests);
         }
 
             resetFriendRequestHelper();
@@ -11060,6 +11218,10 @@
                 if (!member) return;
                 openProfileModal({ ...member, statusText: groupMemberStatus(member) }, findGroupMemberRow(selectedGroupMemberId));
             });
+            window.addEventListener("omexi:open-member-profile", (event) => {
+                const trigger = event.detail?.trigger;
+                if (trigger instanceof Element) openProfileModal(readPerson(trigger), trigger);
+            });
             profileModalMessage?.addEventListener("click", () => messagePerson(activeProfileIdentity));
             document.addEventListener("click", (event) => {
                 const trigger = event.target instanceof Element && event.target.closest("[data-omexi-person], [data-friend-profile]");
@@ -11168,35 +11330,7 @@
                 dmInputField.focus({ preventScroll: true });
             });
 
-        const saved = getStoredDmFocus();
-        if (saved === NOTES_KEY) {
-            await openNotes();
-            return;
-        }
-        if (saved === FRIENDS_KEY) {
-            openFriends();
-            return;
-        }
-        if (saved === GROUPS_KEY) {
-            await openGroups();
-            const savedGroupId = getStoredGroupActive();
-            if (savedGroupId) {
-                const group = getGroupById(savedGroupId);
-                if (group) {
-                    await openGroupChat(group);
-                    return;
-                }
-            }
-            return;
-        }
-        const savedButton = saved ? findDmUserButtonByFocus(saved) : null;
-        const fallbackButton = getDmUserButtons()[0] || null;
-        const initialButton = savedButton || fallbackButton;
-        if (initialButton) {
-            await openDm(initialButton);
-            return;
-        }
-        showEmptyDmState();
+        await restoreStoredDmView();
         };
 
         window.omexiGroupEditor.connectChatBackground(markGroupSettingsEdited);

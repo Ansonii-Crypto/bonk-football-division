@@ -1,3 +1,7 @@
+.home-body {
+    --omexi-member-pane-width: clamp(156px, 25vw, 280px);
+}
+
 .home-memberships {
     width: min(360px, 100%);
 }
@@ -35,7 +39,7 @@
 
 .dm-panel {
     --dm-navigation-width: clamp(152px, 24vw, 260px);
-    --dm-details-width: clamp(156px, 25vw, 280px);
+    --dm-details-width: var(--omexi-member-pane-width);
     --dm-navigation-track: var(--dm-navigation-width);
     --dm-details-track: var(--dm-details-width);
     --dm-navigation-divider: 1px;
@@ -123,7 +127,7 @@
     stroke-linejoin: round;
 }
 
-.dm-pane-toggle[data-dm-pane-toggle="details"] svg { transform: scaleX(-1); }
+.dm-pane-toggle:is([data-dm-pane-toggle="details"], [data-server-member-toggle]) svg { transform: scaleX(-1); }
 .dm-pane-chevron { transform-origin: 14.25px 12px; }
 .dm-pane-toggle[aria-expanded="false"] .dm-pane-chevron { transform: scaleX(-1); }
 

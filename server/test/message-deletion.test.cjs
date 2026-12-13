@@ -109,6 +109,79 @@ test("conversations preserve history and replies while only senders can delete",
     const senderWindow = await socketFor(t, url, owner);
     const otherWindow = await socketFor(t, url, member);
 
+    await t.test("server channel history and live updates are shared only with current members", async (t) => {
+        const created = await post("servers", owner, { name: "Shared workspace", channel_name: "Workshop" });
+        assert.equal(created.status, 201);
+        const server = created.body.server;
+        const channelId = server.channel.channel_id;
+        const channels = `servers/${server.id}/channels`;
+        const messages = `channels/${channelId}/messages`;
+        const outsiderWindow = await socketFor(t, url, outsider);
+        assert.deepEqual((await request(channels, { cookie: owner })).body.channels, [server.channel]);
+        assert.equal((await request(channels, { cookie: outsider })).status, 404);
+        assert.equal((await request(messages, { cookie: outsider })).status, 403);
+        assert.equal((await post(messages, outsider, { body: "Blocked" })).status, 403);
+        outsiderWindow.subscribe(channelId);
+        await outsiderWindow.waitFor((event) => event.type === "error" && event.message === "Forbidden");
+
+        const join = () => post("servers/join", member, { invite_code: server.invite_code });
+        assert.equal((await join()).status, 200);
+        for (const socket of [senderWindow, otherWindow]) {
+            socket.subscribe(channelId);
+            await socket.waitFor((event) => event.type === "subscribed" && event.channelId === channelId);
+        }
+
+        const sent = await post(messages, owner, { body: "First server message" });
+        assert.equal(sent.status, 200);
+        const originalId = sent.body.message.id;
+        await otherWindow.waitFor((event) => event.type === "message" && event.message.id === originalId);
+        const reply = await post(messages, member, { body: "Reply from a member", reply_to_id: originalId });
+        assert.equal(reply.status, 200);
+        const replyId = reply.body.message.id;
+        const received = await senderWindow.waitFor((event) => event.type === "message" && event.message.id === replyId);
+        assert.deepEqual(received.message.reply_to_ids, [originalId]);
+        assert.equal(received.message.reply_to.body, "First server message");
+        assert.equal((await patch(`${messages}/${replyId}`, owner, { body: "Other author" })).status, 404);
+        assert.equal((await remove(`${messages}/${replyId}`, owner)).status, 404);
+        assert.equal((await patch(`${messages}/${replyId}`, member, { body: "Edited by its author" })).status, 200);
+        await senderWindow.waitFor((event) => event.type === "message_edited" && event.message.id === replyId);
+        assert.equal((await remove(`${messages}/${replyId}`, member)).status, 200);
+        await senderWindow.waitFor((event) => event.type === "message_deleted" && event.messageId === replyId);
+
+        assert.equal((await remove(`servers/${server.id}/membership`, member)).status, 200);
+        const isMembershipNotice = (event) => event.type === "server_membership_changed" && event.serverId === server.id;
+        await otherWindow.waitFor(isMembershipNotice);
+        assert.equal((await request(messages, { cookie: member })).status, 403);
+        const afterLeave = await post(messages, owner, { body: "Sent after a member left" });
+        assert.equal(afterLeave.status, 200);
+        const afterLeaveId = afterLeave.body.message.id;
+        await senderWindow.waitFor((event) => event.type === "message" && event.message.id === afterLeaveId);
+        otherWindow.subscribe(channelId);
+        await otherWindow.waitFor((event) => event.type === "error" && event.message === "Forbidden");
+        assert.ok(!otherWindow.events.some((event) => event.type === "message" && event.message.id === afterLeaveId));
+
+        assert.equal((await join()).status, 200);
+        const history = await request(messages, { cookie: member });
+        assert.deepEqual(history.body.messages.map(({ id }) => id), [originalId, afterLeaveId]);
+        const beforeDelete = otherWindow.events.length;
+        assert.equal((await remove(`servers/${server.id}`, owner)).status, 200);
+        await senderWindow.waitFor(isMembershipNotice);
+        await otherWindow.waitFor((event, index) => index >= beforeDelete && isMembershipNotice(event));
+        assert.equal((await request(messages, { cookie: member })).status, 403);
+        assert.equal((await join()).status, 404);
+        const deletedRows = await new Promise((resolve, reject) => {
+            const database = new Database(databasePath);
+            database.get(`SELECT (SELECT COUNT(*) FROM channels WHERE id = ?) AS channels,
+                (SELECT COUNT(*) FROM messages WHERE channel_id = ?) AS messages`, [channelId, channelId], (error, row) => {
+                database.close((closeError) => {
+                    if (error || closeError) reject(error || closeError);
+                    else resolve(row);
+                });
+            });
+        });
+        assert.deepEqual(deletedRows, { channels: 0, messages: 0 });
+    });
+
     await t.test("friend request changes notify only the accounts involved", async (t) => {
         const senderName = "friend-sender";
         const recipientName = "friend-recipient";

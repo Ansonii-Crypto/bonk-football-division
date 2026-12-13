@@ -273,17 +273,17 @@
 
 .server-workspace-grid {
     display: grid;
-    grid-template-columns: minmax(116px, 18%) minmax(0, 1fr);
+    grid-template-columns: minmax(116px, 18%) minmax(0, 1fr) var(--server-members-track, 0px);
     min-height: 0;
+    transition: grid-template-columns 240ms ease;
 }
 
-.server-workspace-grid:has(.server-member-pane:not([hidden])) {
-    grid-template-columns: minmax(116px, 18%) minmax(0, 1fr) minmax(135px, 22%);
+.server-workspace-grid:has(.server-member-pane:not([hidden])):not(.is-members-collapsed) {
+    --server-members-track: var(--omexi-member-pane-width);
 }
 
 .server-workspace-content,
-.server-channels,
-.server-member-pane {
+.server-channels {
     min-width: 0;
     overflow: auto;
     padding: 18px;
@@ -299,11 +299,33 @@
 }
 
 .server-member-pane {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-self: stretch;
+    justify-self: start;
+    width: var(--omexi-member-pane-width);
+    min-height: 0;
+    padding: 12px 20px 16px 12px;
     border-left: 1px solid #efdfd3;
 }
 
-.server-channels h2,
-.server-member-pane h2 {
+.server-members-scroll {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.server-member-header .eyebrow {
+    display: inline-flex;
+    margin: 0;
+    padding: 6px 10px;
+    border: 1px solid rgba(216, 122, 82, 0.2);
+    border-radius: 999px;
+    background: rgba(216, 122, 82, 0.16);
+}
+
+.server-channels h2 {
     margin: 0 0 12px;
     color: #6b5246;
     font-size: 0.79rem;
@@ -443,7 +465,8 @@
     overflow-wrap: anywhere;
 }
 
-.server-member:hover {
+.server-member:hover,
+.server-member[aria-expanded="true"] {
     background: #f2dfd0;
 }
 
@@ -451,6 +474,10 @@
     width: 28px;
     height: 28px;
     font-size: 0.68rem;
+}
+
+.server-member-avatar[data-profile-media="avatar"] {
+    color: transparent;
 }
 
 .server-workspace :is(button, input):focus-visible {
@@ -476,24 +503,32 @@
         padding-block: 8px;
     }
 
-    .server-workspace-grid,
-    .server-workspace-grid:has(.server-member-pane:not([hidden])) {
-        grid-template-columns: minmax(0, 1fr);
+    .server-workspace-grid {
+        grid-template-columns: minmax(0, 1fr) var(--server-members-track, 0px);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .server-channels {
+        grid-column: 1 / -1;
         overflow: auto;
+        padding: 8px 12px;
+        border-right: 0;
+        border-bottom: 1px solid #efdfd3;
     }
 
-    .server-channels,
     .server-member-pane {
-        overflow: visible;
-        border: 0;
-    }
-
-    .server-workspace-content {
-        overflow: visible;
+        grid-column: 2;
+        grid-row: 2;
     }
 
     .server-setup,
     .server-space-info {
         margin: 6px auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .server-workspace-grid {
+        transition: none;
     }
 }
