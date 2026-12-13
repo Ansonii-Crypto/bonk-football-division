@@ -1,0 +1,55 @@
+.dm-message-action-panel {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+    z-index: 1200;
+}
+
+.dm-message-action-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.dm-message-action-separator {
+    width: auto;
+    margin: 3px 7px;
+    border-top: 1px solid rgba(102, 74, 57, .16);
+}
+
+.dm-message-action-panel [hidden],
+.profile-modal-message[hidden] {
+    display: none;
+}
+
+.profile-modal-message,
+.profile-connection-person {
+    border: 1px solid #e1cabb;
+    border-radius: 7px;
+    color: #77452f;
+    background: #fbf4ec;
+    font: 600 .8rem / 1.3 system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.profile-modal-message {
+    justify-self: start;
+    width: max-content;
+    padding: 6px 12px;
+}
+
+.profile-connection-person {
+    margin: 2px 4px 2px 0;
+    padding: 4px 7px;
+    text-align: left;
+}
+
+.profile-modal-message:hover,
+.profile-connection-person:hover {
+    background: #f1dfd1;
+}
+
+.profile-modal-message:focus-visible,
+.profile-connection-person:focus-visible {
+    outline: 2px solid #b3613f;
+    outline-offset: 2px;
+}

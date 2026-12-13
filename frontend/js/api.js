@@ -38,6 +38,10 @@ const api = {
     updateHandle: (payload) => apiFetch("/api/me/handle", { method: "PUT", body: JSON.stringify(payload) }),
     updateStatus: (payload) => apiFetch("/api/me/status", { method: "PUT", body: JSON.stringify(payload) }),
     getProfileImages: () => apiFetch("/api/me/profile-images"),
+    getUserConnections: (userId, channelId, signal) => apiFetch(
+        `/api/users/${encodeURIComponent(userId)}/connections${channelId ? "?channel=" + encodeURIComponent(channelId) : ""}`,
+        { cache: "no-store", signal }
+    ),
     getUserProfileImages: (userId, channelId, signal) => apiFetch(
         `/api/users/${encodeURIComponent(userId)}/profile-images${channelId ? `?channel=${encodeURIComponent(channelId)}` : ""}`,
         { cache: "no-store", signal }
@@ -63,10 +67,16 @@ const api = {
     addNote: (payload) => apiFetch("/api/notes", { method: "POST", body: JSON.stringify(payload) }),
     editNote: (noteId, payload) => apiFetch(`/api/notes/${noteId}`, { method: "PATCH", body: JSON.stringify(payload) }),
     deleteNote: (noteId) => apiFetch(`/api/notes/${noteId}`, { method: "DELETE" }),
+    getDmConversations: () => apiFetch("/api/channels/dm", { cache: "no-store" }),
     getOrCreateDmChannel: (payload) => apiFetch("/api/channels/dm", { method: "POST", body: JSON.stringify(payload) }),
+    closeDmConversation: (channelId) => apiFetch(`/api/channels/dm/${channelId}/sidebar`, { method: "DELETE" }),
     getServers: () => apiFetch("/api/servers", { cache: "no-store" }),
-    createServer: (name) => apiFetch("/api/servers", { method: "POST", body: JSON.stringify({ name }) }),
+    createServer: (payload) => apiFetch("/api/servers", { method: "POST", body: JSON.stringify(payload) }),
     joinServer: (inviteCode) => apiFetch("/api/servers/join", { method: "POST", body: JSON.stringify({ invite_code: inviteCode }) }),
+    getServerMembers: (serverId, after) => apiFetch(
+        `/api/servers/${encodeURIComponent(serverId)}/members?after=${encodeURIComponent(after)}`,
+        { cache: "no-store" }
+    ),
     getGroupLayoutTemplates: () => apiFetch("/api/group-layout-templates"),
     createGroupLayoutTemplate: (payload) => apiFetch("/api/group-layout-templates", { method: "POST", body: JSON.stringify(payload) }),
     getGroups: () => apiFetch("/api/groups", { cache: "no-store" }),

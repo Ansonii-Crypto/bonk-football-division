@@ -19,6 +19,7 @@ function createHarness(html) {
   const events = new Map();
   const requests = [];
   const friendRefreshes = [];
+  const dmRefreshes = [];
   let timerId = 0;
   let failConstructor = false;
   const navigator = { onLine: true };
@@ -63,7 +64,7 @@ function createHarness(html) {
   const math = Object.create(Math);
   math.random = () => 0.5;
   const control = new Function('window', 'navigator', 'WebSocket', 'api', 'setTimeout',
-    'clearTimeout', 'renderMessages', 'loadFriendRequestState', 'Math', `
+    'clearTimeout', 'renderMessages', 'loadFriendRequestState', 'loadDmConversations', 'Math', `
       let socket = null, subscribedChannelId = null, pendingChannelId = null;
       let currentChannelId = 42;
       let currentFocus = "";
@@ -86,10 +87,10 @@ function createHarness(html) {
       const id = ++timerId;
       timers.set(id, { callback, delay });
       return id;
-    }, (id) => timers.delete(id), () => {}, () => friendRefreshes.push(true), math);
+    }, (id) => timers.delete(id), () => {}, () => friendRefreshes.push(true), () => dmRefreshes.push(true), math);
 
   return {
-    control, sockets, timers, requests, friendRefreshes, navigator,
+    control, sockets, timers, requests, friendRefreshes, dmRefreshes, navigator,
     event: (name) => { for (const listener of events.get(name) || []) listener(); },
     runTimer: () => {
       assert.equal(timers.size, 1);
@@ -101,19 +102,24 @@ function createHarness(html) {
   };
 }
 
-test('home.html: friend state refreshes on a connection and when a request changes', () => {
+test('home.html: friend and DM state refresh on (re)connection and on their events', () => {
   const html = fs.readFileSync(path.join(root, 'frontend', 'home.html'), 'utf8');
   const harness = createHarness(html);
   harness.control.setChannel(null);
   harness.control.connectSocket();
   harness.sockets[0].emit('open');
   assert.equal(harness.friendRefreshes.length, 1);
+  assert.equal(harness.dmRefreshes.length, 1);
   harness.sockets[0].emit('message', { data: JSON.stringify({ type: 'friends_changed' }) });
   assert.equal(harness.friendRefreshes.length, 2);
+  assert.equal(harness.dmRefreshes.length, 1);
+  harness.sockets[0].emit('message', { data: JSON.stringify({ type: 'dm_list_changed' }) });
+  assert.equal(harness.dmRefreshes.length, 2);
   harness.sockets[0].emit('close');
   harness.runTimer();
   harness.sockets[1].emit('open');
   assert.equal(harness.friendRefreshes.length, 3);
+  assert.equal(harness.dmRefreshes.length, 3);
 });
 
 for (const file of ['home.html', 'dm.html']) {

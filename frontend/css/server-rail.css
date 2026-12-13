@@ -1,5 +1,6 @@
 .server-orb--add,
-.server-orb--joined {
+.server-orb--joined,
+.server-orb--draft {
     flex: 0 0 auto;
     padding: 0;
     border: 1px solid #e7c8b6;
@@ -40,8 +41,28 @@
     box-shadow: 0 3px 9px #693a241c;
 }
 
-.server-orb--joined {
+.server-orb--joined,
+.server-orb--draft {
+    overflow: hidden;
     font: 700 0.8rem/1 sans-serif;
+}
+
+.server-orb--draft {
+    border-style: dashed;
+    cursor: default;
+}
+
+.server-orb--joined[aria-current="page"],
+.server-orb--draft[aria-current="page"] {
+    outline: 2px solid #ce896a;
+    outline-offset: 2px;
+}
+
+.server-orb--joined img,
+.server-orb--draft img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .server-rail-list {
@@ -191,10 +212,288 @@
     outline-offset: 2px;
 }
 
+.server-workspace {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+    border: 1px solid #e9d6c8;
+    border-radius: 24px;
+    background: #fffaf5;
+}
+
+.server-workspace [hidden] {
+    display: none;
+}
+
+.server-workspace-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 70px;
+    padding: 12px 18px;
+    border-bottom: 1px solid #efdfd3;
+}
+
+.server-workspace-header h1 {
+    margin: 0 0 3px;
+    font-size: 1.2rem;
+    overflow-wrap: anywhere;
+}
+
+.server-workspace-header h1:focus {
+    outline: none;
+}
+
+.server-workspace-icon,
+.server-icon-preview,
+.server-member-avatar {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    overflow: hidden;
+    border: 1px solid #ead2c0;
+    border-radius: 50%;
+    color: #85482d;
+    background: #f9e7dc;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.server-workspace-icon img,
+.server-icon-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.server-workspace-grid {
+    display: grid;
+    grid-template-columns: minmax(116px, 18%) minmax(0, 1fr);
+    min-height: 0;
+}
+
+.server-workspace-grid:has(.server-member-pane:not([hidden])) {
+    grid-template-columns: minmax(116px, 18%) minmax(0, 1fr) minmax(135px, 22%);
+}
+
+.server-workspace-content,
+.server-channels,
+.server-member-pane {
+    min-width: 0;
+    overflow: auto;
+    padding: 18px;
+}
+
+.server-channels,
+.server-member-pane {
+    background: #fbf1e7;
+}
+
+.server-channels {
+    border-right: 1px solid #efdfd3;
+}
+
+.server-member-pane {
+    border-left: 1px solid #efdfd3;
+}
+
+.server-channels h2,
+.server-member-pane h2 {
+    margin: 0 0 12px;
+    color: #6b5246;
+    font-size: 0.79rem;
+    font-weight: 700;
+}
+
+.server-channel {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 8px;
+    border-radius: 9px;
+    color: #633a24;
+    background: #f2dfd0;
+    overflow-wrap: anywhere;
+}
+
+.server-setup,
+.server-space-info {
+    width: min(100%, 31rem);
+    margin: 30px auto;
+}
+
+.server-setup h2,
+.server-space-info h2 {
+    margin: 0 0 8px;
+    font-size: 1.15rem;
+}
+
+.server-space-info [data-server-invite] {
+    margin-top: 16px;
+}
+
+.server-setup-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 26px;
+    padding: 0;
+    color: #6b5246;
+    list-style: none;
+    font-size: 0.8rem;
+}
+
+.server-setup-steps li {
+    padding: 5px 10px;
+    border: 1px solid #efdfd3;
+    border-radius: 1rem;
+}
+
+.server-setup-steps [aria-current="step"] {
+    border-color: #d99f81;
+    color: #633a24;
+    background: #f9e7dc;
+    font-weight: 700;
+}
+
+.server-setup .server-dialog-footer {
+    margin-top: 18px;
+}
+
+.server-setup [data-server-setup-error] {
+    margin-top: 8px;
+}
+
+.server-icon-upload {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+}
+
+.server-icon-upload label.server-dialog-action {
+    display: inline-block;
+    font: inherit;
+}
+
+.server-icon-preview {
+    width: 60px;
+    height: 60px;
+}
+
+.server-sr-only,
+.server-image-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.server-icon-upload :has(.server-image-input:focus-visible) > label {
+    outline: 2px solid #a8522f;
+    outline-offset: 2px;
+}
+
+.server-channel-options {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.server-channel-options label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.server-channel-options input[type="radio"] {
+    width: auto;
+    accent-color: #a8522f;
+}
+
+.server-member-list {
+    display: grid;
+    gap: 3px;
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+}
+
+.server-member {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 5px 4px;
+    border: 0;
+    border-radius: 8px;
+    color: var(--ink);
+    background: transparent;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.server-member:hover {
+    background: #f2dfd0;
+}
+
+.server-member-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 0.68rem;
+}
+
+.server-workspace :is(button, input):focus-visible {
+    outline: 2px solid #a8522f;
+    outline-offset: 2px;
+}
+
 @media (max-width: 720px) {
     .server-rail-list {
         grid-auto-flow: column;
         grid-auto-columns: max-content;
         min-width: 0;
+    }
+
+    .view[data-view="server"] .home-shell {
+        grid-template-rows: auto minmax(0, 1fr);
+        height: calc(100vh - 24px);
+        gap: 8px;
+    }
+
+    .view[data-view="server"] .server-rail {
+        height: auto;
+        padding-block: 8px;
+    }
+
+    .server-workspace-grid,
+    .server-workspace-grid:has(.server-member-pane:not([hidden])) {
+        grid-template-columns: minmax(0, 1fr);
+        overflow: auto;
+    }
+
+    .server-channels,
+    .server-member-pane {
+        overflow: visible;
+        border: 0;
+    }
+
+    .server-workspace-content {
+        overflow: visible;
+    }
+
+    .server-setup,
+    .server-space-info {
+        margin: 6px auto;
     }
 }

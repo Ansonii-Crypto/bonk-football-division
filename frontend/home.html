@@ -10,13 +10,15 @@
         <link rel="stylesheet" href="css/main.css?v=9" />
         <link rel="stylesheet" href="css/chat-formatting.css?v=5" />
         <link rel="stylesheet" href="css/chat-attachments.css?v=10" />
+        <link rel="stylesheet" href="css/context-menu.css?v=1" />
         <link rel="stylesheet" href="css/group-cards.css?v=5" />
         <link rel="stylesheet" href="css/group-chat.css?v=4" />
-        <link rel="stylesheet" href="css/chat-panels.css?v=2" />
+        <link rel="stylesheet" href="css/chat-panels.css?v=3" />
+        <link rel="stylesheet" href="css/dm-sidebar.css?v=1" />
         <link rel="stylesheet" href="css/group-editor.css?v=5" />
         <link rel="stylesheet" href="css/user-settings.css?v=10" />
         <link rel="stylesheet" href="css/colour-picker.css?v=1" />
-        <link rel="stylesheet" href="css/server-rail.css?v=1" />
+        <link rel="stylesheet" href="css/server-rail.css?v=2" />
     </head>
     <body class="home-body" data-auth-pending>
         <div class="page home">
@@ -41,7 +43,7 @@
                                     <span class="nav-title">Direct messages</span>
                                     <span class="nav-copy">Catch up quickly.</span>
                                 </button>
-                                <button class="nav-card" type="button" data-server-open="create" aria-haspopup="dialog" aria-controls="server-dialog">
+                                <button class="nav-card" type="button" data-server-open="create" aria-controls="server-workspace">
                                     <span class="nav-title">Create a server</span>
                                     <span class="nav-copy">Start a new space.</span>
                                 </button>
@@ -60,41 +62,21 @@
                             </div>
                         </header>
 
-                        <aside class="side-panels" aria-label="Insights">
-                            <section class="card summary" aria-label="Home summary">
-                                <div class="stat" tabindex="0" data-copy="New followers: 128 (Last 7 days)">
-                                    <p class="stat-label">New followers</p>
-                                    <p class="stat-value">128</p>
-                                    <p class="stat-note">Last 7 days</p>
+                        <aside class="side-panels home-memberships" aria-label="Account summary">
+                            <dl class="card summary home-membership-list">
+                                <div class="home-membership">
+                                    <dt>Friends</dt>
+                                    <dd data-home-stat="friends">—</dd>
                                 </div>
-                                <div class="stat" tabindex="0" data-copy="Trending topic: #OmexiLaunch (2.4k posts)">
-                                    <p class="stat-label">Trending topic</p>
-                                    <p class="stat-value">#OmexiLaunch</p>
-                                    <p class="stat-note">2.4k posts</p>
+                                <div class="home-membership">
+                                    <dt>Groups</dt>
+                                    <dd data-home-stat="groups">—</dd>
                                 </div>
-                                <div class="stat" tabindex="0" data-copy="Saved drafts: 5 (Pick up where you left off)">
-                                    <p class="stat-label">Saved drafts</p>
-                                    <p class="stat-value">5</p>
-                                    <p class="stat-note">Pick up where you left off</p>
+                                <div class="home-membership">
+                                    <dt>Servers</dt>
+                                    <dd data-home-stat="servers">—</dd>
                                 </div>
-                            </section>
-                            <section class="card summary" aria-label="Community highlights">
-                                <div class="stat" tabindex="0" data-copy="Active servers: 3 (Your core spaces)">
-                                    <p class="stat-label">Active servers</p>
-                                    <p class="stat-value">3</p>
-                                    <p class="stat-note">Your core spaces</p>
-                                </div>
-                                <div class="stat" tabindex="0" data-copy="Unread messages: 14 (Across direct messages)">
-                                    <p class="stat-label">Unread messages</p>
-                                    <p class="stat-value">14</p>
-                                    <p class="stat-note">Across direct messages</p>
-                                </div>
-                                <div class="stat" tabindex="0" data-copy="Upcoming events: 2 (Scheduled this week)">
-                                    <p class="stat-label">Upcoming events</p>
-                                    <p class="stat-value">2</p>
-                                    <p class="stat-note">Scheduled this week</p>
-                                </div>
-                            </section>
+                            </dl>
                         </aside>
                     </div>
                 </div>
@@ -652,6 +634,7 @@
                                     </div>
                                 </div>
                                 <p class="profile-modal-bio" data-profile-bio>Bio goes here.</p>
+                                <button class="profile-modal-message" type="button" data-profile-message hidden>Message</button>
                                 <div class="profile-modal-tabs" role="tablist">
                                     <button class="profile-modal-tab is-active" type="button" data-profile-tab="servers">Mutual servers</button>
                                     <button class="profile-modal-tab" type="button" data-profile-tab="groups">Mutual groups</button>
@@ -1353,6 +1336,98 @@
                 </main>
             </div>
         </div>
+            <div class="view" data-view="server">
+                <div class="home-shell">
+                    <aside class="server-rail" aria-label="Servers">
+                        <button class="server-orb server-orb--dm" type="button" data-view-target="dm" aria-label="Open direct messages">
+                            <img class="server-orb-icon" src="/images/direct-messages.svg" alt="" />
+                        </button>
+                        <button class="server-orb server-orb--add" type="button" data-server-open="choose" aria-label="Add a server" title="Add a server" aria-haspopup="dialog" aria-controls="server-dialog"></button>
+                        <div class="server-divider" aria-hidden="true"></div>
+                        <ul class="server-rail-list" data-server-list aria-label="Your servers"></ul>
+                    </aside>
+                    <main class="server-workspace" id="server-workspace" aria-labelledby="server-workspace-title">
+                        <header class="server-workspace-header">
+                            <span class="server-workspace-icon" data-server-workspace-icon aria-hidden="true"></span>
+                            <div>
+                                <h1 id="server-workspace-title" tabindex="-1">New server</h1>
+                                <p class="server-dialog-note" data-server-role></p>
+                            </div>
+                            <button class="server-dialog-action" type="button" data-server-cancel hidden>Cancel setup</button>
+                        </header>
+                        <div class="server-workspace-grid">
+                            <aside class="server-channels" aria-label="Text channels">
+                                <h2>Text channels</h2>
+                                <p class="server-dialog-note" data-server-no-channels>No channels yet.</p>
+                                <div class="server-channel" data-server-channel hidden>
+                                    <span aria-hidden="true">#</span>
+                                    <span data-server-channel-name></span>
+                                </div>
+                            </aside>
+                            <div class="server-workspace-content">
+                                <form class="server-setup" data-server-setup hidden novalidate>
+                                    <ol class="server-setup-steps" aria-label="Server setup steps">
+                                        <li data-server-step-label="name">Name</li>
+                                        <li data-server-step-label="icon">Icon</li>
+                                        <li data-server-step-label="channel">Channel</li>
+                                    </ol>
+                                    <div class="server-dialog-panel" data-server-step="name">
+                                        <h2>Name your server</h2>
+                                        <label for="server-create-name">Server name</label>
+                                        <input id="server-create-name" name="name" maxlength="64" required />
+                                    </div>
+                                    <div class="server-dialog-panel" data-server-step="icon" hidden>
+                                        <h2>Add a server icon</h2>
+                                        <div class="server-icon-upload">
+                                            <span class="server-icon-preview" data-server-icon-preview aria-hidden="true"></span>
+                                            <div>
+                                                <label class="server-dialog-action" for="server-create-icon">Choose image</label>
+                                                <input class="server-image-input" id="server-create-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+                                                <button class="server-dialog-action" type="button" data-server-remove-icon hidden>Remove</button>
+                                            </div>
+                                        </div>
+                                        <p class="server-dialog-note">You can continue with your server’s initials.</p>
+                                    </div>
+                                    <div class="server-dialog-panel" data-server-step="channel" hidden>
+                                        <h2>Set up your first text channel</h2>
+                                        <fieldset class="server-channel-options">
+                                            <legend class="server-sr-only">First channel</legend>
+                                            <label><input type="radio" name="channel_choice" value="default" checked /> Use #general</label>
+                                            <label><input type="radio" name="channel_choice" value="custom" /> Create a custom channel</label>
+                                        </fieldset>
+                                        <div class="server-dialog-panel" data-server-custom-channel hidden>
+                                            <label for="server-create-channel">Channel name</label>
+                                            <input id="server-create-channel" name="channel" maxlength="48" placeholder="introductions" />
+                                        </div>
+                                    </div>
+                                    <p class="server-dialog-status" data-server-setup-error role="alert" hidden></p>
+                                    <div class="server-dialog-footer">
+                                        <button class="server-dialog-action" type="button" data-server-step-back hidden>Back</button>
+                                        <button class="server-dialog-action server-dialog-action--primary" type="submit" data-server-step-next>Continue</button>
+                                    </div>
+                                </form>
+                                <section class="server-space-info" data-server-space-info hidden>
+                                    <h2 data-server-space-channel></h2>
+                                    <div class="server-dialog-panel" data-server-invite hidden>
+                                        <label for="server-invite-code">Invite code</label>
+                                        <div class="server-dialog-invite-row">
+                                            <input id="server-invite-code" readonly />
+                                            <button class="server-dialog-action" type="button" data-server-copy>Copy</button>
+                                        </div>
+                                        <p class="server-dialog-status" data-server-copy-status role="status" hidden></p>
+                                    </div>
+                                </section>
+                            </div>
+                            <aside class="server-member-pane" data-server-member-pane aria-labelledby="server-members-title" hidden>
+                                <h2 id="server-members-title">Members</h2>
+                                <ul class="server-member-list" data-server-member-list></ul>
+                                <p class="server-dialog-note" data-server-member-status role="status" hidden></p>
+                                <button class="server-dialog-action" type="button" data-server-more-members hidden>More members</button>
+                            </aside>
+                        </div>
+                    </main>
+                </div>
+            </div>
         </div>
 
         <dialog class="server-dialog" id="server-dialog" aria-labelledby="server-dialog-title">
@@ -1364,15 +1439,6 @@
                 <button class="server-dialog-action" type="button" data-server-panel-target="create">Create</button>
                 <button class="server-dialog-action" type="button" data-server-panel-target="join">Join</button>
             </div>
-            <form class="server-dialog-panel" data-server-panel="create" hidden>
-                <label for="server-create-name">Server name</label>
-                <input id="server-create-name" name="name" maxlength="64" required />
-                <p class="server-dialog-status" data-server-error role="alert" hidden></p>
-                <div class="server-dialog-footer">
-                    <button class="server-dialog-action" type="button" data-server-panel-target="choose">Back</button>
-                    <button class="server-dialog-action server-dialog-action--primary" type="submit">Create server</button>
-                </div>
-            </form>
             <form class="server-dialog-panel" data-server-panel="join" hidden>
                 <label for="server-join-code">Invite code</label>
                 <input id="server-join-code" name="invite" autocapitalize="none" autocomplete="off" spellcheck="false" required />
@@ -1382,18 +1448,6 @@
                     <button class="server-dialog-action server-dialog-action--primary" type="submit">Join server</button>
                 </div>
             </form>
-            <section class="server-dialog-panel" data-server-panel="details" hidden>
-                <p class="server-dialog-note" data-server-role></p>
-                <div class="server-dialog-panel" data-server-invite hidden>
-                    <label for="server-invite-code">Invite code</label>
-                    <div class="server-dialog-invite-row">
-                        <input id="server-invite-code" readonly />
-                        <button class="server-dialog-action" type="button" data-server-copy>Copy</button>
-                    </div>
-                    <p class="server-dialog-status" data-server-copy-status role="status" hidden></p>
-                </div>
-                <p class="server-dialog-note">Server channels are coming later.</p>
-            </section>
         </dialog>
 
         <script src="/js/group-layout-model.js?v=1"></script>
@@ -1409,10 +1463,16 @@
         <script src="/js/profile-crop.js?v=2"></script>
         <script src="/js/user-settings.js?v=8"></script>
         <script src="/js/chat-avatar.js?v=3"></script>
-        <script src="/js/api.js?v=8" defer></script>
-        <script src="/js/server-rail.js?v=1" defer></script>
-        <script src="../js/main.js?v=8" defer></script>
+        <script src="/js/api.js?v=10" defer></script>
+        <script src="/js/server-rail.js?v=2" defer></script>
+        <script src="../js/main.js?v=9" defer></script>
         <script>
+    const setHomeCount = (name, count) => {
+        const value = document.querySelector(`[data-home-stat="${name}"]`);
+        if (value && Number.isSafeInteger(count) && count >= 0) value.textContent = String(count);
+    };
+    window.addEventListener("omexi:servers-changed", (event) => setHomeCount("servers", event.detail?.count));
+
     window.addEventListener("DOMContentLoaded", () => {
         const NOTES_KEY = "notes";
         const FRIENDS_KEY = "friends";
@@ -1671,10 +1731,12 @@
             ? userSettingsModal.querySelectorAll("[data-user-settings-save]")
             : [];
         const profileModal = document.querySelector("[data-profile-modal]");
+        if (profileModal) document.body.appendChild(profileModal);
         const profileModalCard = profileModal ? profileModal.querySelector(".profile-modal-card") : null;
         const profileModalName = profileModal ? profileModal.querySelector("[data-profile-name]") : null;
         const profileModalStatus = profileModal ? profileModal.querySelector("[data-profile-status]") : null;
         const profileModalBio = profileModal ? profileModal.querySelector("[data-profile-bio]") : null;
+        const profileModalMessage = profileModal?.querySelector("[data-profile-message]");
         const profileModalTabs = profileModal ? profileModal.querySelectorAll("[data-profile-tab]") : [];
         const profileModalPanels = profileModal ? profileModal.querySelectorAll("[data-profile-panel]") : [];
         const profileModalClose = profileModal ? profileModal.querySelector("[data-profile-close]") : null;
@@ -1989,6 +2051,7 @@
         let groupMembershipsRefreshedAt = 0;
         let groupMembershipRevision = 0;
         let groupMembershipRequest = null;
+        let homeGroupCountRequest = null;
         const GROUP_MEMBERSHIPS_REFRESH_MS = 30_000;
         let activeGroupMembers = [];
         let activeGroup = null;
@@ -2135,7 +2198,7 @@
             return `<span class="dm-user-avatar-mini"${source} aria-hidden="true"></span>`;
         };
 
-        const renderDirectoryAvatars = (container, people) => {
+        const renderDirectoryAvatars = (container, people, shouldAnimate = () => false) => {
             directoryAvatarObservers.get(container)?.disconnect();
             directoryAvatarObservers.delete(container);
             const elements = container.querySelectorAll("[data-directory-avatar]");
@@ -2148,26 +2211,56 @@
                     observer.unobserve(target);
                     if (!target.isConnected) continue;
                     const avatar = avatars.get(target.dataset.directoryAvatar);
-                    window.omexiProfileMedia.paint(target, avatar, "avatar", { still: true });
+                    window.omexiProfileMedia.paint(target, avatar, "avatar", { still: !shouldAnimate(target) });
                 }
             }, { rootMargin: "96px" });
             directoryAvatarObservers.set(container, observer);
             elements.forEach((element) => observer.observe(element));
         };
 
-        const getRenderableDmContacts = () => {
-            const exampleContacts = canAccessExampleUsers() ? EXAMPLE_DM_CONTACTS : [];
-            const friendContacts = currentFriends.map((friend) => ({
-                userId: friend.userId,
-                avatar: friend.avatar,
-                focusKey: `friend:${friend.handle}`,
-                username: friend.username,
-                discriminator: friend.discriminator,
-                displayName: friend.name,
-                statusText: friend.statusText,
-                isExampleUser: false
-            }));
-            return { exampleContacts, friendContacts };
+        let dmContacts = [];
+        let dmContactsRevision = 0;
+        let dmContactsLoad = null;
+        let dmContactsRefreshQueued = false;
+        const dmClosures = new Map();
+        const dmContactKey = (userId) => `dm:${userId}`;
+        const normalizeDmContact = (raw) => ({
+            userId: normalizeIdentityId(raw.id),
+            channelId: raw.channel_id,
+            focusKey: dmContactKey(raw.id),
+            username: raw.username,
+            discriminator: raw.discriminator,
+            displayName: raw.display_name,
+            statusText: raw.status_text,
+            avatar: raw.avatar
+        });
+        const isDmAvatarAnimated = (avatar) => {
+            const row = avatar.closest(".dm-user-row");
+            return row?.matches(":hover") || Boolean(row?.querySelector(".dm-user.is-active"));
+        };
+
+        const loadDmConversations = () => {
+            if (!api) return Promise.resolve();
+            if (dmContactsLoad) {
+                dmContactsRefreshQueued = true;
+                return dmContactsLoad;
+            }
+            dmContactsLoad = (async () => {
+                do {
+                    dmContactsRefreshQueued = false;
+                    const revision = dmContactsRevision;
+                    try {
+                        const { conversations } = await api.getDmConversations();
+                        if (revision === dmContactsRevision && !dmContactsRefreshQueued && Array.isArray(conversations)) {
+                            dmContacts = conversations.map(normalizeDmContact);
+                            renderDmUserList();
+                        }
+                    } catch {
+                        // Keep the current list during transient connectivity failures.
+                    }
+                } while (dmContactsRefreshQueued);
+            })().finally(() => { dmContactsLoad = null; });
+            return dmContactsLoad;
         };
 
         const buildDmUserButtonMarkup = (contact) => {
@@ -2179,7 +2272,8 @@
             const displayName = String(contact?.displayName || username).trim() || "User";
             const statusText = String(contact?.statusText || "").trim() || "No status set.";
             const isActive = currentFocus === focusKey;
-            return `
+            const priorFocus = contact.userId ? `friend:${buildFriendHandle(username, contact.discriminator)}` : "";
+            const button = `
                 <button
                     class="dm-user${isActive ? " is-active" : ""}"
                     type="button"
@@ -2190,6 +2284,7 @@
                     data-discriminator="${escapeHtml(contact.discriminator || "0000")}"
                     data-display-name="${escapeHtml(displayName)}"
                     data-status-text="${escapeHtml(statusText)}"
+                    ${contact.userId ? `data-profile-id="${escapeHtml(contact.userId)}" data-dm-legacy-focus="${escapeHtml(priorFocus)}"` : ""}
                     ${contact.isExampleUser ? 'data-example-user="true"' : ""}
                     ${isActive ? 'aria-current="page"' : ""}
                 >
@@ -2200,13 +2295,21 @@
                     </span>
                 </button>
             `;
+            if (!Number.isSafeInteger(contact.channelId)) return button;
+            return `<div class="dm-user-row">
+                ${button}
+                <button class="dm-user-close" type="button" data-dm-close="${contact.channelId}"
+                    aria-label="Close conversation with ${escapeHtml(displayName)}" title="Close conversation">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4.5 4.5 7 7m0-7-7 7" stroke-linecap="round"/></svg>
+                </button>
+            </div>`;
         };
 
         const getDmUserButtons = () =>
             dmUserList ? Array.from(dmUserList.querySelectorAll("[data-dm-user-button]")) : [];
 
         const findDmUserButtonByFocus = (value) =>
-            getDmUserButtons().find((button) => button.getAttribute("data-dm-focus") === String(value || "")) || null;
+            getDmUserButtons().find((button) => [button.dataset.dmFocus, button.dataset.dmLegacyFocus].includes(String(value || ""))) || null;
 
         const renderDmUserList = () => {
             dmNavButtons.forEach((button) => {
@@ -2215,22 +2318,24 @@
             if (!dmUserList) {
                 return;
             }
-            const { exampleContacts, friendContacts } = getRenderableDmContacts();
+            const exampleContacts = canAccessExampleUsers() ? EXAMPLE_DM_CONTACTS : [];
+            const focusedRow = dmUserList.contains(document.activeElement) ? document.activeElement : null;
             const sections = [];
             if (exampleContacts.length) {
                 sections.push(exampleContacts.map((contact) => buildDmUserButtonMarkup(contact)).join(""));
             }
-            if (exampleContacts.length && friendContacts.length) {
+            if (exampleContacts.length && dmContacts.length) {
                 sections.push('<div class="dm-user-divider dm-subdivider" aria-hidden="true"></div>');
             }
-            if (friendContacts.length) {
-                sections.push(friendContacts.map((contact) => buildDmUserButtonMarkup(contact)).join(""));
-            }
-            if (!sections.length) {
-                sections.push('<p class="dm-user-empty">No direct messages yet.</p>');
+            if (dmContacts.length) {
+                sections.push(dmContacts.map((contact) => buildDmUserButtonMarkup(contact)).join(""));
             }
             dmUserList.innerHTML = sections.join("");
-            renderDirectoryAvatars(dmUserList, friendContacts);
+            renderDirectoryAvatars(dmUserList, dmContacts, isDmAvatarAnimated);
+            if (focusedRow?.dataset.dmFocus) findDmUserButtonByFocus(focusedRow.dataset.dmFocus)?.focus({ preventScroll: true });
+            if (focusedRow?.dataset.dmClose) {
+                dmUserList.querySelector(`[data-dm-close="${CSS.escape(focusedRow.dataset.dmClose)}"]`)?.focus({ preventScroll: true });
+            }
         };
 
         const normalizeGroupLayoutTemplateEntry = (rawTemplate) => {
@@ -2381,8 +2486,20 @@
             });
         };
 
+        const loadHomeGroupCount = () => {
+            if (!api || homeGroupCountRequest || groupMembershipRequest) return;
+            const membershipRevision = groupMembershipRevision;
+            const refreshedAt = groupMembershipsRefreshedAt;
+            homeGroupCountRequest = api.getGroups().then(({ groups }) => {
+                if (membershipRevision === groupMembershipRevision && refreshedAt === groupMembershipsRefreshedAt && Array.isArray(groups)) {
+                    setHomeCount("groups", groups.length);
+                }
+            }).catch(() => {}).finally(() => { homeGroupCountRequest = null; });
+        };
+
         const renderGroups = (groups) => {
             groupsList = groups;
+            if (!groupMembershipsUnavailable) setHomeCount("groups", groups.length);
             const favoriteIds = window.omexiGroupCards.getFavorites(getStorageScopeSuffix());
             const favorites = [];
             const others = [];
@@ -3300,34 +3417,34 @@
 
         const buildFriendListItemMarkup = (friend) => {
             const status = sanitizeFriendRequestValue(friend.statusText || "", 112);
+            const profileId = escapeHtml(friend.userId || "");
             const displayName = escapeHtml(friend.name);
             const handle = escapeHtml(friend.handle);
             const username = escapeHtml(friend.username || "");
             const discriminator = escapeHtml(friend.discriminator || "0000");
             const focusKey = escapeHtml(`friend:${friend.handle}`);
             return `
-                <div class="friends-item friends-item--friend-directory" data-friend-handle="${handle}">
+                <div class="friends-item friends-item--friend-directory" data-friend-handle="${handle}" data-profile-id="${profileId}">
                     ${buildDirectoryAvatarMarkup(friend)}
                     <div class="friends-item-body">
-                        <div class="friends-item-heading">
-                            <p class="friends-item-name">
-                                <span class="friends-item-name-text">${displayName}</span>
-                                <span class="friends-item-handle friends-item-handle--inline">${handle}</span>
-                            </p>
-                            <button
-                                class="friends-item-action friends-item-action--open-dm"
-                                type="button"
-                                data-friend-open-dm
-                                data-username="${username}"
-                                data-discriminator="${discriminator}"
-                                data-display-name="${displayName}"
-                                data-status-text="${escapeHtml(status || "")}"
-                                data-dm-target-focus="${focusKey}"
-                            >
-                                Message
-                            </button>
-                        </div>
+                        <button type="button" class="friends-item-name" data-friend-profile>
+                            <span class="friends-item-name-text">${displayName}</span>
+                            <span class="friends-item-handle friends-item-handle--inline">${handle}</span>
+                        </button>
                         <p class="friends-item-status">${escapeHtml(status || "No status set.")}</p>
+                        <button
+                            class="friends-item-action friends-item-action--open-dm"
+                            type="button"
+                            data-friend-open-dm
+                            data-profile-id="${profileId}"
+                            data-username="${username}"
+                            data-discriminator="${discriminator}"
+                            data-display-name="${displayName}"
+                            data-status-text="${escapeHtml(status || "")}"
+                            data-dm-target-focus="${focusKey}"
+                        >
+                            Message
+                        </button>
                     </div>
                 </div>
             `;
@@ -3571,6 +3688,7 @@
                     ? suggestionResult.suggestions.map((entry, index) => normalizeFriendSuggestion(entry, index)).filter(Boolean)
                     : fallbackSuggestions;
                 friendStateLoaded = true;
+                setHomeCount("friends", currentFriends.length);
             } catch (error) {
                 if (friendStateLoaded || friendStateRefreshQueued) return;
                 currentFriends = [];
@@ -4193,7 +4311,7 @@
             const displayName = activeDmContact.displayName || activeDmContact.fallbackName || entry.displayName || activeDmContact.username || "User";
             const username = activeDmContact.username || displayName;
             const discriminator = activeDmContact.discriminator || entry.discriminator || "0000";
-            const status = activeDmContact.statusText || activeDmContact.fallbackStatus || entry.status || "Available";
+            const status = activeDmContact.statusText || activeDmContact.fallbackStatus || entry.status || "No status set.";
             renderRightProfileCard({
                 username,
                 displayName,
@@ -4348,7 +4466,7 @@
             window.omexiUserSettings?.onClose();
         };
 
-        const openUserSettingsModal = (event) => {
+        const openUserSettingsModal = (event, tab = "overview") => {
             if (!userSettingsModal) {
                 return;
             }
@@ -4358,7 +4476,7 @@
             copyCurrentMessageGroupSurfaceColorsToDraft();
             syncUserSettingsPatternUi();
             syncUserSettingsSurfaceColorUi();
-            setUserSettingsTab("overview");
+            setUserSettingsTab(tab);
             userSettingsModal.classList.add("is-open");
             userSettingsModal.setAttribute("aria-hidden", "false");
             setUserSettingsTriggersExpanded(true);
@@ -4501,11 +4619,91 @@
         };
 
         let profileMediaRequest = null;
+        let activeProfileIdentity = null;
+        let profileOpener = null;
 
-        const openProfileModal = (identity) => {
+        const readPerson = ({ dataset }) => ({
+            userId: dataset.profileId || dataset.profileUserId,
+            username: dataset.profileUsername,
+            displayName: dataset.profileDisplayName || dataset.profileName,
+            discriminator: dataset.profileDiscriminator,
+            statusText: dataset.profileStatus
+        });
+
+        const getFriendFromRow = (element) => {
+            const handle = element.closest("[data-friend-handle]")?.dataset.friendHandle;
+            const person = currentFriends.find((friend) => friend.handle === handle);
+            return person && { ...person, displayName: person.name, media: { avatar: person.avatar } };
+        };
+
+        const findPersonTarget = (target) => {
+            const author = target.closest(".dm-name-trigger, .dm-message-avatar");
+            const group = author?.closest(".dm-message-group");
+            if (group) return { identity: { ...readPerson(group), channelId: currentChannelId }, trigger: author };
+            const memberRow = target.closest(".groups-member[data-profile-id]");
+            if (memberRow) {
+                const member = findGroupMember(memberRow.dataset.profileId);
+                if (member) return { identity: { ...member, channelId: currentChannelId }, trigger: memberRow };
+            }
+            const personLink = target.closest("[data-omexi-person]");
+            if (personLink) return { identity: readPerson(personLink), trigger: personLink };
+            const friendRow = target.closest(".friends-item[data-friend-handle]");
+            if (friendRow) {
+                const friend = getFriendFromRow(friendRow);
+                if (friend) return { identity: friend, trigger: friendRow.querySelector("[data-friend-profile]") };
+            }
+            const dmButton = target.closest("[data-dm-user-button]") || target.closest(".dm-user-row")?.querySelector("[data-dm-user-button]");
+            if (dmButton) {
+                const matches = (person) => person.focusKey === dmButton.dataset.dmFocus;
+                const contact = dmContacts.find(matches) || (canAccessExampleUsers() && EXAMPLE_DM_CONTACTS.find(matches));
+                if (contact) return { identity: contact, trigger: dmButton };
+            }
+            return null;
+        };
+
+        const canMessagePerson = (person) => Boolean(person && !isCurrentUserIdentity(person) &&
+            (normalizeIdentityId(person.userId || person.user_id || person.id) || person.username));
+
+        const messagePerson = (person) => {
+            if (!canMessagePerson(person)) return;
+            closeProfileModal({ restoreFocus: false });
+            closeGroupMemberProfile();
+            void openDirectMessage(person);
+        };
+
+        const buildMutualFriend = (friend) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "profile-connection-person";
+            button.dataset.omexiPerson = "";
+            button.dataset.profileId = friend.id;
+            button.dataset.profileUsername = friend.username;
+            button.dataset.profileName = friend.display_name || friend.username;
+            button.dataset.profileDiscriminator = friend.discriminator;
+            button.dataset.profileStatus = friend.status_text || "";
+            button.textContent = friend.display_name || formatHandle(friend.username, friend.discriminator);
+            return button;
+        };
+
+        const renderProfileConnections = (connections, { loading = false } = {}) => {
+            profileModalPanels.forEach((panel) => {
+                const type = panel.dataset.profilePanel;
+                const entries = connections?.[type] || [];
+                if (!entries.length) {
+                    panel.textContent = loading ? "Loading…" : "No mutual " + type + " yet.";
+                } else if (type === "friends" && typeof entries[0] === "object") {
+                    panel.replaceChildren(...entries.map(buildMutualFriend));
+                } else {
+                    panel.textContent = entries.map((entry) => entry.name || entry).join(", ");
+                }
+            });
+        };
+
+        const openProfileModal = (identity, opener = document.activeElement) => {
             if (!profileModal || !profileModalCard) {
                 return;
             }
+            if (!profileModal.classList.contains("is-open")) profileOpener = opener;
             closeGroupMemberProfile();
             const profile = identity && typeof identity === "object" ? identity : {};
             const userId = normalizeIdentityId(profile.userId || profile.id || profile.user_id);
@@ -4515,14 +4713,12 @@
                 || (isSelf ? myName : username || "User");
             const discriminator = String(profile.discriminator || (isSelf ? myDiscriminator : "0000")).trim() || "0000";
             const statusText = String(profile.statusText || profile.status_text || profile.status || "").trim();
-            const entry = getContactProfileEntry(username, displayName) || {};
+            const entry = !userId && canAccessExampleUsers() ? getContactProfileEntry(username, displayName) || {} : {};
             const status = isSelf ? myStatusText || "Online now" : statusText || entry.status || "Available";
             const bio = entry.bio || (isSelf ? "This is your profile card." : "No bio yet.");
-            const mutual = entry.mutual || {
-                servers: ["Design HQ"],
-                groups: ["Team Lounge"],
-                friends: ["Mina Roy"]
-            };
+            const channelId = profile.channelId || currentChannelId;
+            activeProfileIdentity = { userId, username, displayName, discriminator, statusText, channelId };
+            profileModalMessage.hidden = !canMessagePerson(activeProfileIdentity);
 
             if (profileModalName) {
                 const handle = formatHandle(username || displayName, isSelf ? myDiscriminator : discriminator || entry.discriminator);
@@ -4534,14 +4730,8 @@
             if (profileModalBio) {
                 profileModalBio.textContent = bio;
             }
-            profileModalPanels.forEach((panel) => {
-                const type = panel.getAttribute("data-profile-panel");
-                if (!type || !mutual[type]) {
-                    return;
-                }
-                const list = mutual[type];
-                panel.textContent = list.length ? list.join(", ") : `No mutual ${type} yet.`;
-            });
+            const fetchProfile = !isSelf && /^[1-9]\d*$/.test(userId) && api;
+            renderProfileConnections(entry.mutual, { loading: Boolean(fetchProfile?.getUserConnections) });
 
             profileModalCard.classList.toggle("is-self", isSelf);
             profileMediaRequest?.abort();
@@ -4553,27 +4743,36 @@
             setProfileTab("servers");
             profileModal.classList.add("is-open");
             profileModal.setAttribute("aria-hidden", "false");
+            (profileModalMessage.hidden ? profileModalTabs[0] : profileModalMessage)?.focus({ preventScroll: true });
 
-            if (!isSelf && /^[1-9]\d*$/.test(userId) && api?.getUserProfileImages) {
+            if (fetchProfile) {
                 const request = new AbortController();
                 profileMediaRequest = request;
                 const mediaRequest = groupMember ? refreshGroupMemberMedia(userId)
-                    : api.getUserProfileImages(userId, currentChannelId, request.signal).then((result) => result?.media);
+                    : api.getUserProfileImages(userId, channelId, request.signal).then((result) => result?.media);
                 void mediaRequest.then((media) => {
                     if (!request.signal.aborted && media) paintProfileCardMedia(profileModalCard, media);
                 }).catch(() => {});
+                void api.getUserConnections(userId, channelId, request.signal).then((connections) => {
+                    if (!request.signal.aborted) renderProfileConnections(connections);
+                }).catch(() => {
+                    if (!request.signal.aborted) renderProfileConnections(null);
+                });
             }
         };
 
-        const closeProfileModal = () => {
-            if (!profileModal) {
+        const closeProfileModal = ({ restoreFocus = true } = {}) => {
+            if (!profileModal?.classList.contains("is-open")) {
                 return;
             }
             profileMediaRequest?.abort();
             profileMediaRequest = null;
+            activeProfileIdentity = null;
             paintProfileCardMedia(profileModalCard, null);
             profileModal.classList.remove("is-open");
             profileModal.setAttribute("aria-hidden", "true");
+            if (restoreFocus && profileOpener?.isConnected) profileOpener.focus({ preventScroll: true });
+            profileOpener = null;
         };
 
         const openGroupModal = () => {
@@ -8212,6 +8411,7 @@
             const menuLine = activeMessageAction?.closest(".dm-message-line");
             const menuThread = menuLine?.closest(".dm-thread");
             const menuUid = menuLine?.dataset.messageId;
+            const pointer = pointerMenuPosition;
             const focusedAction = messageActionPanel.contains(document.activeElement) ? document.activeElement : null;
             const focusedTrigger = activeMessageAction?.contains(document.activeElement);
             const focusedEdit = messageEditor?.element.contains(document.activeElement) ? document.activeElement : null;
@@ -8374,7 +8574,7 @@
             if (menuUid) {
                 const nextAnchor = menuThread?.querySelector(`.dm-message-line[data-message-id="${CSS.escape(menuUid)}"] [data-action-wrapper]`);
                 if (nextAnchor) {
-                    openMessageActions(nextAnchor);
+                    openMessageActions(nextAnchor, false, pointer);
                     if (focusedAction && !focusedAction.hidden) focusedAction.focus({ preventScroll: true });
                     else if (focusedTrigger) nextAnchor.querySelector(".dm-message-actions")?.focus({ preventScroll: true });
                 }
@@ -8389,6 +8589,8 @@
         };
 
         let activeMessageAction = null;
+        let activePersonAction = null;
+        let pointerMenuPosition = null;
         const MESSAGE_ACTION_PANEL_GAP = 6;
         const MESSAGE_ACTION_PANEL_MARGIN = 8;
         const messageActionPanel = document.createElement("div");
@@ -8398,14 +8600,39 @@
         messageActionPanel.setAttribute("aria-label", "Message actions");
         messageActionPanel.setAttribute("aria-hidden", "true");
         messageActionPanel.innerHTML = `
-            <button type="button" role="menuitem" class="dm-message-action" data-action="reply" tabindex="-1">Reply</button>
-            <button type="button" role="menuitem" class="dm-message-action" data-action="copy-text" tabindex="-1">Copy text</button>
-            <button type="button" role="menuitem" class="dm-message-action" data-action="copy-id" tabindex="-1" hidden>Copy message ID</button>
-            <button type="button" role="menuitem" class="dm-message-action" data-action="copy-author-id" tabindex="-1" hidden>Copy author ID</button>
-            <button type="button" role="menuitem" class="dm-message-action" data-action="edit" tabindex="-1" hidden>Edit</button>
-            <button type="button" role="menuitem" class="dm-message-action" data-action="delete" tabindex="-1" hidden>Delete</button>
+            <div class="dm-message-action-group" role="group">
+                <button type="button" role="menuitem" class="dm-message-action" data-action="reply" tabindex="-1">Reply</button>
+                <button type="button" role="menuitem" class="dm-message-action" data-action="view-profile" tabindex="-1">View profile</button>
+                <button type="button" role="menuitem" class="dm-message-action" data-action="direct-message" tabindex="-1">Direct message</button>
+            </div>
+            <div class="dm-message-action-separator" role="separator"></div>
+            <div class="dm-message-action-group" role="group">
+                <button type="button" role="menuitem" class="dm-message-action" data-action="copy-text" tabindex="-1">Copy text</button>
+                <button type="button" role="menuitem" class="dm-message-action" data-action="copy-id" tabindex="-1">Copy message ID</button>
+                <button type="button" role="menuitem" class="dm-message-action" data-action="copy-author-id" tabindex="-1">Copy author ID</button>
+                <button type="button" role="menuitem" class="dm-message-action" data-action="copy-handle" tabindex="-1">Copy handle</button>
+                <button type="button" role="menuitem" class="dm-message-action" data-action="copy-user-id" tabindex="-1">Copy user ID</button>
+            </div>
+            <div class="dm-message-action-separator" role="separator"></div>
+            <div class="dm-message-action-group" role="group">
+                <button type="button" role="menuitem" class="dm-message-action" data-action="edit" tabindex="-1">Edit</button>
+                <button type="button" role="menuitem" class="dm-message-action" data-action="personalise" tabindex="-1">Personalise</button>
+                <button type="button" role="menuitem" class="dm-message-action" data-action="delete" tabindex="-1">Delete</button>
+            </div>
         `;
-        const messageActions = Object.fromEntries(Array.from(messageActionPanel.children, (button) => [button.dataset.action, button]));
+        const messageActions = Object.fromEntries(Array.from(messageActionPanel.querySelectorAll("[data-action]"), (button) => [button.dataset.action, button]));
+        const actionGroups = messageActionPanel.querySelectorAll(".dm-message-action-group");
+        const actionSeparators = messageActionPanel.querySelectorAll('[role="separator"]');
+        const showMenuActions = (label, actions) => {
+            messageActionPanel.setAttribute("aria-label", label);
+            for (const [action, button] of Object.entries(messageActions)) button.hidden = !actions.includes(action);
+            let previousGroupVisible = false;
+            actionGroups.forEach((group, index) => {
+                group.hidden = !group.querySelector("button:not([hidden])");
+                if (index) actionSeparators[index - 1].hidden = group.hidden || !previousGroupVisible;
+                previousGroupVisible ||= !group.hidden;
+            });
+        };
         document.body.appendChild(messageActionPanel);
 
         const resetMessageActionWrapper = (wrapper) => {
@@ -8420,7 +8647,28 @@
             }
         };
 
+        const measureActionPanel = () => {
+            messageActionPanel.style.setProperty("--dm-message-action-panel-left", "0px");
+            messageActionPanel.style.setProperty("--dm-message-action-panel-top", "0px");
+            messageActionPanel.classList.add("is-open");
+            return messageActionPanel.getBoundingClientRect();
+        };
+
+        const placeActionPanel = (left, top, { width, height }) => {
+            const margin = MESSAGE_ACTION_PANEL_MARGIN;
+            left = Math.max(margin, Math.min(left, window.innerWidth - width - margin));
+            top = Math.max(margin, Math.min(top, window.innerHeight - height - margin));
+            messageActionPanel.style.setProperty("--dm-message-action-panel-left", Math.round(left) + "px");
+            messageActionPanel.style.setProperty("--dm-message-action-panel-top", Math.round(top) + "px");
+            messageActionPanel.setAttribute("aria-hidden", "false");
+        };
+
         const positionMessageActionPanel = (wrapper) => {
+            if (pointerMenuPosition) {
+                const { x, y } = pointerMenuPosition;
+                placeActionPanel(x, y, measureActionPanel());
+                return;
+            }
             if (!(wrapper instanceof HTMLElement)) {
                 return;
             }
@@ -8428,24 +8676,15 @@
             if (!(button instanceof HTMLElement) || !wrapper.classList.contains("is-open")) {
                 return;
             }
-            messageActionPanel.style.setProperty("--dm-message-action-panel-left", "0px");
-            messageActionPanel.style.setProperty("--dm-message-action-panel-top", "0px");
-            messageActionPanel.classList.add("is-open");
             const buttonRect = button.getBoundingClientRect();
-            const panelRect = messageActionPanel.getBoundingClientRect();
-            const viewportWidth = window.innerWidth;
+            const panelRect = measureActionPanel();
             const viewportHeight = window.innerHeight;
             const openUp = buttonRect.bottom + MESSAGE_ACTION_PANEL_GAP + panelRect.height + MESSAGE_ACTION_PANEL_MARGIN > viewportHeight
                 && buttonRect.top - MESSAGE_ACTION_PANEL_GAP - panelRect.height - MESSAGE_ACTION_PANEL_MARGIN >= 0;
-            let left = buttonRect.right - panelRect.width;
-            left = Math.max(MESSAGE_ACTION_PANEL_MARGIN, Math.min(left, viewportWidth - panelRect.width - MESSAGE_ACTION_PANEL_MARGIN));
-            let top = openUp
+            const top = openUp
                 ? buttonRect.top - panelRect.height - MESSAGE_ACTION_PANEL_GAP
                 : buttonRect.bottom + MESSAGE_ACTION_PANEL_GAP;
-            top = Math.max(MESSAGE_ACTION_PANEL_MARGIN, Math.min(top, viewportHeight - panelRect.height - MESSAGE_ACTION_PANEL_MARGIN));
-            messageActionPanel.style.setProperty("--dm-message-action-panel-left", String(Math.round(left)) + "px");
-            messageActionPanel.style.setProperty("--dm-message-action-panel-top", String(Math.round(top)) + "px");
-            messageActionPanel.setAttribute("aria-hidden", "false");
+            placeActionPanel(buttonRect.right - panelRect.width, top, panelRect);
         };
 
         const closeMessageActions = () => {
@@ -8457,20 +8696,29 @@
             messageActionPanel.style.removeProperty("--dm-message-action-panel-top");
             messageActionPanel.setAttribute("aria-hidden", "true");
             activeMessageAction = null;
+            activePersonAction = null;
+            pointerMenuPosition = null;
         };
 
-        const openMessageActions = (wrapper, focusAction = false) => {
+        const openMessageActions = (wrapper, focusAction = false, pointer = null) => {
             if (activeMessageAction && activeMessageAction !== wrapper) {
                 resetMessageActionWrapper(activeMessageAction);
             }
             const line = wrapper.closest(".dm-message-line");
             const message = currentMessages[findMessageIndex(line?.dataset.messageId)];
             if (!message) return;
+            activePersonAction = null;
+            pointerMenuPosition = pointer;
             const isExample = Number.isInteger(message.mockIndex);
-            messageActions["copy-id"].hidden = !Number.isSafeInteger(messageStorageId(message));
-            messageActions["copy-author-id"].hidden = isExample || !normalizeIdentityId(message.user_id);
-            messageActions.edit.hidden = Boolean(messageEditor) || !canManageMessage(message);
-            messageActions.delete.hidden = !canDeleteMessage(message);
+            const actions = ["reply", "copy-text"];
+            if (Number.isSafeInteger(messageStorageId(message))) actions.push("copy-id");
+            if (!isExample && normalizeIdentityId(message.user_id)) actions.push("copy-author-id");
+            if (!messageEditor && canManageMessage(message)) actions.push("edit");
+            if (canDeleteMessage(message)) {
+                if (pointer) actions.push("personalise");
+                actions.push("delete");
+            }
+            showMenuActions("Message actions", actions);
             wrapper.classList.add("is-open");
             wrapper.querySelector(".dm-message-actions")?.setAttribute("aria-expanded", "true");
             line?.classList.add("is-action-open");
@@ -8479,7 +8727,34 @@
             if (focusAction) messageActions.reply.focus({ preventScroll: true });
         };
 
-        const handleMessageAction = async (action, uid) => {
+        const copyMenuValue = async (value) => {
+            if (value == null) return;
+            const copied = await window.omexiCopyToClipboard(String(value));
+            showToast(copied ? "Copied to clipboard." : "Could not copy to the clipboard.", copied ? "success" : "error");
+        };
+
+        const openPersonActions = (person, pointer) => {
+            closeMessageActions();
+            activePersonAction = person;
+            pointerMenuPosition = pointer;
+            const identity = person.identity;
+            const actions = ["view-profile"];
+            if (canMessagePerson(identity)) actions.push("direct-message");
+            if (identity.username || identity.public_username) actions.push("copy-handle");
+            if (identity.userId || identity.user_id || identity.id) actions.push("copy-user-id");
+            showMenuActions("User actions", actions);
+            positionMessageActionPanel();
+            messageActions["view-profile"].focus({ preventScroll: true });
+        };
+
+        const handlePersonAction = (action, identity) => {
+            if (action === "view-profile") openProfileModal(identity);
+            else if (action === "direct-message") messagePerson(identity);
+            else if (action === "copy-handle") void copyMenuValue(formatHandle(identity.username || identity.public_username, identity.discriminator));
+            else if (action === "copy-user-id") void copyMenuValue(identity.userId || identity.user_id || identity.id);
+        };
+
+        const handleMessageAction = async (action, uid, opener) => {
             const message = currentMessages[findMessageIndex(uid)];
             if (!message) return;
             if (action === "delete") {
@@ -8488,32 +8763,55 @@
                 if (canManageMessage(message)) startEditingMessage(uid);
             } else if (action === "reply") {
                 startReply(message);
+            } else if (action === "personalise" && canDeleteMessage(message)) {
+                openUserSettingsModal({ currentTarget: opener }, "appearance");
             } else {
                 const value = {
                     "copy-text": [message.body, message.code_block?.text].filter(Boolean).join("\n\n"),
                     "copy-id": messageStorageId(message),
                     "copy-author-id": Number.isInteger(message.mockIndex) ? null : message.user_id
                 }[action];
-                if (value == null) return;
-                const copied = await window.omexiCopyToClipboard(String(value));
-                showToast(copied ? "Copied to clipboard." : "Could not copy to the clipboard.", copied ? "success" : "error");
+                await copyMenuValue(value);
             }
         };
 
+        const actionOpener = () => activePersonAction?.trigger || activeMessageAction?.querySelector(".dm-message-actions");
         messageActionPanel.addEventListener("keydown", (event) => {
             const buttons = Object.values(messageActions).filter((button) => !button.hidden);
             const current = buttons.indexOf(document.activeElement);
             if (event.key === "Escape" || event.key === "Tab") {
-                const opener = activeMessageAction?.querySelector(".dm-message-actions");
+                const opener = actionOpener();
                 closeMessageActions();
                 opener?.focus({ preventScroll: true });
                 if (event.key === "Escape") event.preventDefault();
                 event.stopPropagation();
+            } else if (event.key === "Home" || event.key === "End") {
+                event.preventDefault();
+                buttons.at(event.key === "Home" ? 0 : -1)?.focus({ preventScroll: true });
             } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 event.preventDefault();
                 const step = event.key === "ArrowDown" ? 1 : -1;
                 buttons[(current + buttons.length + step) % buttons.length]?.focus({ preventScroll: true });
             }
+        });
+
+        document.addEventListener("contextmenu", (event) => {
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            if (target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) {
+                closeMessageActions();
+                return;
+            }
+            event.preventDefault();
+            const bounds = target.getBoundingClientRect();
+            const point = event.clientX || event.clientY
+                ? { x: event.clientX, y: event.clientY }
+                : { x: bounds.left, y: bounds.bottom };
+            const person = findPersonTarget(target);
+            const wrapper = target.closest(".dm-message-line")?.querySelector("[data-action-wrapper]");
+            if (person) openPersonActions(person, point);
+            else if (wrapper) openMessageActions(wrapper, true, point);
+            else closeMessageActions();
         });
 
         const cancelEditingMessage = () => {
@@ -8535,12 +8833,16 @@
                 event.preventDefault();
                 if (actionTrigger.hidden) return;
                 const line = activeMessageAction?.closest(".dm-message-line");
-                const opener = activeMessageAction?.querySelector(".dm-message-actions");
+                const person = activePersonAction?.identity;
+                const opener = actionOpener();
                 const uid = line?.getAttribute("data-message-id");
                 const action = actionTrigger.dataset.action;
                 closeMessageActions();
-                if (action !== "reply" && action !== "edit") opener?.focus({ preventScroll: true });
-                void handleMessageAction(action, uid);
+                if (!["reply", "edit", "view-profile", "direct-message", "personalise"].includes(action)) {
+                    opener?.focus({ preventScroll: true });
+                }
+                if (person) handlePersonAction(action, person);
+                else void handleMessageAction(action, uid, opener);
                 return;
             }
             const replyTarget = target.closest("[data-reply-target]");
@@ -8603,7 +8905,7 @@
         });
 
         window.addEventListener("resize", () => {
-            if (activeMessageAction) {
+            if (activeMessageAction || activePersonAction) {
                 positionMessageActionPanel(activeMessageAction);
             }
         });
@@ -8923,6 +9225,7 @@
                 }
                 socketReconnectAttempt = 0;
                 void loadFriendRequestState();
+                void loadDmConversations();
                 if (currentChannelId) {
                     subscribeToChannel(currentChannelId);
                     void refreshSocketChannel(connectedSocket, currentChannelId);
@@ -8962,6 +9265,8 @@
                     if (applyMessageEdit(notesMessages, payload.note) && currentFocus === NOTES_KEY) renderNotes({ preserveScroll: true });
                 } else if (payload?.type === "friends_changed") {
                     void loadFriendRequestState();
+                } else if (payload?.type === "dm_list_changed") {
+                    void loadDmConversations();
                 }
             });
             connectedSocket.addEventListener("close", () => {
@@ -9043,7 +9348,8 @@
             }
             if (typeof source.getAttribute === "function") {
                 const username = source.getAttribute("data-username");
-                if (!username) {
+                const userId = Number(source.getAttribute("data-profile-id")) || null;
+                if (!username && !userId) {
                     return null;
                 }
                 const title =
@@ -9056,23 +9362,27 @@
                     || "";
                 const rawDiscriminator = source.getAttribute("data-discriminator") || "";
                 return {
+                    userId,
                     username,
                     discriminator: DISCRIMINATOR_PATTERN.test(rawDiscriminator) ? rawDiscriminator : "0000",
                     title,
                     status,
-                    focusKey: source.getAttribute("data-dm-target-focus") || source.getAttribute("data-dm-focus") || "",
+                    focusKey: userId ? dmContactKey(userId) : source.getAttribute("data-dm-target-focus") || source.getAttribute("data-dm-focus") || "",
                     isExampleUser: source.getAttribute("data-example-user") === "true"
                 };
             }
-            if (!source.username) {
+            const userId = Number(source.userId ?? source.id) || null;
+            if (!source.username && !userId) {
                 return null;
             }
             return {
+                userId,
+                channelId: Number(source.channelId) || undefined,
                 username: source.username,
                 discriminator: DISCRIMINATOR_PATTERN.test(String(source.discriminator || "")) ? String(source.discriminator) : "0000",
-                title: source.title || source.displayName || source.username,
+                title: source.title || source.displayName || source.username || "Direct messages",
                 status: source.status || source.statusText || "",
-                focusKey: source.focusKey || "",
+                focusKey: userId ? dmContactKey(userId) : source.focusKey || "",
                 isExampleUser: Boolean(source.isExampleUser)
             };
         };
@@ -9093,72 +9403,123 @@
             renderDmUserList();
         };
 
-        const openDm = async (source) => {
+        let dmOpenRevision = 0;
+        const openDm = async (source, { revealView = false } = {}) => {
+            const target = resolveDmTarget(source);
+            if (!target || (target.isExampleUser && !canAccessExampleUsers())) return false;
+            const { userId, channelId: sourceChannelId, username, discriminator, title, status, isExampleUser } = target;
+            const attempt = ++dmOpenRevision;
+            const closing = userId && dmClosures.get(String(userId));
+            if (closing) await closing.catch(() => {});
+            if (attempt !== dmOpenRevision) return false;
+            const previousFocus = currentFocus;
+            const previousChannel = currentChannelId;
+            let result;
+            if (!isExampleUser) {
+                if (!api) return false;
+                try {
+                    result = await api.getOrCreateDmChannel(userId
+                        ? { user_id: userId, channel_id: sourceChannelId }
+                        : { username, discriminator });
+                } catch (error) {
+                    if (attempt === dmOpenRevision) showToast(error?.message || "Could not open the conversation.", "error");
+                    return false;
+                }
+                if (attempt !== dmOpenRevision || currentFocus !== previousFocus || currentChannelId !== previousChannel) return false;
+            }
+            if (revealView) document.querySelector('.server-orb--dm[data-view-target="dm"]')?.click();
             resetDmInput();
             closeFriends();
             closeGroups();
-            const target = resolveDmTarget(source);
-            if (!target || (target.isExampleUser && !canAccessExampleUsers())) {
-                return;
-            }
-            const { username, discriminator, title, status, focusKey, isExampleUser } = target;
             unsubscribeFromChannel();
-            setTitle(title);
-            currentFocus = focusKey || "";
+            const peer = result?.other_user;
+            const focusKey = peer?.id ? dmContactKey(peer.id) : target.focusKey;
+            setTitle(peer?.display_name || title);
+            currentFocus = focusKey;
             setStoredDmFocus(currentFocus);
             const contact = {
-                username,
-                displayName: title,
-                discriminator,
+                userId: peer?.id || userId,
+                username: peer?.username || username,
+                displayName: peer?.display_name || title,
+                discriminator: peer?.discriminator || discriminator,
+                media: peer?.media,
+                statusText: peer?.status_text ?? status,
+                messageSurfacePattern: normalizeMessageGroupPattern(peer?.message_surface_pattern || "none"),
+                messageSurfaceColor: normalizeMessageGroupSurfaceColor(peer?.message_surface_color || DEFAULT_MESSAGE_GROUP_SURFACE_COLOR),
+                messageSurfaceColor2: normalizeMessageGroupSurfaceColor(peer?.message_surface_color_2 || DEFAULT_MESSAGE_GROUP_SURFACE_COLOR_2),
+                messageSurfaceColor3: normalizeMessageGroupSurfaceColor(peer?.message_surface_color_3 || DEFAULT_MESSAGE_GROUP_SURFACE_COLOR_3),
+                messageSurfaceColor4: normalizeMessageGroupSurfaceColor(peer?.message_surface_color_4 || DEFAULT_MESSAGE_GROUP_SURFACE_COLOR_4),
+                messageSurfaceColor5: normalizeMessageGroupSurfaceColor(peer?.message_surface_color_5 || DEFAULT_MESSAGE_GROUP_SURFACE_COLOR_5),
                 fallbackName: title,
-                fallbackStatus: status,
-                statusText: status
+                fallbackStatus: status
             };
             activeDmContact = contact;
             syncRightProfileCard();
+            const channelId = result?.channel?.id || null;
+            if (peer?.id && channelId) {
+                const item = normalizeDmContact({ ...peer, channel_id: channelId, avatar: peer.media?.avatar });
+                dmContactsRevision += 1;
+                dmContacts = dmContacts.filter((entry) => entry.userId !== item.userId);
+                dmContacts.push(item);
+                dmContacts.sort((left, right) => left.channelId - right.channelId);
+                void loadDmConversations();
+            }
             renderDmUserList();
-            currentChannelId = null;
+            currentChannelId = channelId;
             currentMessages = [];
             currentMockKey = "";
             messageEditor = null;
             clearThread();
             if (isExampleUser) {
                 await authenticatedIdentity;
-                if (activeDmContact !== contact || currentFocus !== focusKey || !canAccessExampleUsers()) return;
+                if (activeDmContact !== contact || currentFocus !== focusKey || !canAccessExampleUsers()) return false;
                 currentMockKey = focusKey;
                 renderMockMessages(focusKey);
-                return;
+                return true;
             }
-            if (!api) return;
+            if (!channelId) return false;
+            await loadChannelMessages(channelId);
+            if (currentChannelId === channelId && activeDmContact === contact) subscribeToChannel(channelId);
+            return true;
+        };
+
+        const openDirectMessage = (person) => openDm(person, { revealView: true });
+        window.omexiOpenDirectMessage = openDirectMessage;
+
+        const closeDmConversation = async (button) => {
+            const channelId = Number(button.dataset.dmClose);
+            const contact = dmContacts.find((entry) => entry.channelId === channelId);
+            if (!contact || button.disabled || !api) return;
+            const buttons = getDmUserButtons();
+            const index = buttons.indexOf(button.previousElementSibling);
+            const focusTarget = (buttons[index + 1] || buttons[index - 1])?.dataset.dmFocus;
+            const hadFocus = dmUserList.contains(document.activeElement);
+            button.disabled = true;
+            const closing = api.closeDmConversation(channelId);
+            dmClosures.set(contact.userId, closing);
             try {
-                const result = await api.getOrCreateDmChannel({ username, discriminator });
-                if (activeDmContact !== contact || currentFocus !== focusKey) return;
-                if (result?.other_user) {
-                    activeDmContact = {
-                        userId: result.other_user.id || null,
-                        username: result.other_user.username || username,
-                        displayName: result.other_user.display_name || title,
-                        discriminator: result.other_user.discriminator || activeDmContact.discriminator || "0000",
-                        media: result.other_user.media,
-                        statusText: result.other_user.status_text || status,
-                        messageSurfacePattern: normalizeMessageGroupPattern(result.other_user.message_surface_pattern || "none"),
-                        messageSurfaceColor: normalizeMessageGroupSurfaceColor(result.other_user.message_surface_color || DEFAULT_MESSAGE_GROUP_SURFACE_COLOR),
-                        messageSurfaceColor2: normalizeMessageGroupSurfaceColor(result.other_user.message_surface_color_2 || DEFAULT_MESSAGE_GROUP_SURFACE_COLOR_2),
-                        messageSurfaceColor3: normalizeMessageGroupSurfaceColor(result.other_user.message_surface_color_3 || DEFAULT_MESSAGE_GROUP_SURFACE_COLOR_3),
-                        messageSurfaceColor4: normalizeMessageGroupSurfaceColor(result.other_user.message_surface_color_4 || DEFAULT_MESSAGE_GROUP_SURFACE_COLOR_4),
-                        messageSurfaceColor5: normalizeMessageGroupSurfaceColor(result.other_user.message_surface_color_5 || DEFAULT_MESSAGE_GROUP_SURFACE_COLOR_5),
-                        fallbackName: title,
-                        fallbackStatus: status
-                    };
-                    syncRightProfileCard();
+                await closing;
+                dmContactsRevision += 1;
+                dmContacts = dmContacts.filter((entry) => entry.channelId !== channelId);
+                const restoreFocus = hadFocus && (document.activeElement === document.body || dmUserList.contains(document.activeElement));
+                if (currentFocus === contact.focusKey) {
+                    setStoredDmFocus("");
+                    messageEditor = null;
+                    resetDmInput();
+                    showEmptyDmState();
+                } else {
+                    renderDmUserList();
                 }
-                const channelId = result?.channel?.id || null;
-                currentChannelId = channelId;
-                if (!channelId) return;
-                await loadChannelMessages(channelId);
-                if (currentChannelId === channelId) subscribeToChannel(channelId);
+                if (restoreFocus) {
+                    const next = focusTarget && findDmUserButtonByFocus(focusTarget);
+                    (next || dmNavButtons.find((entry) => entry.dataset.dmFocus === FRIENDS_KEY))?.focus({ preventScroll: true });
+                }
+                void loadDmConversations();
             } catch (error) {
-                return;
+                showToast(error?.message || "Could not close the conversation.", "error");
+                button.disabled = false;
+            } finally {
+                if (dmClosures.get(contact.userId) === closing) dmClosures.delete(contact.userId);
             }
         };
 
@@ -9322,7 +9683,7 @@
                         persistSelfIdentity();
                     });
             }
-            void loadFriendRequestState().then(() => {
+            void Promise.all([loadFriendRequestState(), loadDmConversations()]).then(() => {
                 if (currentFocus) return;
                 const savedFocus = getStoredDmFocus();
                 const savedButton = savedFocus ? findDmUserButtonByFocus(savedFocus) : null;
@@ -9570,12 +9931,29 @@
                 if (!(target instanceof Element)) {
                     return;
                 }
+                const close = target.closest("[data-dm-close]");
+                if (close) {
+                    void closeDmConversation(close);
+                    return;
+                }
                 const button = target.closest("[data-dm-user-button]");
                 if (!button) {
                     return;
                 }
                 void openDm(button);
             });
+            for (const type of ["pointerover", "pointerout"]) {
+                dmUserList.addEventListener(type, (event) => {
+                    if (event.pointerType === "touch" || !(event.target instanceof Element)) return;
+                    const row = event.target.closest(".dm-user-row");
+                    if (!row || (event.relatedTarget instanceof Node && row.contains(event.relatedTarget))) return;
+                    const avatar = row.querySelector("[data-directory-avatar]");
+                    const contact = dmContacts.find((entry) => entry.userId === avatar?.dataset.directoryAvatar);
+                    if (contact?.avatar?.type !== "image/gif") return;
+                    const animate = type === "pointerover" || contact.focusKey === currentFocus;
+                    window.omexiProfileMedia.paint(avatar, contact.avatar, "avatar", { still: !animate });
+                });
+            }
         }
 
             resetFriendRequestHelper();
@@ -10680,8 +11058,14 @@
             groupMemberProfileExpand?.addEventListener("click", () => {
                 const member = findGroupMember(selectedGroupMemberId);
                 if (!member) return;
-                openProfileModal({ ...member, statusText: groupMemberStatus(member) });
-                profileModalTabs[0]?.focus({ preventScroll: true });
+                openProfileModal({ ...member, statusText: groupMemberStatus(member) }, findGroupMemberRow(selectedGroupMemberId));
+            });
+            profileModalMessage?.addEventListener("click", () => messagePerson(activeProfileIdentity));
+            document.addEventListener("click", (event) => {
+                const trigger = event.target instanceof Element && event.target.closest("[data-omexi-person], [data-friend-profile]");
+                if (!trigger) return;
+                const person = findPersonTarget(trigger);
+                if (person) openProfileModal(person.identity, trigger);
             });
 
             profileModalTabs.forEach((tab) => {
@@ -10714,13 +11098,8 @@
                     if (!group) {
                         return;
                     }
-                    openProfileModal({
-                        userId: group.getAttribute("data-profile-user-id") || null,
-                        username: group.getAttribute("data-profile-username") || "",
-                        displayName: group.getAttribute("data-profile-display-name") || group.getAttribute("data-profile-name") || "User",
-                        discriminator: group.getAttribute("data-profile-discriminator") || "0000",
-                        statusText: group.getAttribute("data-profile-status") || ""
-                    });
+                    openProfileModal({ ...readPerson(group), channelId: currentChannelId },
+                        trigger.matches("button") ? trigger : group.querySelector(".dm-name-trigger"));
                 });
             });
 
@@ -10860,6 +11239,14 @@
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
         });
         bindDmPanelToggles();
+        document.querySelectorAll('[data-view-target="home"]').forEach((button) => {
+            button.addEventListener("click", loadHomeGroupCount);
+        });
+        const refreshVisibleHomeCount = () => {
+            if (document.querySelector('[data-view="home"].is-active')) loadHomeGroupCount();
+        };
+        window.addEventListener("online", refreshVisibleHomeCount);
+        refreshVisibleHomeCount();
         init();
     });
 </script>

@@ -247,3 +247,50 @@ test("group management belongs to proven legacy creators and new group creators"
     assert.equal((await request(`groups/${id}/members`, { cookie: owner })).status, 200);
     assert.equal((await request(`channels/${channel_id}/messages`, { cookie: owner, data: { body: "Still able to chat." } })).status, 200);
 });
+
+test("server setup migrates existing memberships and finalizes once with its first channel", { timeout: 30000 }, async (t) => {
+    const { request } = await startFixture(t, async (directory) => {
+        await seedGroupsBeforeOwnership(directory);
+        const db = new sqlite.Database(path.join(directory, "omexi.db"));
+        try {
+            await new Promise((resolve, reject) => db.exec(`
+                CREATE TABLE servers (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+                    owner_user_id INTEGER NOT NULL, invite_code TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL
+                );
+                CREATE TABLE server_members (
+                    server_id INTEGER NOT NULL, user_id INTEGER NOT NULL, joined_at INTEGER NOT NULL,
+                    PRIMARY KEY (server_id, user_id)
+                );
+                INSERT INTO servers VALUES (1, 'Existing server', 1, 'existing-server', 1);
+                INSERT INTO server_members VALUES (1, 1, 1);
+            `, (error) => error ? reject(error) : resolve()));
+        } finally {
+            await new Promise((resolve) => db.close(resolve));
+        }
+    });
+    const ownerResponse = await request("login", { data: { username: "legacy-owner", password: "fixture-password" } });
+    assert.equal(ownerResponse.status, 200);
+    const cookie = ownerResponse.cookie;
+    const guest = await register(request, "server-setup-guest");
+    const migrated = (await request("servers", { cookie })).body.servers;
+    assert.equal(migrated.length, 1);
+    assert.equal(migrated[0].channel.name, "general");
+
+    const invalid = await request("servers", { cookie, data: { name: "Discarded", channel_name: "###" } });
+    assert.equal(invalid.status, 400);
+    const data = { name: "Workshop", channel_name: "First room", creation_key: "12345678-1234-1234-1234-123456789abc" };
+    const attempts = await Promise.all(Array.from({ length: 2 }, () => request("servers", { cookie, data })));
+    assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 201]);
+    const server = attempts[0].body.server;
+    assert.deepEqual(attempts[1].body.server, server);
+    assert.equal(server.channel.name, "first-room");
+    assert.equal((await request("servers", { cookie })).body.servers.length, 2);
+    assert.equal((await request(`servers/${server.id}/members`, { cookie: guest })).status, 404);
+    const joined = await request("servers/join", { cookie: guest, data: { invite_code: server.invite_code } });
+    assert.equal(joined.status, 200);
+    assert.deepEqual(joined.body.server.channel, server.channel);
+    assert.equal(joined.body.server.invite_code, undefined);
+    const members = await request(`servers/${server.id}/members`, { cookie: guest });
+    assert.deepEqual(members.body.members.map((member) => member.username), ["legacy-owner", "server-setup-guest"]);
+});

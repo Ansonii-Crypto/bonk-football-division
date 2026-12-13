@@ -235,7 +235,7 @@ async function run() {
   };
   await until(() => evaluate(`[...document.querySelectorAll('.server-orb--dm img')].filter(
     (icon) => icon.getAttribute('src') === '/images/direct-messages.svg' && icon.naturalWidth > 0
-  ).length === 2`), 'custom DMs SVG loads in both rails');
+  ).length === 3`), 'custom DMs SVG loads in the welcome, chat, and server rails');
   const waitForProfileImages = () => until(() => evaluate(`Boolean(
     document.querySelector('[data-user-media-upload="avatar"]:enabled')
   )`), 'profile image controls');
@@ -497,6 +497,18 @@ async function run() {
   const formattedNote = '**' + note + '**';
   await until(() => chat.executeJavaScript(`window.omexiApi.getNotes().then((result) => result.notes.some((entry) => entry.text === ${JSON.stringify(formattedNote)}))`), 'formatted note persisted in isolated SQLite');
   assert.equal(await chat.executeJavaScript(`document.querySelector('.dm-thread .dm-text strong').textContent`), note);
+  assert.equal(await evaluate(`(() => {
+    const message = document.querySelector('.dm-thread .dm-text');
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: innerWidth - 1, clientY: innerHeight - 1 });
+    message.dispatchEvent(event);
+    return event.defaultPrevented;
+  })()`), true, 'right-clicking a message opens the Omexi menu');
+  assert.equal(await evaluate(`document.querySelector('#message-actions [data-action="personalise"]').hidden`), false);
+  assert.equal(await evaluate(`document.querySelectorAll('#message-actions [role="separator"]:not([hidden])').length`), 2);
+  await click('#message-actions [data-action="personalise"]');
+  await until(async () => await visibleSettings(), 'Personalise opens user settings');
+  assert.equal(await evaluate(`document.querySelector('[data-user-settings-tab="appearance"]').getAttribute('aria-selected')`), 'true');
+  await click('[data-user-settings-modal] .user-settings-dialog-close');
   console.log('PASS: composer formatting inserts markers and renders in the sent message');
 
   await delay(350);

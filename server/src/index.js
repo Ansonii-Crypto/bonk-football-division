@@ -9,7 +9,7 @@ const SQLiteStore = require("connect-sqlite3")(session);
 const argon2 = require("argon2");
 const crypto = require("crypto");
 
-const { dataDirectory, run, get, all, init, createGroupForUser, MAX_GROUPS_PER_USER, GROUP_LIMIT_REACHED } = require("./db");
+const { dataDirectory, run, get, all, init, createGroupForUser, openDmChannel, MAX_GROUPS_PER_USER, GROUP_LIMIT_REACHED } = require("./db");
 const { sendOtp, sendUsername, isSmtpConfigured } = require("./mailer");
 const { loginLimiter, registerLimiter, resetLimiter } = require("./rateLimit");
 const { requireAuth, requirePageAuth, requireRecentAuth } = require("./auth");
@@ -1259,68 +1259,96 @@ app.get("/api/groups/:id/members", requireAuth, async (req, res) => {
     return res.json({ members });
 });
 
-app.post("/api/channels/dm", requireAuth, async (req, res) => {
-    const rawUsername = req.body?.username;
-    const rawDiscriminator = req.body?.discriminator || "";
-    if (typeof rawUsername !== "string") {
-        return res.status(400).json({ error: "Invalid username" });
-    }
-    const { username, discriminator } = parseUserHandle(rawUsername, rawDiscriminator);
-    if (!isValidUsername(username) || (discriminator && !isValidDiscriminator(discriminator))) {
-        return res.status(400).json({ error: "Invalid username" });
-    }
-    const ownPublicUsername = req.user.public_username || req.user.username;
-    if (username === ownPublicUsername && (!discriminator || discriminator === req.user.discriminator)) {
-        return res.status(400).json({ error: "Cannot DM yourself" });
-    }
+app.get("/api/channels/dm", requireAuth, async (req, res) => {
+    const rows = await all(`
+        SELECT channel.id AS channel_id, user.id, user.username, user.public_username, user.display_name,
+               user.discriminator, user.status_text, avatar.revision, avatar.content_type, avatar.crop_json,
+               viewer.sidebar_state, EXISTS (SELECT 1 FROM messages WHERE channel_id = channel.id) AS has_history
+        FROM dm_participants viewer
+        JOIN channels channel ON channel.id = viewer.channel_id AND channel.type = 'dm'
+        JOIN dm_participants peer ON peer.channel_id = channel.id AND peer.user_id != viewer.user_id
+        JOIN users user ON user.id = peer.user_id
+        LEFT JOIN user_profile_images avatar ON avatar.user_id = user.id AND avatar.kind = 'avatar'
+        WHERE viewer.user_id = ?
+        ORDER BY channel.id`, [req.user.id]);
+    const seen = new Set();
+    const conversations = rows.filter((row) => {
+        if (seen.has(row.id)) return false;
+        seen.add(row.id);
+        return row.sidebar_state === "open" || (row.sidebar_state === null && row.has_history);
+    }).map((row) => ({
+        channel_id: row.channel_id,
+        ...toPublicIdentity(row),
+        avatar: peerProfileImage(row.id, "avatar", row)
+    }));
+    return res.set("Cache-Control", "private, no-store").json({ conversations });
+});
 
+app.post("/api/channels/dm", requireAuth, async (req, res) => {
+    const userId = req.body?.user_id;
     let otherUser = null;
-    if (discriminator) {
-        otherUser = await getUserByHandle(username, discriminator);
-    } else {
-        const matches = await getUsersByPublicUsername(username);
-        if (matches.length > 1) {
-            return res.status(409).json({ error: "Multiple users share that username. Add a discriminator." });
+    if (userId !== undefined) {
+        if (!Number.isSafeInteger(userId) || userId < 1) {
+            return res.status(400).json({ error: "Invalid user" });
         }
-        otherUser = matches[0] || null;
+        if (userId === req.user.id) {
+            return res.status(400).json({ error: "Cannot DM yourself" });
+        }
+        const access = await getPeerProfileAccess(req.user.id, userId, req.body?.channel_id);
+        if (!access) return res.status(403).json({ error: "You cannot start a conversation with this user." });
+        otherUser = await getUserById(userId);
+    } else {
+        const rawUsername = req.body?.username;
+        const rawDiscriminator = req.body?.discriminator || "";
+        if (typeof rawUsername !== "string") {
+            return res.status(400).json({ error: "Invalid username" });
+        }
+        const { username, discriminator } = parseUserHandle(rawUsername, rawDiscriminator);
+        if (!isValidUsername(username) || (discriminator && !isValidDiscriminator(discriminator))) {
+            return res.status(400).json({ error: "Invalid username" });
+        }
+        const ownUsername = req.user.public_username || req.user.username;
+        if (username === ownUsername && (!discriminator || discriminator === req.user.discriminator)) {
+            return res.status(400).json({ error: "Cannot DM yourself" });
+        }
+        if (discriminator) {
+            otherUser = await getUserByHandle(username, discriminator);
+        } else {
+            const matches = await getUsersByPublicUsername(username);
+            if (matches.length > 1) {
+                return res.status(409).json({ error: "Multiple users share that username. Add a discriminator." });
+            }
+            otherUser = matches[0] || null;
+        }
     }
     if (!otherUser) {
         return res.status(404).json({ error: "User not found" });
     }
     const otherIdentity = { ...toPublicIdentity(otherUser), media: await getPeerProfileMedia(otherUser.id) };
-
-    const rows = await all(
-        `SELECT c.id
-         FROM channels c
-         JOIN dm_participants p ON p.channel_id = c.id
-         WHERE c.type = 'dm' AND p.user_id IN (?, ?)
-         GROUP BY c.id
-         HAVING COUNT(DISTINCT p.user_id) = 2
-         LIMIT 1`,
-        [req.user.id, otherUser.id]
-    );
-    if (rows.length) {
-        return res.json({
-            channel: { id: rows[0].id, type: "dm" },
-            other_user: otherIdentity
-        });
-    }
-
-    const createdAt = Date.now();
-    const channelResult = await run(
-        "INSERT INTO channels (type, created_at) VALUES (?, ?)",
-        ["dm", createdAt]
-    );
-    const channelId = channelResult.lastID;
-    await run(
-        "INSERT INTO dm_participants (channel_id, user_id, created_at) VALUES (?, ?, ?), (?, ?, ?)",
-        [channelId, req.user.id, createdAt, channelId, otherUser.id, createdAt]
-    );
-
+    const { channelId, changed } = await openDmChannel(req.user.id, otherUser.id);
+    if (changed) broadcastToUser(req.user.id, { type: "dm_list_changed" });
     return res.json({
         channel: { id: channelId, type: "dm" },
         other_user: otherIdentity
     });
+});
+
+app.delete("/api/channels/dm/:id/sidebar", requireAuth, async (req, res) => {
+    const channelId = Number(req.params.id);
+    if (!Number.isSafeInteger(channelId) || channelId < 1) {
+        return res.status(400).json({ error: "Invalid channel" });
+    }
+    const participant = await get(`
+        SELECT dm_participants.id FROM dm_participants
+        JOIN channels ON channels.id = dm_participants.channel_id AND channels.type = 'dm'
+        WHERE channel_id = ? AND user_id = ?`, [channelId, req.user.id]);
+    if (!participant) return res.status(404).json({ error: "Conversation not found" });
+    const { changes } = await run(
+        "UPDATE dm_participants SET sidebar_state = 'closed' WHERE id = ? AND sidebar_state IS NOT 'closed'",
+        [participant.id]
+    );
+    if (changes) broadcastToUser(req.user.id, { type: "dm_list_changed" });
+    return res.json({ ok: true });
 });
 
 const MAX_REPLIES = 4;
@@ -1565,7 +1593,12 @@ app.post("/api/channels/:id/messages", requireAuth, async (req, res) => {
         created_at: createdAt
     }], (ids) => loadChannelReplyTargets(channelId, ids));
 
+    const opened = await all(`
+        UPDATE dm_participants SET sidebar_state = 'open'
+        WHERE channel_id = ? AND user_id != ? AND sidebar_state IS NULL
+        RETURNING user_id`, [channelId, req.user.id]);
     broadcastToRoom(channelId, { type: "message", message });
+    for (const participant of opened) broadcastToUser(participant.user_id, { type: "dm_list_changed" });
     return res.json({ message });
 });
 
@@ -1843,27 +1876,73 @@ async function getPeerProfileMedia(userId, channelId) {
     return media;
 }
 
+const mutualFriends = `
+    WITH viewer_friends(user_id) AS (
+        SELECT user_two_id FROM friends WHERE user_one_id = ?1
+        UNION ALL SELECT user_one_id FROM friends WHERE user_two_id = ?1
+    ), peer_friends(user_id) AS (
+        SELECT user_two_id FROM friends WHERE user_one_id = ?2
+        UNION ALL SELECT user_one_id FROM friends WHERE user_two_id = ?2
+    )
+`;
+
 async function getPeerProfileAccess(viewerId, userId, channelId) {
     if (viewerId === userId) return {};
     const { connected } = await get(
-        `SELECT EXISTS (
+        `${mutualFriends} SELECT EXISTS (
             SELECT 1 FROM group_members viewer
             JOIN group_members peer ON peer.group_id = viewer.group_id
-            WHERE viewer.user_id = ? AND peer.user_id = ?
+            WHERE viewer.user_id = ?1 AND peer.user_id = ?2
+        ) OR EXISTS (
+            SELECT 1 FROM server_members viewer
+            JOIN server_members peer ON peer.server_id = viewer.server_id
+            WHERE viewer.user_id = ?1 AND peer.user_id = ?2
         ) OR EXISTS (
             SELECT 1 FROM dm_participants viewer
             JOIN dm_participants peer ON peer.channel_id = viewer.channel_id
-            WHERE viewer.user_id = ? AND peer.user_id = ?
+            WHERE viewer.user_id = ?1 AND peer.user_id = ?2
         ) OR EXISTS (
-            SELECT 1 FROM friends WHERE user_one_id = ? AND user_two_id = ?
+            SELECT 1 FROM friends WHERE user_one_id = min(?1, ?2) AND user_two_id = max(?1, ?2)
+        ) OR EXISTS (
+            SELECT 1 FROM viewer_friends JOIN peer_friends USING (user_id)
         ) AS connected`,
-        [viewerId, userId, viewerId, userId, Math.min(viewerId, userId), Math.max(viewerId, userId)]
+        [viewerId, userId]
     );
     if (connected) return {};
     if (!Number.isSafeInteger(channelId) || channelId < 1 || !(await isChannelMember(viewerId, channelId))) return null;
     const author = await get("SELECT 1 FROM messages WHERE channel_id = ? AND user_id = ? LIMIT 1", [channelId, userId]);
     return author ? { channelId } : null;
 }
+
+app.get("/api/users/:id/connections", requireAuth, async (req, res) => {
+    const userId = Number(req.params.id);
+    if (!Number.isSafeInteger(userId) || userId < 1) return res.sendStatus(404);
+    const viewerId = req.user.id;
+    if (!(await getPeerProfileAccess(viewerId, userId, Number(req.query.channel)))) return res.sendStatus(403);
+    res.set("Cache-Control", "private, no-store");
+    if (userId === viewerId) return res.json({ groups: [], servers: [], friends: [] });
+
+    const identities = [viewerId, userId];
+    const [groups, servers, friends] = await Promise.all([
+        all(`SELECT groups.id, groups.name FROM group_members viewer
+             JOIN group_members peer ON peer.group_id = viewer.group_id
+             JOIN groups ON groups.id = viewer.group_id
+             WHERE viewer.user_id = ? AND peer.user_id = ?
+             ORDER BY groups.name COLLATE NOCASE, groups.id`, identities),
+        all(`SELECT servers.id, servers.name FROM server_members viewer
+             JOIN server_members peer ON peer.server_id = viewer.server_id
+             JOIN servers ON servers.id = viewer.server_id
+             WHERE viewer.user_id = ? AND peer.user_id = ?
+             ORDER BY servers.name COLLATE NOCASE, servers.id`, identities),
+        all(`${mutualFriends}
+             SELECT users.id, COALESCE(NULLIF(users.public_username, ''), users.username) AS username,
+                    users.discriminator, users.display_name, users.status_text
+             FROM viewer_friends JOIN peer_friends USING (user_id)
+             JOIN users ON users.id = viewer_friends.user_id
+             ORDER BY COALESCE(NULLIF(users.display_name, ''), username) COLLATE NOCASE, users.id`, identities)
+    ]);
+    return res.json({ groups, servers, friends });
+});
 
 app.get("/api/users/:id/profile-images", requireAuth, async (req, res) => {
     const userId = Number(req.params.id);

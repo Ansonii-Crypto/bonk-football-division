@@ -188,6 +188,52 @@ test("conversations preserve history and replies while only senders can delete",
         assert.ok(!outsiderWindow.events.some(({ type }) => type === "friends_changed"));
     });
 
+    await t.test("closing a DM hides only that member's sidebar item and reopening preserves history", async (t) => {
+        const sender = await register("dm-list-sender");
+        const recipient = await register("dm-list-recipient");
+        const senderClient = await socketFor(t, url, sender);
+        const recipientClient = await socketFor(t, url, recipient);
+        const list = async (cookie) => {
+            const response = await request("channels/dm", { cookie });
+            assert.equal(response.status, 200);
+            return response.body.conversations.map((conversation) => conversation.channel_id);
+        };
+        const targetId = (await request("me", { cookie: recipient })).body.user.id;
+        assert.deepEqual(await list(sender), []);
+        assert.equal((await post("channels/dm", sender, { user_id: targetId })).status, 403);
+        const launch = () => post("channels/dm", sender, { username: "dm-list-recipient" });
+        const [firstOpen, secondOpen] = await Promise.all([launch(), launch()]);
+        assert.equal(firstOpen.status, 200);
+        assert.equal(secondOpen.status, 200);
+        const id = firstOpen.body.channel.id;
+        assert.equal(secondOpen.body.channel.id, id);
+        await senderClient.waitFor((event) => event.type === "dm_list_changed");
+        assert.deepEqual(await list(sender), [id]);
+        assert.deepEqual(await list(recipient), [], "a new DM is visible to the recipient after the first message");
+
+        const endpoint = `channels/${id}/messages`;
+        assert.equal((await post(endpoint, sender, { body: "Existing history" })).status, 200);
+        await recipientClient.waitFor((event) => event.type === "dm_list_changed");
+        assert.deepEqual(await list(recipient), [id]);
+
+        const sidebar = `channels/dm/${id}/sidebar`;
+        const beforeClose = senderClient.events.length;
+        assert.equal((await remove(sidebar, outsider)).status, 404);
+        assert.equal((await remove(sidebar, sender)).status, 200);
+        await senderClient.waitFor((event, index) => index >= beforeClose && event.type === "dm_list_changed");
+        assert.deepEqual(await list(sender), []);
+        assert.deepEqual(await list(recipient), [id]);
+        assert.equal((await post(endpoint, recipient, { body: "While this DM was closed" })).status, 200);
+        assert.deepEqual(await list(sender), [], "incoming messages preserve a deliberate close");
+
+        const reopened = await post("channels/dm", sender, { user_id: targetId });
+        assert.equal(reopened.status, 200);
+        assert.equal(reopened.body.channel.id, id);
+        const history = await request(endpoint, { cookie: sender });
+        assert.deepEqual(history.body.messages.map((message) => message.body), ["Existing history", "While this DM was closed"]);
+        assert.deepEqual(await list(sender), [id]);
+    });
+
     const dmResult = await post("channels/dm", owner, { username: "message-member" });
     assert.equal(dmResult.status, 200);
     const groupResult = await post("groups", owner, { name: "Deletion test group" });

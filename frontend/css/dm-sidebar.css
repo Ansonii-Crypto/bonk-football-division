@@ -1,0 +1,42 @@
+.dm-user-row {
+    position: relative;
+    min-width: 0;
+}
+
+.dm-user-row > .dm-user {
+    width: 100%;
+    padding-inline-end: 36px;
+}
+
+.dm-user-close {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 7px;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    color: #654d40;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.dm-user-row:is(:hover, :focus-within) > .dm-user-close {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.dm-user-close:hover { background: rgb(129 80 48 / 14%); }
+.dm-user-close:focus-visible { outline: 2px solid #ad5837; }
+.dm-user-close:disabled { opacity: .45; cursor: wait; }
+.dm-user-close svg { width: 16px; height: 16px; }
+
+@media (hover: none) {
+    .dm-user-close { opacity: 1; pointer-events: auto; }
+}

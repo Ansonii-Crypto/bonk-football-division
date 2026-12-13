@@ -50,7 +50,7 @@ const runOn = (connection, sql, params = []) =>
 
 const run = (sql, params = []) => runOn(db, sql, params);
 
-const createGroupForUser = async ({ name, inviteCode, userId, createdAt }) => {
+const withWriteTransaction = async (operation) => {
     // The private connection keeps unrelated requests out of this transaction.
     const connection = new sqlite3.Database(dbPath);
     connection.configure("busyTimeout", 5000);
@@ -59,20 +59,9 @@ const createGroupForUser = async ({ name, inviteCode, userId, createdAt }) => {
         await write("PRAGMA foreign_keys = ON");
         await write("BEGIN IMMEDIATE");
         try {
-            const group = await write(
-                "INSERT INTO groups (name, invite_code, created_at, owner_user_id) VALUES (?, ?, ?, ?)",
-                [name, inviteCode, createdAt, userId]
-            );
-            await write(
-                "INSERT INTO group_members (group_id, user_id, created_at) VALUES (?, ?, ?)",
-                [group.lastID, userId, createdAt]
-            );
-            const channel = await write(
-                "INSERT INTO channels (type, group_id, created_at) VALUES ('group', ?, ?)",
-                [group.lastID, createdAt]
-            );
+            const result = await operation(write, (sql, params) => getOn(connection, sql, params));
             await write("COMMIT");
-            return { groupId: group.lastID, channelId: channel.lastID };
+            return result;
         } catch (error) {
             await write("ROLLBACK").catch(() => {});
             throw error;
@@ -82,11 +71,27 @@ const createGroupForUser = async ({ name, inviteCode, userId, createdAt }) => {
     }
 };
 
-const get = (sql, params = []) =>
+const createGroupForUser = ({ name, inviteCode, userId, createdAt }) => withWriteTransaction(async (write) => {
+    const group = await write(
+        "INSERT INTO groups (name, invite_code, created_at, owner_user_id) VALUES (?, ?, ?, ?)",
+        [name, inviteCode, createdAt, userId]
+    );
+    await write(
+        "INSERT INTO group_members (group_id, user_id, created_at) VALUES (?, ?, ?)",
+        [group.lastID, userId, createdAt]
+    );
+    const channel = await write(
+        "INSERT INTO channels (type, group_id, created_at) VALUES ('group', ?, ?)",
+        [group.lastID, createdAt]
+    );
+    return { groupId: group.lastID, channelId: channel.lastID };
+});
+
+const getOn = (connection, sql, params = []) =>
     withRetry(
         () =>
             new Promise((resolve, reject) => {
-                db.get(sql, params, (err, row) => {
+                connection.get(sql, params, (err, row) => {
                     if (err) {
                         reject(err);
                         return;
@@ -95,6 +100,34 @@ const get = (sql, params = []) =>
                 });
             })
     );
+
+const get = (sql, params = []) => getOn(db, sql, params);
+
+const openDmChannel = (userId, otherUserId) => withWriteTransaction(async (write, read) => {
+    const existing = await read(`
+        SELECT channels.id
+        FROM dm_participants viewer
+        JOIN dm_participants peer ON peer.channel_id = viewer.channel_id
+        JOIN channels ON channels.id = viewer.channel_id AND channels.type = 'dm'
+        WHERE viewer.user_id = ? AND peer.user_id = ?
+        ORDER BY channels.id
+        LIMIT 1`, [userId, otherUserId]);
+    let channelId = existing?.id;
+    if (!channelId) {
+        const createdAt = Date.now();
+        const channel = await write("INSERT INTO channels (type, created_at) VALUES ('dm', ?)", [createdAt]);
+        channelId = channel.lastID;
+        await write(
+            "INSERT INTO dm_participants (channel_id, user_id, created_at) VALUES (?, ?, ?), (?, ?, ?)",
+            [channelId, userId, createdAt, channelId, otherUserId, createdAt]
+        );
+    }
+    const { changes } = await write(
+        "UPDATE dm_participants SET sidebar_state = 'open' WHERE channel_id = ? AND user_id = ? AND sidebar_state IS NOT 'open'",
+        [channelId, userId]
+    );
+    return { channelId, changed: changes > 0 };
+});
 
 const all = (sql, params = []) =>
     withRetry(
@@ -356,6 +389,7 @@ const init = async () => {
             channel_id INTEGER NOT NULL,
             user_id INTEGER NOT NULL,
             created_at INTEGER NOT NULL,
+            sidebar_state TEXT CHECK (sidebar_state IN ('open', 'closed')),
             UNIQUE(channel_id, user_id),
             FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -363,6 +397,10 @@ const init = async () => {
     `);
     await run("CREATE INDEX IF NOT EXISTS idx_dm_participants_channel_id ON dm_participants(channel_id);");
     await run("CREATE INDEX IF NOT EXISTS idx_dm_participants_user_id ON dm_participants(user_id);");
+    const dmParticipantColumns = await all("PRAGMA table_info(dm_participants)");
+    if (!dmParticipantColumns.some((column) => column.name === "sidebar_state")) {
+        await run("ALTER TABLE dm_participants ADD COLUMN sidebar_state TEXT CHECK (sidebar_state IN ('open', 'closed'))");
+    }
 
     await run(`
         CREATE TABLE IF NOT EXISTS messages (
@@ -462,6 +500,8 @@ module.exports = {
     all,
     init,
     createGroupForUser,
+    withWriteTransaction,
+    openDmChannel,
     MAX_GROUPS_PER_USER,
     GROUP_LIMIT_REACHED
 };

@@ -763,13 +763,17 @@ if (viewTriggers.length && views.length) {
         if (!nextView || !viewContainer) {
             return;
         }
+        const previousView = currentView;
         viewMap.forEach((view) => {
             view.classList.toggle("is-active", view === nextView);
         });
         currentView = nextView;
-        setActiveView(target);
+        if (target !== "server") setActiveView(target);
         updateDmScrollbars();
         updateDmTextareas();
+        if (previousView !== nextView) {
+            window.dispatchEvent(new CustomEvent("omexi:view-changed", { detail: { view: target } }));
+        }
     };
 
     viewTriggers.forEach((trigger) => {
@@ -788,10 +792,11 @@ if (viewTriggers.length && views.length) {
         updateDmScrollbars();
         updateDmTextareas();
     });
+    window.addEventListener("omexi:navigate", (event) => setView(event.detail?.view));
 
     const initialView = new URLSearchParams(window.location.search).get("view") || getActiveView();
     if (initialView) {
-        setView(initialView);
+        setView(initialView === "server" ? "home" : initialView);
     }
 }
 

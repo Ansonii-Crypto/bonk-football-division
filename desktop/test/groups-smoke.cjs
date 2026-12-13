@@ -939,6 +939,7 @@ async function run() {
     (await imagePaint(profileAvatar)).includes(`${peerProfileUrl}/avatar`) &&
     (await imagePaint(profileBanner)).includes(`${peerProfileUrl}/banner`),
   'the expanded member profile shows both saved images');
+  assert.equal(await evaluate(`document.querySelector('[data-profile-message]').hidden`), false, 'a peer full profile offers Message');
   assert.equal(await previewOpen(), false);
   await click('[data-profile-close]');
   const viewerId = await evaluate('window.omexiApi.me().then(({user}) => user.id)');
@@ -1129,11 +1130,44 @@ async function run() {
   console.log('PASS: incoming message copy actions and up to four independently linked group replies');
 
   const ownerDm = `[data-dm-user-button][data-username="${account.username}"]`;
-  await until(() => queryCount(ownerDm), 'owner DM appears in the sidebar');
+  const rightClick = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 180 }))`);
+  await rightClick(originalRow + ' .dm-text');
+  assert.equal(await evaluate(`document.querySelector('#message-actions [data-action="reply"]').hidden`), false);
+  assert.equal(await evaluate(`document.querySelector('#message-actions [data-action="personalise"]').hidden`), true,
+    'incoming messages show action permissions without Personalise');
+  const ownerAuthor = `.dm-message-group[data-profile-user-id="${identity.id}"]`;
+  for (const target of ['.dm-name-trigger', '.dm-message-avatar']) {
+    await rightClick(`${ownerAuthor} ${target}`);
+    assert.equal(await evaluate(`document.querySelector('#message-actions [data-action="direct-message"]').hidden`), false);
+  }
   assert.equal(await queryCount('.dm-nav [data-dm-focus="groups"].is-active'), 1);
-  await click(ownerDm);
+  await rightClick(ownerTile);
+  assert.equal(await evaluate(`document.querySelector('#message-actions [data-action="direct-message"]').hidden`), false);
+  await click(action('direct-message'));
   await until(() => queryCount(`${ownerDm}.is-active`), 'the selected contact is marked active');
   assert.equal(await queryCount('.dm-nav [data-dm-focus="groups"].is-active'), 0, 'opening a DM clears the Groups highlight');
+
+  const historyText = "This DM survives closing the conversation.";
+  await evaluate(`(() => {
+    const composer = document.querySelector('.dm-input textarea');
+    composer.value = ${JSON.stringify(historyText)};
+    composer.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('[data-dm-send]').click();
+  })()`);
+  const preserved = () => evaluate(`[...document.querySelectorAll('.dm-thread .dm-text')].some(
+    (message) => message.textContent === ${JSON.stringify(historyText)})`);
+  await until(preserved, 'new conversation message');
+  await click(`${ownerDm} + [data-dm-close]`);
+  await until(async () => !(await queryCount(ownerDm)), 'closed conversation is removed from the sidebar');
+  await click('[data-dm-focus="friends"]');
+  await click('[data-friends-tab="all"]');
+  const friendHandle = `[data-friend-handle="${account.username}#${account.discriminator}"] [data-friend-profile]`;
+  await click(`[data-friends-panel-view="all"] ${friendHandle}`);
+  await until(() => modalOpen('[data-profile-modal]'), 'friends list opens the full profile');
+  await click('[data-profile-message]');
+  await until(() => queryCount(`${ownerDm}.is-active`), 'Message reopens the conversation from the full profile');
+  await until(preserved, 'reopened conversation preserves the original chat');
 
   assert.deepEqual(rendererErrors, [], 'Unexpected renderer JavaScript or resource errors');
   console.log(`PASS: no unexpected renderer errors (${expectedNetworkErrors.length} expected signed-out network errors)`);
