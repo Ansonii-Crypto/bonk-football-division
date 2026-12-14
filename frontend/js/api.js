@@ -76,6 +76,10 @@ const api = {
     leaveServer: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/membership`, { method: "DELETE" }),
     deleteServer: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}`, { method: "DELETE" }),
     getServerChannels: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/channels`, { cache: "no-store" }),
+    getServerChannelInvite: (serverId, channelId) => apiFetch(
+        `/api/servers/${encodeURIComponent(serverId)}/channels/${encodeURIComponent(channelId)}/invites`,
+        { method: "POST" }
+    ),
     getServerMembers: (serverId, after) => apiFetch(
         `/api/servers/${encodeURIComponent(serverId)}/members?after=${encodeURIComponent(after)}`,
         { cache: "no-store" }

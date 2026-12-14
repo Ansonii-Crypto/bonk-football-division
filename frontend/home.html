@@ -19,7 +19,7 @@
         <link rel="stylesheet" href="css/user-settings.css?v=10" />
         <link rel="stylesheet" href="css/colour-picker.css?v=1" />
         <link rel="stylesheet" href="css/server-rail.css?v=6" />
-        <link rel="stylesheet" href="css/server-chat.css?v=3" />
+        <link rel="stylesheet" href="css/server-chat.css?v=4" />
     </head>
     <body class="home-body" data-auth-pending>
         <div class="page home">
@@ -1378,12 +1378,6 @@
                                         </svg>
                                     </button>
                                     <h2 data-server-space-channel tabindex="-1">Server setup</h2>
-                                    <button class="server-dialog-action" type="button" data-server-invite-open
-                                        aria-label="Invite people" title="Invite people"
-                                        aria-haspopup="dialog" aria-controls="server-invite-dialog" hidden>
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chat-invite-icon" /></svg>
-                                        <span>Invite</span>
-                                    </button>
                                     <button class="dm-pane-toggle" type="button" data-server-member-toggle
                                         aria-controls="server-member-pane" aria-expanded="true" aria-label="Hide member list" title="Hide member list" hidden>
                                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1484,6 +1478,12 @@
         <div class="dm-message-action-panel" id="server-actions" role="menu" aria-label="Server actions" aria-hidden="true">
             <button class="dm-message-action" type="button" role="menuitem" tabindex="-1">Leave server</button>
         </div>
+        <template id="server-channel-invite-button">
+            <button class="server-channel-invite" type="button" data-server-invite-open
+                aria-haspopup="dialog" aria-controls="server-invite-dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chat-invite-icon" /></svg>
+            </button>
+        </template>
         <dialog class="server-dialog" id="server-invite-dialog" aria-labelledby="server-invite-title">
             <div class="server-dialog-header">
                 <h2 id="server-invite-title">Invite people</h2>
@@ -1492,8 +1492,8 @@
             <div class="server-dialog-panel">
                 <label for="server-invite-code">Invite code</label>
                 <div class="server-dialog-invite-row">
-                    <input id="server-invite-code" spellcheck="false" readonly />
-                    <button class="server-dialog-action" type="button" data-server-copy autofocus>Copy</button>
+                    <input id="server-invite-code" spellcheck="false" readonly autofocus />
+                    <button class="server-dialog-action" type="button" data-server-copy>Copy</button>
                 </div>
                 <p class="server-dialog-status" data-server-copy-status role="status" hidden></p>
             </div>
@@ -1522,7 +1522,9 @@
             </div>
             <form class="server-dialog-panel" data-server-panel="join" hidden>
                 <label for="server-join-code">Invite code</label>
-                <input id="server-join-code" name="invite" autocapitalize="none" autocomplete="off" spellcheck="false" required />
+                <input id="server-join-code" name="invite" autocapitalize="none" autocomplete="off" spellcheck="false"
+                    aria-describedby="server-join-help" required />
+                <p class="server-dialog-note" id="server-join-help">Enter the code exactly as it was shared.</p>
                 <p class="server-dialog-status" data-server-error role="alert" hidden></p>
                 <div class="server-dialog-footer">
                     <button class="server-dialog-action" type="button" data-server-panel-target="choose">Back</button>
@@ -1545,8 +1547,8 @@
         <script src="/js/user-settings.js?v=8"></script>
         <script src="/js/chat-avatar.js?v=3"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
-        <script src="/js/api.js?v=11" defer></script>
-        <script src="/js/server-rail.js?v=6" defer></script>
+        <script src="/js/api.js?v=12" defer></script>
+        <script src="/js/server-rail.js?v=7" defer></script>
         <script src="../js/main.js?v=11" defer></script>
         <script>
     const setHomeCount = (name, count) => {

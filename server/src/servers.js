@@ -1,4 +1,4 @@
-const { randomBytes } = require("node:crypto");
+const { randomInt } = require("node:crypto");
 const { all, get, run, withWriteTransaction, migrateServerChatChannels } = require("./db");
 const { requireAuth } = require("./auth");
 const { isValidProfileImage } = require("./validate");
@@ -7,6 +7,9 @@ const defaultChannelName = "general";
 const membersPageSize = 40;
 const iconDataPrefix = "data:image/png;base64,";
 const maxIconBytes = 256 * 1024;
+const inviteAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+const shortInvitePattern = /^[A-Za-z0-9]{8}$/;
+const legacyInvitePattern = /^[A-Fa-f0-9]{32}$/;
 
 const initServers = async () => {
     await run(`
@@ -43,6 +46,13 @@ const initServers = async () => {
             UNIQUE(server_id, name)
         );
     `);
+    await run(`
+        CREATE TABLE IF NOT EXISTS server_channel_invites (
+            server_channel_id INTEGER PRIMARY KEY REFERENCES server_channels(id) ON DELETE CASCADE,
+            code TEXT NOT NULL UNIQUE COLLATE BINARY
+                CHECK (length(code) = 8 AND code NOT GLOB '*[^A-Za-z0-9]*')
+        );
+    `);
     // Creating a server and adding its owner must succeed or fail together.
     await run(`
         CREATE TRIGGER IF NOT EXISTS add_server_owner_to_members
@@ -76,6 +86,35 @@ const firstChannel = `
     )
     LEFT JOIN channels AS chat ON chat.server_channel_id = channel.id
 `;
+
+async function allocateInviteCode(read) {
+    let code;
+    do {
+        code = Array.from({ length: 8 }, () => inviteAlphabet[randomInt(inviteAlphabet.length)]).join("");
+    } while (await read("SELECT 1 FROM server_channel_invites WHERE code = ?", [code]));
+    return code;
+}
+
+function saveChannelInvite(write, channelId, code) {
+    return write("INSERT INTO server_channel_invites (server_channel_id, code) VALUES (?, ?)", [channelId, code]);
+}
+
+function findInvitedChannel(read, code) {
+    if (shortInvitePattern.test(code)) {
+        return read(`
+            SELECT channel.server_id, channel.id, channel.name, chat.id AS channel_id
+            FROM server_channel_invites AS invite
+            JOIN server_channels AS channel ON channel.id = invite.server_channel_id
+            JOIN channels AS chat ON chat.server_channel_id = channel.id
+            WHERE invite.code = ?;
+        `, [code]);
+    }
+    return read(`
+        SELECT servers.id AS server_id, channel.id, channel.name, chat.id AS channel_id
+        FROM servers ${firstChannel}
+        WHERE servers.invite_code = ?;
+    `, [code.toLowerCase()]);
+}
 
 function toServer(row, userId) {
     const isOwner = row.owner_user_id === userId;
@@ -150,9 +189,9 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserO
         if (creationKey !== null && (typeof creationKey !== "string" || !/^[a-f0-9-]{36}$/.test(creationKey))) {
             return res.status(400).json({ error: "The server setup session is invalid." });
         }
-        const inviteCode = randomBytes(16).toString("hex");
         const createdAt = Date.now();
         const result = await withWriteTransaction(async (write, read) => {
+            const inviteCode = await allocateInviteCode(read);
             const server = await write(`
                 INSERT INTO servers (name, owner_user_id, invite_code, created_at, icon, creation_key)
                 VALUES (?, ?, ?, ?, ?, ?)
@@ -163,6 +202,7 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserO
                     [server.lastID, channel, createdAt]);
                 await write("INSERT INTO channels (type, created_at, server_channel_id) VALUES ('server', ?, ?)",
                     [createdAt, lastID]);
+                await saveChannelInvite(write, lastID, inviteCode);
             }
             const row = await read(`
                 SELECT ${serverFields} FROM servers ${firstChannel}
@@ -174,26 +214,27 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserO
     });
 
     app.post("/api/servers/join", requireAuth, async (req, res) => {
-        const inviteCode = typeof req.body?.invite_code === "string" ? req.body.invite_code.trim().toLowerCase() : "";
-        if (!/^[a-f0-9]{32}$/.test(inviteCode)) {
+        const inviteCode = typeof req.body?.invite_code === "string" ? req.body.invite_code.trim() : "";
+        if (!shortInvitePattern.test(inviteCode) && !legacyInvitePattern.test(inviteCode)) {
             return res.status(400).json({ error: "Enter a valid server invite code." });
         }
-        const server = await withWriteTransaction(async (write, read) => {
-            const invited = await read(`
-                SELECT ${serverFields} FROM servers ${firstChannel} WHERE servers.invite_code = ?;
-            `, [inviteCode]);
+        const joined = await withWriteTransaction(async (write, read) => {
+            const invited = await findInvitedChannel(read, inviteCode);
             if (!invited) return null;
             await write(`
                 INSERT INTO server_members (server_id, user_id, joined_at)
                 VALUES (?, ?, ?)
                 ON CONFLICT(server_id, user_id) DO NOTHING;
-            `, [invited.id, req.user.id, Date.now()]);
-            return invited;
+            `, [invited.server_id, req.user.id, Date.now()]);
+            const server = await read(`
+                SELECT ${serverFields} FROM servers ${firstChannel} WHERE servers.id = ?;
+            `, [invited.server_id]);
+            return { server, channel: { id: invited.id, name: invited.name, channel_id: invited.channel_id } };
         });
-        if (!server) {
+        if (!joined) {
             return res.status(404).json({ error: "No server matches that invite code." });
         }
-        return res.json({ server: toServer(server, req.user.id) });
+        return res.json({ server: toServer(joined.server, req.user.id), channel: joined.channel });
     });
 
     app.delete("/api/servers/:id/membership", requireAuth, async (req, res) => {
@@ -258,6 +299,32 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserO
         `, [req.params.id, req.user.id]);
         if (!channels.length) return res.status(404).json({ error: "Server not found." });
         return res.json({ channels });
+    });
+
+    app.post("/api/servers/:serverId/channels/:channelId/invites", requireAuth, async (req, res) => {
+        const serverId = Number(req.params.serverId);
+        const channelId = Number(req.params.channelId);
+        if (!Number.isSafeInteger(serverId) || serverId < 1 || !Number.isSafeInteger(channelId) || channelId < 1) {
+            return res.status(404).json({ error: "Channel not found." });
+        }
+        const result = await withWriteTransaction(async (write, read) => {
+            const channel = await read(`
+                SELECT servers.owner_user_id, invite.code
+                FROM server_channels AS channel
+                JOIN servers ON servers.id = channel.server_id
+                JOIN server_members AS member ON member.server_id = servers.id AND member.user_id = ?
+                LEFT JOIN server_channel_invites AS invite ON invite.server_channel_id = channel.id
+                WHERE channel.server_id = ? AND channel.id = ?;
+            `, [req.user.id, serverId, channelId]);
+            if (!channel) return { status: 404, error: "Channel not found." };
+            if (channel.owner_user_id !== req.user.id) return { status: 403, error: "Only the server owner can invite people." };
+            if (channel.code) return { code: channel.code };
+            const code = await allocateInviteCode(read);
+            await saveChannelInvite(write, channelId, code);
+            return { code };
+        });
+        if (result.error) return res.status(result.status).json({ error: result.error });
+        return res.json({ invite_code: result.code });
     });
 
     app.get("/api/servers/:id/members", requireAuth, async (req, res) => {

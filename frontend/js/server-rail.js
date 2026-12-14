@@ -27,9 +27,11 @@
     const channelList = workspace.querySelector("[data-server-channel-list]");
     const noChannels = workspace.querySelector("[data-server-no-channels]");
     const channelHeading = workspace.querySelector("[data-server-space-channel]");
-    const inviteButton = workspace.querySelector("[data-server-invite-open]");
+    const channelInviteButton = document.getElementById("server-channel-invite-button");
     const inviteDialog = document.getElementById("server-invite-dialog");
+    const inviteTitle = document.getElementById("server-invite-title");
     const inviteCode = document.getElementById("server-invite-code");
+    const copyInvite = inviteDialog.querySelector("[data-server-copy]");
     const copyStatus = inviteDialog.querySelector("[data-server-copy-status]");
     const members = workspace.querySelector("[data-server-member-pane]");
     const workspaceGrid = members.closest(".server-workspace-grid");
@@ -77,6 +79,7 @@
     let selectedMember = null;
     let memberMediaRequest = null;
     let dialogRevision = 0;
+    let inviteRevision = 0;
     let dialogTrigger;
     let actionTarget;
     let deleteTarget;
@@ -226,7 +229,7 @@
         channelHeading.title = heading;
         if (selectedChannel?.channel_id === channel?.channel_id) return;
         selectedChannel = channel;
-        for (const button of channelList.children) {
+        for (const button of channelList.querySelectorAll("[data-server-channel]")) {
             if (button.dataset.serverChannel === String(channel?.id)) button.setAttribute("aria-current", "page");
             else button.removeAttribute("aria-current");
         }
@@ -246,11 +249,13 @@
         channelToggle.title = label;
     }
 
-    function showChannels(entries) {
+    function showChannels(entries, preferredChannel = selectedChannel) {
         channels = entries.filter((channel) => Number.isSafeInteger(channel?.channel_id));
         noChannels.hidden = channels.length > 0;
-        const activeChannel = channels.find((channel) => channel.channel_id === selectedChannel?.channel_id) || channels[0] || null;
+        const activeChannel = channels.find((channel) => channel.channel_id === preferredChannel?.channel_id) || channels[0] || null;
         channelList.replaceChildren(...channels.map((channel) => {
+            const row = document.createElement("div");
+            row.className = "server-channel-row";
             const button = document.createElement("button");
             button.type = "button";
             button.className = "server-channel";
@@ -263,7 +268,15 @@
             name.dataset.serverChannelName = "";
             name.textContent = channel.name;
             button.append(marker, name);
-            return button;
+            row.append(button);
+            if (selectedServer?.is_owner) {
+                const invite = channelInviteButton.content.firstElementChild.cloneNode(true);
+                invite.dataset.serverInviteOpen = channel.id;
+                invite.title = "Invite to #" + channel.name;
+                invite.setAttribute("aria-label", invite.title);
+                row.append(invite);
+            }
+            return row;
         }));
         selectChannel(activeChannel);
     }
@@ -278,6 +291,28 @@
             showChannels(result.channels);
         } catch {
             // The first channel from the server list remains available.
+        }
+    }
+
+    async function openChannelInvite(channel) {
+        if (inviteDialog.open || !selectedServer?.is_owner) return;
+        const revision = ++inviteRevision;
+        inviteTitle.textContent = "Invite to #" + channel.name;
+        inviteCode.value = "";
+        copyInvite.disabled = true;
+        copyStatus.textContent = "Getting invite code…";
+        copyStatus.hidden = false;
+        inviteDialog.showModal();
+        try {
+            const result = await api.getServerChannelInvite(selectedServer.id, channel.id);
+            if (!inviteDialog.open || revision !== inviteRevision) return;
+            inviteCode.value = result.invite_code;
+            copyInvite.disabled = false;
+            copyStatus.hidden = true;
+        } catch (error) {
+            if (inviteDialog.open && revision === inviteRevision) {
+                copyStatus.textContent = error.message || "Could not get an invite code.";
+            }
         }
     }
 
@@ -328,7 +363,6 @@
         setupForm.reset();
         updateCustomChannel();
         details.hidden = true;
-        inviteButton.hidden = true;
         setMemberPaneVisible(false);
         clearMembers();
         setChannelPaneAvailable(false);
@@ -512,21 +546,26 @@
         }
     }
 
-    function showServer(server) {
+    function showServer(server, invitedChannel) {
         const previousServerId = selectedServer?.id;
         resetDraft();
         selectedServer = server;
         workspace.querySelector("[data-server-role]").textContent = server.is_owner ? "Owner" : "Member";
         title.textContent = server.name;
         paintIcon(workspace.querySelector("[data-server-workspace-icon]"), server.name, server.icon_url);
-        inviteButton.hidden = !server.invite_code;
         details.hidden = false;
         closeMemberProfile();
         setMemberPaneVisible(true);
         setChannelPaneAvailable(true);
         clearMembers();
         enterWorkspace();
-        if (previousServerId !== server.id) showChannels(server.channel ? [server.channel] : []);
+        if (previousServerId !== server.id || invitedChannel) {
+            let entries = previousServerId === server.id ? channels : [server.channel];
+            if (invitedChannel && !entries.some((channel) => channel?.id === invitedChannel.id)) {
+                entries = [...entries, invitedChannel];
+            }
+            showChannels(entries, invitedChannel ?? selectedChannel);
+        }
         void loadChannels(server.id);
         renderRails();
         channelHeading.focus({ preventScroll: true });
@@ -598,7 +637,7 @@
         if (server.is_owner) {
             deleteTarget = target;
             deleteDialog.querySelector("#server-delete-description").textContent =
-                server.name + " and its channel history will be permanently deleted. Its invite code will expire.";
+                server.name + " and its channel history will be permanently deleted. Its invite codes will expire.";
             deleteError.hidden = true;
             deleteDialog.showModal();
             return;
@@ -654,7 +693,7 @@
             storeServer(result.server);
             if (dialog.open && revision === dialogRevision) {
                 handoffFromDialog();
-                showServer(result.server);
+                showServer(result.server, result.channel);
             }
         } catch (error) {
             if (dialog.open && revision === dialogRevision) {
@@ -749,8 +788,13 @@
     });
 
     channelList.addEventListener("click", (event) => {
-        const button = event.target.closest("[data-server-channel]");
-        if (button) selectChannel(channels.find((channel) => String(channel.id) === button.dataset.serverChannel) || null);
+        const button = event.target.closest("[data-server-channel], [data-server-invite-open]");
+        if (!button) return;
+        const inviteId = button.dataset.serverInviteOpen;
+        const channel = channels.find((channel) => String(channel.id) === (inviteId ?? button.dataset.serverChannel));
+        if (!channel) return;
+        if (inviteId) void openChannelInvite(channel);
+        else selectChannel(channel);
     });
     channelToggle.addEventListener("click", () => {
         channelsCollapsed = !channelsCollapsed;
@@ -790,14 +834,8 @@
         window.dispatchEvent(new CustomEvent("omexi:open-member-profile", { detail: { trigger: selectedMember } }));
     });
     window.addEventListener("omexi:profile-opened", () => closeMemberProfile());
-    inviteButton.addEventListener("click", () => {
-        if (inviteDialog.open || !selectedServer?.invite_code) return;
-        inviteCode.value = selectedServer.invite_code;
-        copyStatus.hidden = true;
-        inviteDialog.showModal();
-    });
     inviteDialog.querySelector("[data-server-invite-close]").addEventListener("click", () => inviteDialog.close());
-    inviteDialog.querySelector("[data-server-copy]").addEventListener("click", async () => {
+    copyInvite.addEventListener("click", async () => {
         const code = inviteCode.value;
         try {
             await navigator.clipboard.writeText(code);

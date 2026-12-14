@@ -1,39 +1,17 @@
-.server-workspace-header {
-    container: server-toolbar / inline-size;
-}
-
-.server-workspace-header [data-server-invite-open]:not([hidden]) {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-}
-
-.server-workspace-header [data-server-invite-open] svg {
-    flex: none;
-    width: 16px;
-    height: 16px;
-}
-
-@container server-toolbar (max-width: 220px) {
-    .server-workspace-header [data-server-invite-open] {
-        justify-content: center;
-        width: 36px;
-        padding-inline: 0;
-    }
-
-    .server-workspace-header [data-server-invite-open] span {
-        display: none;
-    }
-}
-
 .server-channel-list {
     display: grid;
     gap: 4px;
 }
 
+.server-channel-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    border-radius: 9px;
+}
+
 .server-channel-list .server-channel {
-    width: 100%;
+    min-width: 0;
     border: 0;
     background: transparent;
     font: inherit;
@@ -41,9 +19,33 @@
     cursor: pointer;
 }
 
-.server-channel-list .server-channel:hover,
-.server-channel-list .server-channel[aria-current="page"] {
+.server-channel-row:hover,
+.server-channel-row:has(> .server-channel[aria-current="page"]) {
     background: #f2dfd0;
+}
+
+.server-channel-invite {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-inline-end: 3px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    color: #88503a;
+    background: transparent;
+    cursor: pointer;
+}
+
+.server-channel-invite:hover {
+    background: #ecd5c4;
+}
+
+.server-channel-invite svg {
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
 }
 
 .server-workspace-content:has(.server-chat:not([hidden])) {

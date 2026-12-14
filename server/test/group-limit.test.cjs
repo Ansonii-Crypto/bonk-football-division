@@ -249,6 +249,7 @@ test("group management belongs to proven legacy creators and new group creators"
 });
 
 test("server setup migrates existing memberships and finalizes once with its first channel", { timeout: 30000 }, async (t) => {
+    const legacyInvite = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
     const { request } = await startFixture(t, async (directory) => {
         await seedGroupsBeforeOwnership(directory);
         const db = new sqlite.Database(path.join(directory, "omexi.db"));
@@ -275,7 +276,7 @@ test("server setup migrates existing memberships and finalizes once with its fir
                     id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
                     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL
                 );
-                INSERT INTO servers VALUES (1, 'Existing server', 1, 'existing-server', 1);
+                INSERT INTO servers VALUES (1, 'Existing server', 1, '${legacyInvite}', 1);
                 INSERT INTO server_members VALUES (1, 1, 1);
                 INSERT INTO channels VALUES (42, 'dm', NULL, 2), (500, 'dm', NULL, 3);
                 DELETE FROM channels WHERE id = 500;
@@ -292,6 +293,10 @@ test("server setup migrates existing memberships and finalizes once with its fir
     const guest = await register(request, "server-setup-guest");
     const migrated = (await request("servers", { cookie })).body.servers;
     assert.equal(migrated.length, 1);
+    const legacyJoin = await request("servers/join", { cookie: guest, data: { invite_code: legacyInvite.toUpperCase() } });
+    assert.equal(legacyJoin.status, 200);
+    assert.equal(legacyJoin.body.server.id, migrated[0].id);
+    assert.deepEqual(legacyJoin.body.channel, migrated[0].channel);
     assert.equal(migrated[0].channel.name, "general");
     const migratedChannelId = migrated[0].channel.channel_id;
     assert.ok(migratedChannelId > 500, "migration keeps the previous channel ID high-water mark");
@@ -353,4 +358,79 @@ test("server members may leave and rejoin, and owners may delete servers and the
     }
     assert.equal((await request(endpoint + "/members", { cookie: member })).status, 404);
     assert.equal((await join(visitor)).status, 404);
+});
+
+test("server channel invites use case-sensitive short codes and open the invited channel", { timeout: 30000 }, async (t) => {
+    const { directory, request } = await startFixture(t);
+    const [owner, member, visitor] = await Promise.all([
+        register(request, "invite-owner"),
+        register(request, "invite-member"),
+        register(request, "invite-visitor")
+    ]);
+    const created = await request("servers", { cookie: owner, data: { name: "Invite workshop" } });
+    assert.equal(created.status, 201);
+    const server = created.body.server;
+    const serverEndpoint = `servers/${server.id}`;
+    const firstChannel = server.channel;
+    const shortCode = /^[A-Za-z0-9]{8}$/;
+    assert.match(server.invite_code, shortCode);
+
+    const createInvite = (channelId, cookie) => request(`${serverEndpoint}/channels/${channelId}/invites`, { method: "POST", cookie });
+    const join = (cookie, invite_code) => request("servers/join", { cookie, data: { invite_code } });
+
+    assert.equal((await createInvite(firstChannel.id, visitor)).status, 404);
+    const firstJoin = await join(member, ` ${server.invite_code} `);
+    assert.equal(firstJoin.status, 200);
+    assert.deepEqual(firstJoin.body.channel, firstChannel);
+    assert.equal((await createInvite(firstChannel.id, member)).status, 403);
+    assert.equal((await createInvite(firstChannel.id + 10000, owner)).status, 404);
+    const firstInvite = await createInvite(firstChannel.id, owner);
+    assert.equal(firstInvite.status, 200);
+    assert.equal(firstInvite.body.invite_code, server.invite_code);
+
+    const db = new sqlite.Database(path.join(directory, "omexi.db"));
+    db.configure("busyTimeout", 5000);
+    const execute = (sql) => new Promise((resolve, reject) => db.exec(sql, (error) => error ? reject(error) : resolve()));
+    try {
+        // Seed another channel so landing there can be distinguished from the server's first channel.
+        await execute(`
+            BEGIN IMMEDIATE;
+            INSERT INTO server_channels (server_id, name, created_at) VALUES (${server.id}, 'second-room', 2);
+            INSERT INTO channels (type, created_at, server_channel_id) VALUES ('server', 2, last_insert_rowid());
+            COMMIT;
+        `);
+        const { body } = await request(`${serverEndpoint}/channels`, { cookie: owner });
+        const secondChannel = body.channels.find((channel) => channel.name === "second-room");
+        assert.ok(secondChannel);
+        const secondInvites = await Promise.all(Array.from({ length: 2 }, () => createInvite(secondChannel.id, owner)));
+        for (const invite of secondInvites) {
+            assert.equal(invite.status, 200);
+            assert.match(invite.body.invite_code, shortCode);
+            assert.notEqual(invite.body.invite_code, server.invite_code);
+        }
+        assert.equal(secondInvites[0].body.invite_code, secondInvites[1].body.invite_code);
+
+        // Both codes have the same lowercase spelling and must resolve separately.
+        await execute(`
+            UPDATE server_channel_invites SET code = 'AbCd1234' WHERE server_channel_id = ${firstChannel.id};
+            UPDATE server_channel_invites SET code = 'aBCd1234' WHERE server_channel_id = ${secondChannel.id};
+        `);
+        assert.equal((await join(visitor, "aBCd123!")).status, 400);
+        assert.equal((await join(visitor, "ABCD1234")).status, 404);
+        assert.deepEqual((await request("servers", { cookie: visitor })).body.servers, []);
+        const firstResult = await join(visitor, "AbCd1234");
+        assert.equal(firstResult.status, 200);
+        assert.deepEqual(firstResult.body.channel, firstChannel);
+        assert.equal(firstResult.body.server.invite_code, undefined);
+        const secondResult = await join(member, "aBCd1234");
+        assert.equal(secondResult.status, 200);
+        assert.deepEqual(secondResult.body.channel, secondChannel);
+        assert.deepEqual(secondResult.body.server.channel, firstChannel);
+
+        assert.equal((await request(serverEndpoint, { method: "DELETE", cookie: owner })).status, 200);
+        assert.equal((await join(visitor, "AbCd1234")).status, 404);
+        assert.equal((await join(member, "aBCd1234")).status, 404);
+    } finally {
+        await new Promise((resolve) => db.close(resolve));
+    }
 });
