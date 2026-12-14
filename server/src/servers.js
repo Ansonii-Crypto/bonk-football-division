@@ -1,7 +1,7 @@
 const { randomInt } = require("node:crypto");
 const { all, get, run, withWriteTransaction, migrateServerChatChannels } = require("./db");
 const { requireAuth } = require("./auth");
-const { isValidProfileImage } = require("./validate");
+const { isValidProfileImage, readProfileSurfaces } = require("./validate");
 
 const defaultChannelName = "general";
 const membersPageSize = 40;
@@ -338,7 +338,7 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserO
         if (!membership) return res.status(404).json({ error: "Server not found." });
         const rows = await all(`
             SELECT users.id, COALESCE(NULLIF(users.public_username, ''), users.username) AS username,
-                   users.display_name, users.discriminator, users.status_text,
+                   users.display_name, users.discriminator, users.status_text, users.profile_surfaces,
                    avatar.revision AS avatar_revision, avatar.content_type AS avatar_type, avatar.crop_json AS avatar_crop_json
             FROM server_members
             JOIN users ON users.id = server_members.user_id
@@ -346,9 +346,10 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserO
             WHERE server_members.server_id = ? AND server_members.user_id > ?
             ORDER BY server_members.user_id LIMIT ?;
         `, [req.params.id, after, membersPageSize + 1]);
-        const members = rows.slice(0, membersPageSize).map(({ avatar_revision, avatar_type, avatar_crop_json, ...member }) => ({
+        const members = rows.slice(0, membersPageSize).map(({ avatar_revision, avatar_type, avatar_crop_json, profile_surfaces, ...member }) => ({
             ...member,
             is_online: member.id === req.user.id || isUserOnline(member.id),
+            profile_surfaces: readProfileSurfaces(profile_surfaces, { peer: true }),
             media: {
                 avatar: peerProfileImage(member.id, "avatar", {
                     revision: avatar_revision, content_type: avatar_type, crop_json: avatar_crop_json

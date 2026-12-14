@@ -5,7 +5,10 @@ const authenticateSession = async (req) => {
         return "Unauthorized";
     }
     const user = await get(
-        "SELECT id, username, public_username, discriminator, display_name, email, session_version, status_text, message_surface_pattern, message_surface_color, message_surface_color_2, message_surface_color_3, message_surface_color_4, message_surface_color_5 FROM users WHERE id = ?",
+        `SELECT id, username, public_username, discriminator, display_name, email, session_version, status_text,
+                message_surface_pattern, message_surface_color, message_surface_color_2, message_surface_color_3,
+                message_surface_color_4, message_surface_color_5, profile_surfaces
+         FROM users WHERE id = ?`,
         [req.session.userId]
     );
     if (!user) {

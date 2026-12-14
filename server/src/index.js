@@ -15,6 +15,7 @@ const { loginLimiter, registerLimiter, resetLimiter } = require("./rateLimit");
 const { requireAuth, requirePageAuth, requireRecentAuth } = require("./auth");
 const { initServers, mountServerRoutes } = require("./servers");
 const { validateGroupChatBackground, readGroupChatBackground } = require("./validate");
+const { validateProfileSurfaces, readProfileSurfaces } = require("./validate");
 const { profileImageTypes, isValidProfileImage } = require("./validate");
 const { normalizeUsername, normalizeEmail, normalizeDiscriminator, normalizeMessageSurfacePattern, normalizeMessageSurfaceColor, isValidUsername, isValidDiscriminator, isValidMessageSurfacePattern, isValidMessageSurfaceColor, isValidEmailNode, validatePassword } = require("./validate");
 
@@ -271,6 +272,7 @@ const toProfile = (user) => ({
     email: user.email,
     status_text: user.status_text || "",
     can_publish_group_layout_templates: isTemplateDeveloper(user),
+    profile_surfaces: readProfileSurfaces(user.profile_surfaces),
     ...getMessageSurfaceSettings(user)
 });
 
@@ -1229,6 +1231,7 @@ app.get("/api/groups/:id/members", requireAuth, async (req, res) => {
                 u.message_surface_color_3,
                 u.message_surface_color_4,
                 u.message_surface_color_5,
+                u.profile_surfaces,
                 avatar.revision AS avatar_revision,
                 avatar.content_type AS avatar_type,
                 avatar.crop_json AS avatar_crop_json,
@@ -1250,6 +1253,7 @@ app.get("/api/groups/:id/members", requireAuth, async (req, res) => {
         display_name: row.display_name,
         discriminator: row.discriminator,
         status_text: row.status_text || "",
+        profile_surfaces: readProfileSurfaces(row.profile_surfaces, { peer: true }),
         ...getMessageSurfaceSettings(row),
         media: {
             avatar: peerProfileImage(row.id, "avatar", {
@@ -1268,7 +1272,7 @@ app.get("/api/groups/:id/members", requireAuth, async (req, res) => {
 app.get("/api/channels/dm", requireAuth, async (req, res) => {
     const rows = await all(`
         SELECT channel.id AS channel_id, user.id, user.username, user.public_username, user.display_name,
-               user.discriminator, user.status_text, avatar.revision, avatar.content_type, avatar.crop_json,
+               user.discriminator, user.status_text, user.profile_surfaces, avatar.revision, avatar.content_type, avatar.crop_json,
                viewer.sidebar_state, EXISTS (SELECT 1 FROM messages WHERE channel_id = channel.id) AS has_history
         FROM dm_participants viewer
         JOIN channels channel ON channel.id = viewer.channel_id AND channel.type = 'dm'
@@ -1285,6 +1289,7 @@ app.get("/api/channels/dm", requireAuth, async (req, res) => {
     }).map((row) => ({
         channel_id: row.channel_id,
         ...toPublicIdentity(row),
+        profile_surfaces: readProfileSurfaces(row.profile_surfaces, { peer: true }),
         avatar: peerProfileImage(row.id, "avatar", row)
     }));
     return res.set("Cache-Control", "private, no-store").json({ conversations });
@@ -1331,7 +1336,11 @@ app.post("/api/channels/dm", requireAuth, async (req, res) => {
     if (!otherUser) {
         return res.status(404).json({ error: "User not found" });
     }
-    const otherIdentity = { ...toPublicIdentity(otherUser), media: await getPeerProfileMedia(otherUser.id) };
+    const otherIdentity = {
+        ...toPublicIdentity(otherUser),
+        profile_surfaces: readProfileSurfaces(otherUser.profile_surfaces, { peer: true }),
+        media: await getPeerProfileMedia(otherUser.id)
+    };
     const { channelId, changed } = await openDmChannel(req.user.id, otherUser.id);
     if (changed) broadcastToUser(req.user.id, { type: "dm_list_changed" });
     return res.json({
@@ -1967,8 +1976,14 @@ app.get("/api/users/:id/profile-images", requireAuth, async (req, res) => {
     if (!Number.isSafeInteger(userId) || userId < 1) return res.sendStatus(404);
     const access = await getPeerProfileAccess(req.user.id, userId, Number(req.query.channel));
     if (!access) return res.sendStatus(403);
-    const media = await getPeerProfileMedia(userId, access.channelId);
-    return res.set("Cache-Control", "private, no-store").json({ media });
+    const [media, user] = await Promise.all([
+        getPeerProfileMedia(userId, access.channelId),
+        get("SELECT profile_surfaces FROM users WHERE id = ?", [userId])
+    ]);
+    return res.set("Cache-Control", "private, no-store").json({
+        media,
+        profile_surfaces: readProfileSurfaces(user?.profile_surfaces, { peer: true })
+    });
 });
 
 app.get("/api/users/:id/profile-images/:kind", requireAuth, async (req, res) => {
@@ -2165,6 +2180,26 @@ app.put("/api/me/message-surface", requireAuth, async (req, res) => {
     req.user.message_surface_color_5 = surfaceColor5;
 
     return res.json({ ok: true, user: toProfile(req.user) });
+});
+
+app.put("/api/me/profile-surfaces", requireAuth, async (req, res) => {
+    const changes = validateProfileSurfaces(req.body?.profile_surfaces);
+    if (!changes) {
+        return res.status(400).json({ error: "Invalid profile background." });
+    }
+
+    req.user.profile_surfaces = await withWriteTransaction(async (write, read) => {
+        const user = await read("SELECT profile_surfaces FROM users WHERE id = ?", [req.user.id]);
+        const surfaces = readProfileSurfaces(user?.profile_surfaces);
+        for (const [key, background] of Object.entries(changes)) {
+            if (background) surfaces[key] = background;
+            else delete surfaces[key];
+        }
+        const stored = JSON.stringify(surfaces);
+        await write("UPDATE users SET profile_surfaces = ?, updated_at = ? WHERE id = ?", [stored, Date.now(), req.user.id]);
+        return stored;
+    });
+    return res.set("Cache-Control", "private, no-store").json({ ok: true, user: toProfile(req.user) });
 });
 
 app.post("/api/reauth", requireAuth, async (req, res) => {

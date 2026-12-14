@@ -13,13 +13,15 @@
         <link rel="stylesheet" href="css/context-menu.css?v=1" />
         <link rel="stylesheet" href="css/group-cards.css?v=5" />
         <link rel="stylesheet" href="css/group-chat.css?v=7" />
+        <link rel="stylesheet" href="css/profile-surfaces.css?v=1" />
         <link rel="stylesheet" href="css/chat-panels.css?v=5" />
         <link rel="stylesheet" href="css/dm-sidebar.css?v=2" />
         <link rel="stylesheet" href="css/group-editor.css?v=5" />
         <link rel="stylesheet" href="css/user-settings.css?v=10" />
         <link rel="stylesheet" href="css/colour-picker.css?v=1" />
-        <link rel="stylesheet" href="css/server-rail.css?v=6" />
-        <link rel="stylesheet" href="css/server-chat.css?v=4" />
+        <link rel="stylesheet" href="css/server-rail.css?v=7" />
+        <link rel="stylesheet" href="css/server-chat.css?v=5" />
+        <link rel="stylesheet" href="css/dm-settings.css?v=1" />
     </head>
     <body class="home-body" data-auth-pending>
         <div class="page home">
@@ -231,7 +233,7 @@
                                 <h2 class="dm-section-title">People</h2>
                                 <div class="dm-list" data-dm-user-list></div>
                                 <div class="dm-user-actions">
-                                    <div class="dm-user-profile" aria-label="User settings">
+                                    <div class="dm-user-profile" aria-label="User settings" data-user-nameplate>
                                         <button
                                             class="dm-user-meta"
                                             type="button"
@@ -254,7 +256,7 @@
                                         </button>
                                     </div>
                                     <button class="dm-user-scrim" type="button" aria-hidden="true" tabindex="-1" data-user-status-quick-close></button>
-                                    <div class="dm-user-settings" aria-label="Quick status panel" data-user-status-quick-panel>
+                                    <div class="dm-user-settings" aria-label="Quick status panel" data-user-status-quick-panel inert>
                                         <p class="dm-user-settings-title">Quick status</p>
                                         <div class="dm-user-settings-field">
                                             <span>Status</span>
@@ -285,6 +287,10 @@
                                                 <path id="chat-invite-icon" fill="none" stroke="currentColor" stroke-width="1.7"
                                                     stroke-linecap="round" stroke-linejoin="round"
                                                     d="M9 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1m4-12v6m-3-3h6" />
+                                                <g id="chat-settings-icon">
+                                                    <path d="m9.8 3-.7 2.2-2 .9-2.1-.5L3 9l1.5 1.7v2.6L3 15l2 3.4 2.1-.5 2 .9.7 2.2h4.4l.7-2.2 2-.9 2.1.5 2-3.4-1.5-1.7v-2.6L21 9l-2-3.4-2.1.5-2-.9-.7-2.2Z" />
+                                                    <circle cx="12" cy="12" r="3" />
+                                                </g>
                                             </defs>
                                             <use href="#dm-sidebar-frame" />
                                             <path class="dm-pane-chevron" d="m15.5 9.5-2.5 2.5 2.5 2.5" />
@@ -304,10 +310,14 @@
                                             <span>Invite</span>
                                         </button>
                                         <button class="dm-header-settings" type="button" data-groups-settings aria-label="Group settings" title="Group settings" aria-haspopup="dialog" hidden>
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.8 3-.7 2.2-2 .9-2.1-.5L3 9l1.5 1.7v2.6L3 15l2 3.4 2.1-.5 2 .9.7 2.2h4.4l.7-2.2 2-.9 2.1.5 2-3.4-1.5-1.7v-2.6L21 9l-2-3.4-2.1.5-2-.9-.7-2.2Z" /><circle cx="12" cy="12" r="3" /></svg>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chat-settings-icon" /></svg>
                                         </button>
                                     </div>
                                     <button class="groups-action groups-directory-add" type="button" data-group-add>Add group</button>
+                                    <button class="dm-pane-toggle dm-settings-toggle" type="button" data-dm-settings-open
+                                        aria-label="DM settings" title="DM settings" aria-haspopup="dialog" aria-controls="dm-settings-dialog" hidden>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chat-settings-icon" /></svg>
+                                    </button>
                                     <button class="dm-pane-toggle" type="button" data-dm-pane-toggle="details"
                                         aria-controls="dm-details" aria-expanded="true" aria-label="Hide profile" title="Hide profile">
                                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -870,6 +880,33 @@
                                             </div>
                                         </div>
                                     </div>
+                                    <section class="profile-surface-settings" data-profile-surface-settings aria-labelledby="profile-surface-title">
+                                        <h3 class="user-settings-title" id="profile-surface-title">Profile backgrounds</h3>
+                                        <div class="profile-surface-select">
+                                            <label class="user-settings-label" for="profile-surface-select">Profile surface</label>
+                                            <select class="user-settings-input" id="profile-surface-select" data-profile-surface-select>
+                                                <option value="nameplate">Your nameplate</option>
+                                                <option value="full_profile">Full profile</option>
+                                                <option value="compact_profile">Compact profile</option>
+                                                <option value="member_row">Group and server member name</option>
+                                                <option value="notes_profile">Saved Notes profile</option>
+                                                <option value="dm_profile">Profile others see in DMs</option>
+                                            </select>
+                                        </div>
+                                        <div class="profile-surface-preview" data-profile-surface-preview aria-label="Profile background preview">
+                                            <div class="profile-surface-preview-banner" aria-hidden="true"></div>
+                                            <div class="profile-surface-preview-body">
+                                                <div class="profile-surface-preview-identity">
+                                                    <span class="profile-surface-preview-avatar" data-account-avatar aria-hidden="true"></span>
+                                                    <div>
+                                                        <p data-profile-surface-preview-name></p>
+                                                        <p data-profile-surface-preview-status></p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div data-profile-surface-controls></div>
+                                    </section>
                                     <div class="user-settings-actions">
                                         <button class="user-settings-save" type="button" data-user-settings-save>Save changes</button>
                                     </div>
@@ -1367,6 +1404,7 @@
                                     <p class="server-dialog-note" data-server-no-channels>No channels yet.</p>
                                     <div class="server-channel-list" data-server-channel-list></div>
                                 </div>
+                                <div class="server-account-controls" data-server-account-controls></div>
                             </aside>
                             <div class="server-workspace-content">
                                 <header class="server-workspace-header">
@@ -1533,6 +1571,44 @@
             </form>
         </dialog>
 
+        <dialog class="server-dialog dm-settings-dialog" id="dm-settings-dialog" aria-labelledby="dm-settings-title" aria-describedby="dm-settings-contact">
+            <div class="server-dialog-header">
+                <div>
+                    <h2 id="dm-settings-title">DM settings</h2>
+                    <p class="server-dialog-note" id="dm-settings-contact"></p>
+                </div>
+                <button class="server-dialog-close" type="button" data-dm-settings-dismiss aria-label="Close DM settings">&times;</button>
+            </div>
+            <form class="dm-settings-form">
+                <section class="dm-settings-section" aria-labelledby="dm-settings-background-title">
+                    <div>
+                        <h3 id="dm-settings-background-title">Chat background</h3>
+                        <p class="server-dialog-note">Your background is saved on this device.</p>
+                    </div>
+                    <div data-dm-settings-background></div>
+                </section>
+                <section class="dm-settings-section" aria-labelledby="dm-settings-preferences-title">
+                    <h3 id="dm-settings-preferences-title">User preferences</h3>
+                    <div class="dm-settings-options">
+                        <button class="server-dialog-action" type="button" disabled>Mute notifications</button>
+                        <button class="server-dialog-action" type="button" disabled>Read receipts</button>
+                    </div>
+                </section>
+                <section class="dm-settings-section dm-settings-section--moderation" aria-labelledby="dm-settings-moderation-title">
+                    <h3 id="dm-settings-moderation-title">Moderator actions</h3>
+                    <div class="dm-settings-options">
+                        <button class="server-dialog-action" type="button" disabled>Block user</button>
+                        <button class="server-dialog-action" type="button" disabled>Report conversation</button>
+                    </div>
+                </section>
+                <p class="server-dialog-status" data-dm-settings-error role="alert" hidden></p>
+                <div class="server-dialog-footer">
+                    <button class="server-dialog-action" type="button" data-dm-settings-dismiss>Cancel</button>
+                    <button class="server-dialog-action server-dialog-action--primary" type="submit" disabled>Apply</button>
+                </div>
+            </form>
+        </dialog>
+
         <script src="/js/group-layout-model.js?v=1"></script>
         <script src="/js/group-card-templates.js?v=1"></script>
         <script src="/js/chat-formatting.js?v=1"></script>
@@ -1541,14 +1617,16 @@
         <script src="/js/group-cards.js?v=2"></script>
         <script src="/js/group-memberships.js?v=2"></script>
         <script src="/js/colour-picker.js?v=2"></script>
-        <script src="/js/group-chat-background.js?v=3"></script>
+        <script src="/js/group-chat-background.js?v=4"></script>
+        <script src="/js/dm-settings.js?v=1"></script>
+        <script src="/js/profile-surfaces.js?v=1"></script>
         <script src="/js/group-editor.js?v=4"></script>
         <script src="/js/profile-crop.js?v=2"></script>
         <script src="/js/user-settings.js?v=8"></script>
         <script src="/js/chat-avatar.js?v=3"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
-        <script src="/js/api.js?v=12" defer></script>
-        <script src="/js/server-rail.js?v=7" defer></script>
+        <script src="/js/api.js?v=13" defer></script>
+        <script src="/js/server-rail.js?v=8" defer></script>
         <script src="../js/main.js?v=11" defer></script>
         <script>
     const setHomeCount = (name, count) => {
@@ -1757,6 +1835,7 @@
         const dmSendButton = dmInput?.querySelector("[data-dm-send]");
         const serverChatHost = document.querySelector("[data-server-chat-host]");
         const chatThread = dmThreads[0];
+        const dmSettings = window.omexiDmSettings.mount(chatThread);
         const threadAnchor = document.createComment("Chat history");
         const composerAnchor = document.createComment("Chat composer");
         chatThread.before(threadAnchor);
@@ -1767,14 +1846,19 @@
         const closeChatFormatting = window.omexiChatFormatting.mount(dmInput, dmInputField);
         const chatAttachments = window.omexiChatAttachments.mount(dmInput, dmInputField);
         const userActionsRoot = document.querySelector(".dm-user-actions");
+        const dmAccountControlsHost = userActionsRoot.parentElement;
+        const serverAccountControlsHost = document.querySelector("[data-server-account-controls]");
         const userNameLabels = document.querySelectorAll("[data-user-name]");
         const dmProfileHandle = document.querySelector(".dm-profile-card [data-user-handle]");
         const dmProfileStatus = document.querySelector(".dm-profile-card [data-user-status]");
         const dmProfileMeta = document.querySelector("[data-user-profile-meta]");
         const userStatusQuickToggle = document.querySelector("[data-user-status-quick-toggle]");
         const userStatusQuickClose = document.querySelector("[data-user-status-quick-close]");
+        const userStatusQuickPanel = document.querySelector("[data-user-status-quick-panel]");
         const userStatusQuickInput = document.querySelector("[data-user-status-quick-input]");
         const userSettingsModal = document.querySelector("[data-user-settings-modal]");
+        const profileBackgroundEditor = window.omexiProfileSurfaces.mount(document.querySelector("[data-profile-surface-settings]"));
+        if (userSettingsModal) document.body.append(userSettingsModal);
         const userMessageGapInput = userSettingsModal?.querySelector("[data-user-settings-message-gap]");
         const userMessageGapValue = userSettingsModal?.querySelector("[data-user-settings-message-gap-value]");
         const surfaceComparison = userSettingsModal?.querySelector("[data-surface-comparison]");
@@ -2081,6 +2165,7 @@
             ? groupLayoutModal.querySelectorAll("[data-group-layout-props-color-mode]")
             : [];
         const toast = document.querySelector("[data-toast]");
+        if (toast) document.body.append(toast);
         const groupsOnlineList = document.querySelector("[data-groups-members-online]");
         const groupsOfflineList = document.querySelector("[data-groups-members-offline]");
         const groupsMemberCount = document.querySelector("[data-groups-member-count]");
@@ -3020,22 +3105,29 @@
             window.omexiProfileMedia.paint(row.querySelector(".groups-member-avatar"), media?.avatar, "avatar", { still: true });
         };
 
+        const paintGroupMemberSurface = (row, member) => {
+            window.omexiProfileSurfaces.paint(row?.querySelector(".groups-member-name"), "member_row", member?.profile_surfaces,
+                { userId: member?.id });
+        };
+
         const refreshGroupMemberMedia = (id) => {
             if (!api?.getUserProfileImages || !dmPanel?.classList.contains("is-groups-chat") ||
                 !/^[1-9]\d*$/.test(id) || !findGroupMember(id)) return Promise.resolve(null);
             const pending = groupMemberMediaRequests.get(id);
             if (pending) return pending;
-            const request = api.getUserProfileImages(id, currentChannelId).then(({ media }) => {
+            const request = api.getUserProfileImages(id, currentChannelId).then(({ media, profile_surfaces }) => {
                 const member = findGroupMember(id);
                 if (!media || groupMemberMediaRequests.get(id) !== request || !member) return null;
                 member.media = media;
+                member.profile_surfaces = profile_surfaces;
                 const row = findGroupMemberRow(id);
                 if (row) {
                     groupMemberMediaObserver?.unobserve(row);
                     paintGroupMemberMedia(row, media);
+                    paintGroupMemberSurface(row, member);
                 }
-                if (selectedGroupMemberId === id) paintProfileCardMedia(groupMemberProfile, media);
-                return media;
+                if (selectedGroupMemberId === id) renderGroupMemberProfile(member);
+                return { media, profile_surfaces };
             }).catch(() => null).finally(() => {
                 if (groupMemberMediaRequests.get(id) === request) groupMemberMediaRequests.delete(id);
             });
@@ -3049,6 +3141,7 @@
             groupMemberProfileHandle.textContent = formatHandle(member.public_username || member.username || displayName, member.discriminator);
             groupMemberProfileStatus.textContent = groupMemberStatus(member);
             paintProfileCardMedia(groupMemberProfile, member.media);
+            window.omexiProfileSurfaces.paint(groupMemberProfile, "compact_profile", member.profile_surfaces, { userId: member.id });
         };
 
         const closeGroupMemberProfile = (restoreFocus = false) => {
@@ -3059,6 +3152,7 @@
             groupMemberProfile.hidden = true;
             window.omexiMemberProfilePosition.detach(groupMemberProfile);
             paintProfileCardMedia(groupMemberProfile, null);
+            window.omexiProfileSurfaces.paint(groupMemberProfile, null);
             if (restoreFocus) row?.focus({ preventScroll: true });
         };
 
@@ -3127,6 +3221,9 @@
 
             if (groupsOnlineList) groupsOnlineList.innerHTML = online.map(renderGroupMember).join("");
             if (groupsOfflineList) groupsOfflineList.innerHTML = offline.map(renderGroupMember).join("");
+            for (const list of [groupsOnlineList, groupsOfflineList]) {
+                for (const row of list?.children || []) paintGroupMemberSurface(row, findGroupMember(row.dataset.profileId));
+            }
             if (safeMembers.length === 0) groupMemberMediaRequests.clear();
             if (selectedGroupMemberId !== null) {
                 const member = findGroupMember(selectedGroupMemberId);
@@ -4353,6 +4450,7 @@
             if (userStatusQuickToggle) {
                 userStatusQuickToggle.setAttribute("aria-expanded", isExpanded ? "true" : "false");
             }
+            if (userStatusQuickPanel) userStatusQuickPanel.inert = !isExpanded;
         };
 
         const normalizeProfileLookup = (value) => String(value || "").trim().toLowerCase();
@@ -4398,6 +4496,11 @@
             const card = dmProfileHandle?.closest(".dm-profile-card");
             card?.classList.toggle("is-self", isSelf);
             paintProfileCardMedia(card, isSelf ? null : activeDmContact.media);
+            const surface = currentFocus === NOTES_KEY ? "notes_profile" : isSelf ? null : "dm_profile";
+            window.omexiProfileSurfaces.paint(card, surface, activeDmContact?.profileSurfaces, {
+                userId: activeDmContact?.userId,
+                self: surface === "notes_profile"
+            });
             if (isSelf) {
                 const selfName = typeof myName === "string" && myName.trim() ? myName.trim() : "You";
                 const selfStatus = typeof myStatusText === "string" && myStatusText.trim() ? myStatusText.trim() : "Online now";
@@ -4575,6 +4678,7 @@
             }
             closeQuickStatusPanel();
             syncSelfIdentityUi();
+            profileBackgroundEditor.open(myName, myStatusText);
             userSettingsPatternDraft = messageGroupPattern;
             copyCurrentMessageGroupSurfaceColorsToDraft();
             syncUserSettingsPatternUi();
@@ -4628,8 +4732,15 @@
                 const key = getMessageGroupSurfaceColorKey(slot);
                 return nextSurfaceColors[key] !== currentSurfaceColors[key];
             });
+            const profileSurfaceChanges = profileBackgroundEditor.getUpdates();
+            if (!profileSurfaceChanges) {
+                setUserSettingsTab("appearance");
+                showToast("Check the profile background colour and angle before saving.", "error");
+                return;
+            }
+            const profileSurfacesChanged = Object.keys(profileSurfaceChanges).length > 0;
 
-            if ((handleChanged || patternChanged || surfaceColorsChanged) && !api) {
+            if ((handleChanged || patternChanged || surfaceColorsChanged || profileSurfacesChanged) && !api) {
                 showToast("These appearance and handle changes require a live server connection.", "error");
                 return;
             }
@@ -4680,6 +4791,15 @@
                 applyMessageGroupSurfaceColors(nextSurfaceColors);
                 applyMessageGroupPattern(nextPattern);
             }
+            if (profileSurfacesChanged) {
+                try {
+                    const result = await api.updateProfileSurfaces(profileSurfaceChanges);
+                    window.omexiProfileSurfaces.setOwn(myUserId, result.user.profile_surfaces);
+                } catch (error) {
+                    showToast(`Profile background update failed${error?.message ? `: ${error.message}` : "."}`, "error");
+                    return;
+                }
+            }
 
             myName = displayName;
             myStatusText = nextStatus;
@@ -4696,7 +4816,7 @@
             persistSelfIdentity();
             persistUserPreferences();
 
-            if (nameChanged || handleChanged || statusChanged || patternChanged || surfaceColorsChanged) {
+            if (nameChanged || handleChanged || statusChanged || patternChanged || surfaceColorsChanged || profileSurfacesChanged) {
                 showToast("User settings updated.", "success");
             }
             return true;
@@ -4709,6 +4829,7 @@
                 return;
             }
             userSettingsSaving = true;
+            profileBackgroundEditor.setLocked(true);
             window.omexiUserSettings?.setMediaLocked(true);
             userSettingsSaveButtons.forEach((button) => { button.disabled = true; });
             let saved = false;
@@ -4717,6 +4838,7 @@
                 if (saved && window.omexiUserSettings) saved = await window.omexiUserSettings.saveMedia();
             } finally {
                 userSettingsSaving = false;
+                profileBackgroundEditor.setLocked(false);
                 window.omexiUserSettings?.setMediaLocked(false);
                 userSettingsSaveButtons.forEach((button) => { button.disabled = false; });
             }
@@ -4846,6 +4968,9 @@
                 ? activeGroupMembers.find((member) => normalizeIdentityId(member.id) === userId) : null;
             const dmMedia = normalizeIdentityId(activeDmContact?.userId) === userId ? activeDmContact?.media : null;
             paintProfileCardMedia(profileModalCard, isSelf ? null : profile.media ?? groupMember?.media ?? dmMedia);
+            const dmSurfaces = normalizeIdentityId(activeDmContact?.userId) === userId ? activeDmContact?.profileSurfaces : null;
+            window.omexiProfileSurfaces.paint(profileModalCard, "full_profile", profile.profile_surfaces ?? groupMember?.profile_surfaces ?? dmSurfaces,
+                { userId, self: isSelf });
             setProfileTab("servers");
             profileModal.classList.add("is-open");
             profileModal.setAttribute("aria-hidden", "false");
@@ -4856,9 +4981,12 @@
                 const request = new AbortController();
                 profileMediaRequest = request;
                 const mediaRequest = groupMember ? refreshGroupMemberMedia(userId)
-                    : api.getUserProfileImages(userId, channelId, request.signal).then((result) => result?.media);
-                void mediaRequest.then((media) => {
-                    if (!request.signal.aborted && media) paintProfileCardMedia(profileModalCard, media);
+                    : api.getUserProfileImages(userId, channelId, request.signal);
+                void mediaRequest.then((result) => {
+                    if (!request.signal.aborted && result) {
+                        paintProfileCardMedia(profileModalCard, result.media);
+                        window.omexiProfileSurfaces.paint(profileModalCard, "full_profile", result.profile_surfaces, { userId });
+                    }
                 }).catch(() => {});
                 void api.getUserConnections(userId, channelId, request.signal).then((connections) => {
                     if (!request.signal.aborted) renderProfileConnections(connections);
@@ -4876,6 +5004,7 @@
             profileMediaRequest = null;
             activeProfileIdentity = null;
             paintProfileCardMedia(profileModalCard, null);
+            window.omexiProfileSurfaces.paint(profileModalCard, null);
             profileModal.classList.remove("is-open");
             profileModal.setAttribute("aria-hidden", "true");
             if (restoreFocus && profileOpener?.isConnected) profileOpener.focus({ preventScroll: true });
@@ -7984,6 +8113,7 @@
             resetDmInput();
             closeFriends();
             unsubscribeFromChannel();
+            dmSettings.clear();
             currentFocus = GROUPS_KEY;
             currentChannelId = null;
             currentMessages = [];
@@ -8008,6 +8138,7 @@
         const closeGroups = () => {
             closeGroupMemberProfile();
             groupMemberMediaRequests.clear();
+            dmSettings.clear();
             if (dmPanel) {
                 dmPanel.classList.remove("is-groups");
                 dmPanel.classList.remove("is-groups-chat");
@@ -8022,6 +8153,7 @@
             clearComposerReplies();
             chatAttachments.reset();
             unsubscribeFromChannel();
+            dmSettings.clear();
             messageEditor = null;
             activeGroup = group;
             syncGroupSettingsAccess();
@@ -9482,6 +9614,7 @@
 
         const showEmptyDmState = () => {
             unsubscribeFromChannel();
+            dmSettings.clear();
             currentFocus = "";
             activeDmContact = null;
             currentChannelId = null;
@@ -9581,6 +9714,7 @@
                     result = await api.getOrCreateDmChannel(userId
                         ? { user_id: userId, channel_id: sourceChannelId }
                         : { username, discriminator });
+                    await authenticatedIdentity;
                 } catch (error) {
                     if (attempt === dmOpenRevision) showToast(error?.message || "Could not open the conversation.", "error");
                     return false;
@@ -9603,6 +9737,7 @@
                 displayName: peer?.display_name || title,
                 discriminator: peer?.discriminator || discriminator,
                 media: peer?.media,
+                profileSurfaces: peer?.profile_surfaces,
                 statusText: peer?.status_text ?? status,
                 messageSurfacePattern: normalizeMessageGroupPattern(peer?.message_surface_pattern || "none"),
                 messageSurfaceColor: normalizeMessageGroupSurfaceColor(peer?.message_surface_color || DEFAULT_MESSAGE_GROUP_SURFACE_COLOR),
@@ -9626,6 +9761,7 @@
             }
             renderDmUserList();
             currentChannelId = channelId;
+            if (!isExampleUser) dmSettings.setConversation(getStorageScopeSuffix(), channelId, contact.displayName);
             currentMessages = [];
             currentMockKey = "";
             messageEditor = null;
@@ -9905,6 +10041,11 @@
         });
 
         window.addEventListener("omexi:view-changed", ({ detail }) => {
+            const accountControlsHost = detail.view === "server" ? serverAccountControlsHost : dmAccountControlsHost;
+            if (userActionsRoot.parentElement !== accountControlsHost) {
+                closeQuickStatusPanel();
+                accountControlsHost.append(userActionsRoot);
+            }
             if (detail.view === "server") return;
             closeServerChannel();
             if (detail.view !== "dm" || !restoreDmOnReturn) return;
@@ -9932,6 +10073,7 @@
                 authenticatedIdentity = api.me()
                     .then((result) => {
                         myUserId = result?.user?.id || null;
+                        window.omexiProfileSurfaces.setOwn(myUserId, result?.user?.profile_surfaces);
                         myUsername = result?.user?.username || myUsername;
                         myName = result?.user?.display_name || result?.user?.username || "You";
                         myDiscriminator = result?.user?.discriminator || myDiscriminator;

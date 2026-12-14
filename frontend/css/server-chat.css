@@ -48,6 +48,18 @@
     pointer-events: none;
 }
 
+@media (hover: hover) {
+    .server-channel-invite {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .server-channel-row:is(:hover, :has(:focus-visible)) .server-channel-invite {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
 .server-workspace-content:has(.server-chat:not([hidden])) {
     min-height: 0;
     overflow: hidden;

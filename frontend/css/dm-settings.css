@@ -1,0 +1,63 @@
+.dm-panel:not(.is-groups, .is-friends) > .dm-profile {
+    padding-inline: 16px;
+}
+
+.dm-settings-toggle[hidden] {
+    display: none;
+}
+
+.dm-settings-dialog {
+    width: min(34rem, calc(100% - 28px));
+}
+
+.dm-settings-dialog .server-dialog-header {
+    align-items: start;
+}
+
+.dm-settings-dialog .server-dialog-header h2 {
+    margin-bottom: 4px;
+}
+
+.dm-settings-form {
+    display: grid;
+    gap: 12px;
+}
+
+.dm-settings-section {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid #ecded2;
+    border-radius: 12px;
+    background: #fffdfa;
+}
+
+.dm-settings-section h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.dm-settings-section h3 + p {
+    margin-top: 4px;
+}
+
+.dm-settings-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.dm-settings-options .server-dialog-action:disabled {
+    cursor: default;
+}
+
+.dm-settings-section--moderation {
+    background: #fff8f4;
+    border-color: #eddbd0;
+}
+
+.dm-settings-section--moderation .server-dialog-action {
+    color: #8c4433;
+    border-color: #ebd3c9;
+    background: #f9ebe5;
+}

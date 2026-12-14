@@ -523,6 +523,54 @@ test("conversations preserve history and replies while only senders can delete",
         assert.equal(withoutAvatar.body.messages.find((message) => message.id === first.id).avatar, null);
     });
 
+    await t.test("profile backgrounds persist independently and peers see the public surfaces", async () => {
+        const ownerId = (await request("me", { cookie: owner })).body.user.id;
+        const update = (cookie, profile_surfaces) => request("me/profile-surfaces", {
+            method: "PUT", cookie, data: { profile_surfaces }
+        });
+        const privateSurfaces = {
+            nameplate: { pattern: "solid", base: "#112233", accent: "#112233" },
+            notes_profile: { pattern: "solid", base: "#665544", accent: "#665544" }
+        };
+        const peerSurfaces = {
+            full_profile: { pattern: "gradient", base: "#AABBCC", accent: "#DDEEFF", angle: 90 },
+            compact_profile: { pattern: "solid", base: "#FFDD99", accent: "#FFDD99" },
+            member_row: { pattern: "solid", base: "#CC8844", accent: "#CC8844" },
+            dm_profile: { pattern: "gradient", base: "#CC8080", accent: "#8800FF", angle: 270 }
+        };
+        assert.deepEqual((await request("me", { cookie: owner })).body.user.profile_surfaces, {});
+        assert.equal((await update(undefined, privateSurfaces)).status, 401);
+        assert.equal((await update(owner, { unsupported: peerSurfaces.full_profile })).status, 400);
+        assert.equal((await update(owner, { nameplate: { pattern: "solid", base: "url(test)", accent: "#AA0000" } })).status, 400);
+        assert.equal((await update(owner, { dm_profile: { ...peerSurfaces.dm_profile, angle: 360 } })).status, 400);
+        const updates = await Promise.all([update(owner, privateSurfaces), update(owner, peerSurfaces)]);
+        assert.ok(updates.every(({ status }) => status === 200));
+        assert.deepEqual((await request("me", { cookie: owner })).body.user.profile_surfaces, { ...privateSurfaces, ...peerSurfaces });
+        assert.deepEqual((await request("me", { cookie: member })).body.user.profile_surfaces, {});
+
+        const profileEndpoint = `users/${ownerId}/profile-images`;
+        const denied = await fetch(`${url}/api/${profileEndpoint}`, { headers: { Cookie: outsider } });
+        assert.equal(denied.status, 403);
+        const profile = await request(profileEndpoint, { cookie: member });
+        assert.deepEqual(profile.body.profile_surfaces, peerSurfaces);
+        const roster = await request(`groups/${groupResult.body.group.id}/members`, { cookie: member });
+        assert.deepEqual(roster.body.members.find((entry) => entry.id === ownerId).profile_surfaces, peerSurfaces);
+        const { body: { server } } = await post("servers", owner, { name: "Profile surfaces roster" });
+        assert.equal((await post("servers/join", member, { invite_code: server.invite_code })).status, 200);
+        const serverRoster = await request(`servers/${server.id}/members`, { cookie: member });
+        assert.deepEqual(serverRoster.body.members.find((entry) => entry.id === ownerId).profile_surfaces, peerSurfaces);
+        const dm = await post("channels/dm", member, { username: "message-owner" });
+        assert.deepEqual(dm.body.other_user.profile_surfaces, peerSurfaces);
+        const list = await request("channels/dm", { cookie: member });
+        assert.deepEqual(list.body.conversations.find((entry) => entry.id === ownerId).profile_surfaces, peerSurfaces);
+
+        const reset = await update(owner, { compact_profile: null });
+        const remaining = { ...peerSurfaces };
+        delete remaining.compact_profile;
+        assert.deepEqual(reset.body.user.profile_surfaces, { ...privateSurfaces, ...remaining });
+        assert.deepEqual((await request(profileEndpoint, { cookie: member })).body.profile_surfaces, remaining);
+    });
+
     await t.test("expanded profiles and rosters show current media to connected accounts", async () => {
         const image = Buffer.from(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGfkAAAAASUVORK5CYII=", "base64"

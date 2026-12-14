@@ -37,6 +37,10 @@ const api = {
     updateDisplayName: (payload) => apiFetch("/api/me/display-name", { method: "PUT", body: JSON.stringify(payload) }),
     updateHandle: (payload) => apiFetch("/api/me/handle", { method: "PUT", body: JSON.stringify(payload) }),
     updateStatus: (payload) => apiFetch("/api/me/status", { method: "PUT", body: JSON.stringify(payload) }),
+    updateProfileSurfaces: (profileSurfaces) => apiFetch("/api/me/profile-surfaces", {
+        method: "PUT",
+        body: JSON.stringify({ profile_surfaces: profileSurfaces })
+    }),
     getProfileImages: () => apiFetch("/api/me/profile-images"),
     getUserConnections: (userId, channelId, signal) => apiFetch(
         `/api/users/${encodeURIComponent(userId)}/connections${channelId ? "?channel=" + encodeURIComponent(channelId) : ""}`,

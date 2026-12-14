@@ -80,6 +80,35 @@ const readGroupChatBackground = (value) => {
     catch { return null; }
 };
 
+const peerProfileSurfaceNames = new Set(["full_profile", "compact_profile", "member_row", "dm_profile"]);
+const profileSurfaceNames = new Set([...peerProfileSurfaceNames, "nameplate", "notes_profile"]);
+
+const validateProfileSurfaces = (value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+    const surfaces = {};
+    for (const [key, setting] of Object.entries(value)) {
+        if (!profileSurfaceNames.has(key)) return undefined;
+        const background = validateGroupChatBackground(setting);
+        if (background === undefined) return undefined;
+        surfaces[key] = background && {
+            ...background,
+            base: normalizeMessageSurfaceColor(background.base),
+            accent: normalizeMessageSurfaceColor(background.accent)
+        };
+    }
+    return surfaces;
+};
+
+const readProfileSurfaces = (value, { peer = false } = {}) => {
+    try {
+        const surfaces = validateProfileSurfaces(JSON.parse(value)) || {};
+        return Object.fromEntries(Object.entries(surfaces).filter(([key, background]) =>
+            background && (!peer || peerProfileSurfaceNames.has(key))));
+    } catch {
+        return {};
+    }
+};
+
 module.exports = {
     normalizeUsername,
     normalizeEmail,
@@ -96,6 +125,8 @@ module.exports = {
     isValidProfileImage,
     validateGroupChatBackground,
     readGroupChatBackground,
+    validateProfileSurfaces,
+    readProfileSurfaces,
     usernamePattern,
     messageSurfacePatterns
 };

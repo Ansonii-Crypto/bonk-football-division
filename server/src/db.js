@@ -209,7 +209,8 @@ const init = async () => {
             message_surface_color_2 TEXT DEFAULT '#D87A52',
             message_surface_color_3 TEXT DEFAULT '#B3613F',
             message_surface_color_4 TEXT DEFAULT '#1B1C1F',
-            message_surface_color_5 TEXT DEFAULT '#3F85FF'
+            message_surface_color_5 TEXT DEFAULT '#3F85FF',
+            profile_surfaces TEXT NOT NULL DEFAULT '{}'
         );
     `);
     const userColumns = await all("PRAGMA table_info(users)");
@@ -252,6 +253,9 @@ const init = async () => {
     const hasMessageSurfaceColor5 = userColumns.some((column) => column.name === "message_surface_color_5");
     if (!hasMessageSurfaceColor5) {
         await run("ALTER TABLE users ADD COLUMN message_surface_color_5 TEXT DEFAULT '#3F85FF'");
+    }
+    if (!userColumns.some((column) => column.name === "profile_surfaces")) {
+        await run("ALTER TABLE users ADD COLUMN profile_surfaces TEXT NOT NULL DEFAULT '{}'");
     }
     await run("UPDATE users SET public_username = username WHERE public_username IS NULL OR TRIM(public_username) = ''");
     await run("UPDATE users SET message_surface_pattern = 'none' WHERE message_surface_pattern IS NULL OR TRIM(message_surface_pattern) = ''");

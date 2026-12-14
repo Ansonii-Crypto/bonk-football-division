@@ -45,6 +45,7 @@
     const memberProfile = members.querySelector("[data-server-member-profile]");
     const memberProfileExpand = memberProfile.querySelector("[data-server-member-profile-expand]");
     const memberAvatars = new WeakMap();
+    const memberSurfaces = new WeakMap();
     const hoveredMemberRows = new WeakSet();
     const memberAvatarObserver = new IntersectionObserver((entries, observer) => {
         for (const { target, isIntersecting } of entries) {
@@ -425,6 +426,8 @@
         const name = document.createElement("span");
         name.className = "groups-member-name";
         name.textContent = `${button.dataset.profileName}#${button.dataset.profileDiscriminator}`;
+        memberSurfaces.set(button, member.profile_surfaces);
+        window.omexiProfileSurfaces.paint(name, "member_row", member.profile_surfaces, { userId: member.id });
         const status = document.createElement("span");
         status.className = "groups-member-status";
         status.textContent = button.dataset.profileStatus;
@@ -460,6 +463,7 @@
         memberProfile.hidden = true;
         window.omexiMemberProfilePosition.detach(memberProfile);
         paintMemberProfile(null);
+        window.omexiProfileSurfaces.paint(memberProfile, null);
         if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
     }
 
@@ -477,17 +481,21 @@
         const status = memberProfile.querySelector("[data-server-member-profile-status]");
         status.textContent = profileStatus;
         status.hidden = !profileStatus;
+        window.omexiProfileSurfaces.paint(memberProfile, "compact_profile", memberSurfaces.get(trigger), { userId: profileId });
         memberProfile.hidden = false;
         window.omexiMemberProfilePosition.attach(memberProfile, trigger, details.querySelector(".dm-thread"));
         memberProfileExpand.focus({ preventScroll: true });
 
         const request = new AbortController();
         memberMediaRequest = request;
-        void api.getUserProfileImages(profileId, null, request.signal).then(({ media }) => {
+        void api.getUserProfileImages(profileId, null, request.signal).then(({ media, profile_surfaces }) => {
             if (memberMediaRequest !== request) return;
             paintMemberProfile(media);
             memberAvatars.set(trigger, media?.avatar);
+            memberSurfaces.set(trigger, profile_surfaces);
             paintMemberAvatar(trigger);
+            window.omexiProfileSurfaces.paint(memberProfile, "compact_profile", profile_surfaces, { userId: profileId });
+            window.omexiProfileSurfaces.paint(trigger.querySelector(".groups-member-name"), "member_row", profile_surfaces, { userId: profileId });
         }).catch(() => {});
     }
 

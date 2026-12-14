@@ -1,0 +1,87 @@
+.profile-surface-settings {
+    display: grid;
+    gap: 14px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(97, 67, 48, .15);
+}
+
+.profile-surface-select {
+    display: grid;
+    gap: 6px;
+    max-width: 260px;
+}
+
+.profile-surface-preview {
+    width: min(100%, 340px);
+    overflow: hidden;
+    border: 1px solid rgba(97, 67, 48, .16);
+    border-radius: 12px;
+    background: #fffaf5;
+}
+
+.profile-surface-preview-banner {
+    height: 48px;
+    background: var(--account-banner-image, linear-gradient(125deg, #e5aa8d, #f8e3cf)) center / cover;
+}
+
+.profile-surface-preview:is([data-profile-preview-kind="nameplate"], [data-profile-preview-kind="member_row"]) .profile-surface-preview-banner {
+    display: none;
+}
+
+.profile-surface-preview-body {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    padding: 10px;
+}
+
+.profile-surface-preview-identity {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    align-items: center;
+    gap: 9px;
+}
+
+.profile-surface-preview-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #f0ceb7;
+}
+
+.profile-surface-preview p {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-surface-preview [data-profile-surface-preview-name] {
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.profile-surface-preview [data-profile-surface-preview-status] {
+    font-size: 12px;
+}
+
+:is(.groups-member-name, [data-profile-surface-preview-name])[data-profile-surface-painted] {
+    padding-inline: 4px;
+    border-radius: 4px;
+}
+
+[data-profile-surface-painted] {
+    color: var(--profile-surface-ink);
+}
+
+[data-profile-surface-painted] :is(
+    .dm-user-meta, .dm-user-meta:hover, .dm-user-name, .dm-user-status, .dm-handle, .dm-title, .dm-meta,
+    .profile-modal-status, .profile-modal-bio, .profile-modal-panel, .profile-modal-tab:not(.is-active),
+    .groups-member-profile-meta p, .groups-member-profile-status
+) {
+    color: var(--profile-surface-ink);
+}
+
+[data-user-nameplate][data-profile-surface-painted] .dm-user-cog img {
+    filter: var(--profile-surface-icon-filter);
+}

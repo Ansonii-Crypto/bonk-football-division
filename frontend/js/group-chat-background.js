@@ -49,10 +49,10 @@
         element.style.backgroundSize = size;
     }
 
-    function colorControl(key, label) {
+    function colorControl(key, label, idPrefix) {
         const field = document.createElement("div");
         field.className = "group-chat-color";
-        const id = `group-chat-${key}`;
+        const id = `${idPrefix}-${key}`;
         field.innerHTML = `<label for="${id}-hex">${label}</label>
             <div class="group-chat-color-inputs">
                 <button id="${id}" class="omexi-colour-swatch" type="button" aria-label="Choose ${label.toLowerCase()}" value="${defaults[key]}"></button>
@@ -61,35 +61,33 @@
         return { field, picker: field.querySelector("button"), hex: field.querySelector('input[type="text"]') };
     }
 
-    function mount(container) {
+    function mount(container, { idPrefix = "group-chat", preview = null } = {}) {
         const editor = document.createElement("div");
         editor.className = "group-chat-background-form";
         editor.innerHTML = `<div class="group-chat-pattern-row">
                 <div class="group-chat-pattern-field">
-                    <label for="group-chat-pattern">Background style</label>
-                    <select id="group-chat-pattern" data-group-chat-pattern>
+                    <label for="${idPrefix}-pattern">Background style</label>
+                    <select id="${idPrefix}-pattern" data-group-chat-pattern>
                         <option value="default">Default</option>
                     </select>
                 </div>
                 <div class="group-chat-angle-field" data-group-chat-angle-field hidden>
-                    <label for="group-chat-angle">Angle</label>
+                    <label for="${idPrefix}-angle">Angle</label>
                     <div class="group-chat-angle-control">
                         <span class="group-chat-angle-icon" aria-hidden="true"><span>↑</span></span>
-                        <input id="group-chat-angle" data-group-chat-angle type="number" min="0" max="359" step="1" aria-label="Angle in degrees">
+                        <input id="${idPrefix}-angle" data-group-chat-angle type="number" min="0" max="359" step="1" aria-label="Angle in degrees">
                         <span aria-hidden="true">°</span>
                     </div>
                 </div>
             </div>
             <div class="group-chat-colors"></div>
-            <div class="group-chat-preview" data-group-chat-preview aria-label="Chat history background preview">
-                <span>Preview</span>
-            </div>
+            ${preview ? "" : '<div class="group-chat-preview" data-group-chat-preview aria-label="Chat history background preview"><span>Preview</span></div>'}
             <p class="group-chat-background-status" role="status" hidden></p>`;
         const pattern = editor.querySelector("select");
         for (const [value, label] of Object.entries(styles)) pattern.add(new Option(label, value));
-        const colors = { base: colorControl("base", "Base color"), accent: colorControl("accent", "Accent color") };
+        const colors = { base: colorControl("base", "Base color", idPrefix), accent: colorControl("accent", "Accent color", idPrefix) };
         editor.querySelector(".group-chat-colors").append(colors.base.field, colors.accent.field);
-        const preview = editor.querySelector("[data-group-chat-preview]");
+        preview ||= editor.querySelector("[data-group-chat-preview]");
         const status = editor.querySelector("[role=status]");
         const angleField = editor.querySelector("[data-group-chat-angle-field]");
         const angleInput = editor.querySelector("[data-group-chat-angle]");
