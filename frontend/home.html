@@ -9792,22 +9792,24 @@
             syncPanels();
         };
 
-        const restoreStoredDmView = async () => {
+        const restoreStoredDmView = async ({ fromServer = false } = {}) => {
             const saved = getStoredDmFocus();
             const snapshot = groupChatBeforeServer;
             groupChatBeforeServer = null;
             if (saved === NOTES_KEY) return openNotes();
             if (saved === FRIENDS_KEY) return openFriends();
             if (saved === GROUPS_KEY) {
-                const group = getGroupById(getStoredGroupActive());
+                const groupId = fromServer ? snapshot?.groupId : getStoredGroupActive();
+                if (!groupId) return openGroups();
+                const group = getGroupById(groupId);
                 if (group) {
                     const groupSnapshot = snapshot?.channelId === group.channel_id ? snapshot : null;
                     void loadGroups();
                     return openGroupChat(group, groupSnapshot);
                 }
                 await openGroups();
-                if (currentFocus !== GROUPS_KEY || activeServerChannel) return;
-                const restoredGroup = getGroupById(getStoredGroupActive());
+                if (currentFocus !== GROUPS_KEY || activeServerChannel || getStoredGroupActive() !== String(groupId)) return;
+                const restoredGroup = getGroupById(groupId);
                 if (restoredGroup) await openGroupChat(restoredGroup);
                 return;
             }
@@ -9824,6 +9826,7 @@
             if (detail.previousView !== "dm") return;
             const scrollTop = chatThread.scrollTop;
             groupChatBeforeServer = currentFocus === GROUPS_KEY && activeGroup && currentChannelId ? {
+                groupId: activeGroup.id,
                 channelId: currentChannelId,
                 messages: currentMessages,
                 members: activeGroupMembers,
@@ -9895,7 +9898,7 @@
             if (detail.view !== "dm" || !restoreDmOnReturn) return;
             restoreDmOnReturn = false;
             queueMicrotask(() => {
-                if (!currentFocus && document.querySelector('.view.is-active[data-view="dm"]')) void restoreStoredDmView();
+                if (!currentFocus && document.querySelector('.view.is-active[data-view="dm"]')) void restoreStoredDmView({ fromServer: true });
             });
         });
 
@@ -10171,6 +10174,7 @@
                 }
                 if (value === GROUPS_KEY) {
                     setStoredDmFocus(value);
+                    clearStoredGroupActive();
                     openGroups();
                     return;
                 }
