@@ -532,11 +532,10 @@ if (signInForm) {
         }
 
         try {
-            const username = handle.toLowerCase();
-            const { user } = await api.login({ username, discriminator, password });
+            const { user } = await api.login({ username: handle, discriminator, password });
             storeActiveUser(user);
             rememberHandle(remember ? {
-                username: user?.username ?? username,
+                username: user?.username ?? handle,
                 discriminator: user?.discriminator ?? discriminator
             } : null);
             await fetchAuthedUser(4);
@@ -600,7 +599,7 @@ if (signUpForm) {
         }
 
         try {
-            const result = await api.register({ username: username.toLowerCase(), discriminator, email: email.toLowerCase(), password });
+            const result = await api.register({ username, discriminator, email: email.toLowerCase(), password });
             storeActiveUser(result?.user);
             await fetchAuthedUser(4);
             window.omexiLastTypedPassword = password;

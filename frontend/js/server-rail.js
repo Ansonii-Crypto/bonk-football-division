@@ -35,6 +35,9 @@
     const workspaceGrid = members.closest(".server-workspace-grid");
     const memberToggle = workspace.querySelector("[data-server-member-toggle]");
     const memberList = members.querySelector("[data-server-member-list]");
+    const onlineMembers = memberList.querySelector("[data-server-members-online]");
+    const offlineMembers = memberList.querySelector("[data-server-members-offline]");
+    const memberCount = members.querySelector("[data-server-member-count]");
     const memberStatus = members.querySelector("[data-server-member-status]");
     const moreMembers = members.querySelector("[data-server-more-members]");
     const memberProfile = members.querySelector("[data-server-member-profile]");
@@ -47,7 +50,7 @@
             observer.unobserve(target);
             if (target.isConnected) paintMemberAvatar(target);
         }
-    }, { root: memberList.parentElement, rootMargin: "80px 0px" });
+    }, { root: memberList, rootMargin: "80px 0px" });
     const joinForm = dialog.querySelector('[data-server-panel="join"]');
     const joinError = joinForm.querySelector("[data-server-error]");
     const joinSubmit = joinForm.querySelector('button[type="submit"]');
@@ -327,6 +330,7 @@
         details.hidden = true;
         inviteButton.hidden = true;
         setMemberPaneVisible(false);
+        clearMembers();
         setChannelPaneAvailable(false);
         setupForm.hidden = false;
         cancel.hidden = false;
@@ -368,23 +372,31 @@
     function buildMember(member) {
         const item = document.createElement("li");
         const button = document.createElement("button");
-        button.className = "server-member";
+        button.className = "server-member groups-member";
+        button.classList.toggle("is-offline", !member.is_online);
         button.type = "button";
         button.dataset.omexiPerson = "";
         button.dataset.profileId = member.id;
         button.dataset.profileUsername = member.username;
         button.dataset.profileName = member.display_name || member.username;
         button.dataset.profileDiscriminator = member.discriminator || "0000";
-        button.dataset.profileStatus = member.status_text || "";
+        button.dataset.profileStatus = member.status_text || (member.is_online ? "Online" : "Offline");
         button.setAttribute("aria-controls", memberProfile.id);
         button.setAttribute("aria-expanded", "false");
         const avatar = document.createElement("span");
-        avatar.className = "server-member-avatar";
+        avatar.className = "dm-user-avatar-mini groups-member-avatar server-member-avatar";
         avatar.setAttribute("aria-hidden", "true");
-        avatar.textContent = initials(button.dataset.profileName);
+        const body = document.createElement("span");
+        body.className = "groups-member-body";
         const name = document.createElement("span");
-        name.textContent = button.dataset.profileName;
-        button.append(avatar, name);
+        name.className = "groups-member-name";
+        name.textContent = `${button.dataset.profileName}#${button.dataset.profileDiscriminator}`;
+        const status = document.createElement("span");
+        status.className = "groups-member-status";
+        status.textContent = button.dataset.profileStatus;
+        status.title = status.textContent;
+        body.append(name, status);
+        button.append(avatar, body);
         item.append(button);
         if (member.media?.avatar) {
             memberAvatars.set(button, member.media.avatar);
@@ -457,6 +469,16 @@
         memberToggle.title = label;
     }
 
+    function clearMembers() {
+        memberAvatarObserver.disconnect();
+        for (const list of [onlineMembers, offlineMembers]) {
+            list.replaceChildren();
+            list.parentElement.hidden = true;
+        }
+        memberCount.textContent = "";
+        memberCursor = null;
+    }
+
     async function loadMembers(after = 0) {
         if (!selectedServer) return;
         const revision = ++memberRevision;
@@ -467,8 +489,17 @@
         try {
             const result = await api.getServerMembers(serverId, after);
             if (revision !== memberRevision) return;
-            for (const member of result.members) memberList.append(buildMember(member));
+            for (const member of result.members) {
+                (member.is_online ? onlineMembers : offlineMembers).append(buildMember(member));
+            }
             memberCursor = result.next_cursor;
+            memberCount.textContent = Number.isInteger(result.member_count) ? result.member_count.toLocaleString() : "";
+            for (const list of [onlineMembers, offlineMembers]) {
+                const hasMembers = list.childElementCount > 0;
+                list.parentElement.hidden = !hasMembers && memberCursor !== null;
+                list.hidden = !hasMembers;
+                list.nextElementSibling.hidden = hasMembers;
+            }
             moreMembers.hidden = memberCursor === null;
             moreMembers.textContent = "More members";
             memberStatus.hidden = true;
@@ -493,9 +524,7 @@
         closeMemberProfile();
         setMemberPaneVisible(true);
         setChannelPaneAvailable(true);
-        memberAvatarObserver.disconnect();
-        memberList.replaceChildren();
-        memberCursor = null;
+        clearMembers();
         enterWorkspace();
         if (previousServerId !== server.id) showChannels(server.channel ? [server.channel] : []);
         void loadChannels(server.id);
@@ -792,6 +821,7 @@
         selectedServer = null;
         memberRevision += 1;
         setMemberPaneVisible(false);
+        clearMembers();
         setChannelPaneAvailable(false);
         channelRevision += 1;
         showChannels([]);

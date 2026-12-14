@@ -265,8 +265,7 @@
 }
 
 .server-workspace-icon,
-.server-icon-preview,
-.server-member-avatar {
+.server-icon-preview {
     display: grid;
     place-items: center;
     width: 40px;
@@ -348,11 +347,6 @@
     min-height: 0;
     padding: 12px 20px 16px 12px;
     border-left: 1px solid var(--omexi-chat-divider);
-}
-
-.server-members-scroll {
-    min-height: 0;
-    overflow-y: auto;
 }
 
 .server-member-header .eyebrow {
@@ -481,47 +475,12 @@
 }
 
 .server-member-list {
-    display: grid;
-    gap: 3px;
-    margin: 0 0 8px;
+    margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.server-member {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 5px 4px;
-    border: 0;
-    border-radius: 8px;
-    color: var(--ink);
-    background: transparent;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-    overflow-wrap: anywhere;
-}
-
-.server-member:hover,
-.server-member[aria-expanded="true"] {
-    background: #f2dfd0;
-}
-
-.server-member-avatar {
-    width: 28px;
-    height: 28px;
-    font-size: 0.68rem;
-}
-
-.server-member-avatar[data-profile-media="avatar"] {
-    border: 0;
-    border-radius: var(--peer-avatar-radius, 50%);
-    color: transparent;
-}
-
-.server-workspace :is(button, input):focus-visible {
+.server-workspace :is(button, input):focus-visible:not(.groups-member) {
     outline: 2px solid #a8522f;
     outline-offset: 2px;
 }

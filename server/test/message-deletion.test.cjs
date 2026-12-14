@@ -109,6 +109,94 @@ test("conversations preserve history and replies while only senders can delete",
     const senderWindow = await socketFor(t, url, owner);
     const otherWindow = await socketFor(t, url, member);
 
+    await t.test("username casing is preserved while handles match case-insensitively", async () => {
+        const password = "fixture-password";
+        const first = await post("register", undefined, {
+            username: "  zCaseTest  ", discriminator: "1704", email: "case-first@example.test", password
+        });
+        assert.equal(first.status, 200, JSON.stringify(first.body));
+        const firstId = first.body.user.id;
+        assert.equal(first.body.user.username, "zCaseTest");
+        assert.equal(first.body.user.display_name, "zCaseTest");
+        assert.equal(first.body.user.discriminator, "1704");
+        const profile = await request("me", { cookie: first.cookie });
+        assert.equal(profile.body.user.username, "zCaseTest");
+
+        const signIn = await post("login", undefined, { username: "ZCASETEST", password });
+        assert.equal(signIn.status, 200, JSON.stringify(signIn.body));
+        assert.equal(signIn.body.user.id, firstId);
+        assert.equal(signIn.body.user.username, "zCaseTest");
+
+        const second = await post("register", undefined, {
+            username: "ZCASETEST#1704", email: "case-second@example.test", password
+        });
+        assert.equal(second.status, 200, JSON.stringify(second.body));
+        assert.equal(second.body.user.username, "ZCASETEST");
+        assert.notEqual(second.body.user.discriminator, "1704");
+
+        const rename = await request("me/handle", {
+            method: "PUT", cookie: first.cookie, data: { username: "ZCaseTest", discriminator: "1704" }
+        });
+        assert.equal(rename.status, 200, JSON.stringify(rename.body));
+        assert.equal(rename.body.user.username, "ZCaseTest");
+        assert.equal(rename.body.user.discriminator, "1704");
+        const signInAfterRename = await post("login", undefined, { username: "zcasetest#1704", password });
+        assert.equal(signInAfterRename.status, 200, JSON.stringify(signInAfterRename.body));
+        assert.equal(signInAfterRename.body.user.id, firstId);
+        assert.equal(signInAfterRename.body.user.username, "ZCaseTest");
+
+        const conflictingHandle = await request("me/handle", {
+            method: "PUT", cookie: second.cookie, data: { username: "zCASETEST", discriminator: "1704" }
+        });
+        assert.equal(conflictingHandle.status, 409);
+
+        const ownFriendRequest = await post("friends/requests", first.cookie, { username: "zcasetest#1704" });
+        assert.equal(ownFriendRequest.status, 400);
+        assert.match(ownFriendRequest.body.error, /yourself/);
+        const ownDm = await post("channels/dm", first.cookie, { username: "ZCASETEST", discriminator: "1704" });
+        assert.equal(ownDm.status, 400);
+        assert.match(ownDm.body.error, /yourself/);
+
+        const friendRequest = await post("friends/requests", outsider, { username: "zcasetest#1704" });
+        assert.equal(friendRequest.status, 201, JSON.stringify(friendRequest.body));
+        assert.equal(friendRequest.body.request.user_id, firstId);
+        assert.equal(friendRequest.body.request.username, "ZCaseTest");
+        const accept = await post(
+            `friends/requests/${friendRequest.body.request.id}/accept`, first.cookie
+        );
+        assert.equal(accept.status, 200, JSON.stringify(accept.body));
+        const friends = await request("friends", { cookie: outsider });
+        assert.equal(friends.body.friends.find((friend) => friend.user_id === firstId)?.username, "ZCaseTest");
+
+        const dm = await post("channels/dm", outsider, { username: "zcASEtEST", discriminator: "1704" });
+        assert.equal(dm.status, 200, JSON.stringify(dm.body));
+        assert.equal(dm.body.other_user.id, firstId);
+        assert.equal(dm.body.other_user.username, "ZCaseTest");
+        const conversationList = await request("channels/dm", { cookie: outsider });
+        assert.equal(conversationList.body.conversations.find((dm) => dm.id === firstId)?.username, "ZCaseTest");
+    });
+
+    await t.test("concurrent registrations share a discriminator pool across username casing", async () => {
+        const usernames = ["ConcurrentZ", "concurrentz"];
+        const results = await Promise.all(usernames.map((username, index) => post("register", undefined, {
+            username, discriminator: "3204", email: `case-concurrent-${index}@example.test`, password: "fixture-password"
+        })));
+        for (const result of results) assert.equal(result.status, 200, JSON.stringify(result.body));
+        const accounts = results.map(({ body }) => body.user);
+        assert.deepEqual(accounts.map(({ username }) => username), usernames);
+        const discriminators = new Set(accounts.map(({ discriminator }) => discriminator));
+        assert.equal(discriminators.size, 2);
+        assert.ok(discriminators.has("3204"));
+
+        const renameLowercase = await request("me/handle", {
+            method: "PUT", cookie: results[1].cookie,
+            data: { username: "ConcurrentZ", discriminator: accounts[1].discriminator }
+        });
+        assert.equal(renameLowercase.status, 200, JSON.stringify(renameLowercase.body));
+        assert.equal(renameLowercase.body.user.username, "ConcurrentZ");
+        assert.equal(renameLowercase.body.user.discriminator, accounts[1].discriminator);
+    });
+
     await t.test("server channel history and live updates are shared only with current members", async (t) => {
         const created = await post("servers", owner, { name: "Shared workspace", channel_name: "Workshop" });
         assert.equal(created.status, 201);
@@ -474,6 +562,10 @@ test("conversations preserve history and replies while only senders can delete",
         assert.equal((await post("servers/join", rosterPeer, { invite_code: server.invite_code })).status, 200);
         const serverRoster = await request(serverRosterEndpoint, { cookie: rosterPeer });
         assert.equal(serverRoster.status, 200);
+        assert.equal(serverRoster.body.member_count, 2);
+        assert.ok(serverRoster.body.members.every((entry) => entry.is_online));
+        const ownerServerRoster = await request(serverRosterEndpoint, { cookie: owner });
+        assert.equal(ownerServerRoster.body.members.find((entry) => entry.username === "roster-profile-peer").is_online, false);
         assert.deepEqual(serverRoster.body.members.find((entry) => entry.id === ownerProfile.id).media,
             { avatar: ownerProfile.media.avatar });
         assert.deepEqual(serverRoster.body.members.find((entry) => entry.username === "roster-profile-peer").media,

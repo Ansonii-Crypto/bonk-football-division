@@ -9,7 +9,7 @@ const SQLiteStore = require("connect-sqlite3")(session);
 const argon2 = require("argon2");
 const crypto = require("crypto");
 
-const { dataDirectory, run, get, all, init, createGroupForUser, openDmChannel, MAX_GROUPS_PER_USER, GROUP_LIMIT_REACHED } = require("./db");
+const { dataDirectory, run, get, all, init, withWriteTransaction, createGroupForUser, openDmChannel, MAX_GROUPS_PER_USER, GROUP_LIMIT_REACHED } = require("./db");
 const { sendOtp, sendUsername, isSmtpConfigured } = require("./mailer");
 const { loginLimiter, registerLimiter, resetLimiter } = require("./rateLimit");
 const { requireAuth, requirePageAuth, requireRecentAuth } = require("./auth");
@@ -94,7 +94,7 @@ app.use(
 );
 
 app.use(sessionMiddleware);
-mountServerRoutes(app, { notifyServerRemoval, peerProfileImage });
+mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserOnline: (userId) => isUserOnline(userId) });
 
 const regenerateSession = (req) =>
     new Promise((resolve, reject) => {
@@ -141,7 +141,7 @@ const destroySession = (req) =>
         });
     });
 
-const publicUsernameSql = "COALESCE(NULLIF(public_username, ''), username)";
+const publicUsernameSql = "COALESCE(NULLIF(public_username, ''), username) COLLATE NOCASE";
 
 const getUserByPublicUsername = (username) =>
     get(
@@ -155,13 +155,13 @@ const getUsersByPublicUsername = (username) =>
         [username]
     );
 
-const getUserByHandle = (username, discriminator) =>
-    get(
+const getUserByHandle = (username, discriminator, read = get) =>
+    read(
         `SELECT * FROM users WHERE ${publicUsernameSql} = ? AND discriminator = ? LIMIT 1`,
         [username, discriminator]
     );
 
-const getUserByEmail = (email) => get("SELECT * FROM users WHERE email = ?", [email]);
+const getUserByEmail = (email, read = get) => read("SELECT * FROM users WHERE email = ?", [email]);
 const getUserById = (id) => get("SELECT * FROM users WHERE id = ?", [id]);
 
 const formatUserHandle = (username, discriminator) => `${username}#${discriminator || "0000"}`;
@@ -198,30 +198,30 @@ const parseUserHandle = (rawUsername = "", rawDiscriminator = "") => {
         const trailing = normalizeDiscriminator(parts.pop());
         if (parts.length && isValidDiscriminator(trailing)) {
             return {
-                username: normalizeUsername(parts.join("#")),
+                username: parts.join("#").trim(),
                 discriminator: trailing
             };
         }
     }
     return {
-        username: normalizeUsername(raw),
+        username: raw,
         discriminator: normalizedDiscriminator
     };
 };
 
-const buildInternalUsername = async (publicUsername, discriminator) => {
-    const base = `${publicUsername}~${discriminator}`;
+const buildInternalUsername = async (publicUsername, discriminator, read) => {
+    const base = `${normalizeUsername(publicUsername)}~${discriminator}`;
     let candidate = base;
     let suffix = 1;
-    while (await get("SELECT 1 FROM users WHERE username = ?", [candidate])) {
+    while (await read("SELECT 1 FROM users WHERE username = ?", [candidate])) {
         candidate = `${base}~${suffix}`;
         suffix += 1;
     }
     return candidate;
 };
 
-const getAvailableDiscriminator = async (publicUsername, preferred = "") => {
-    const rows = await all(
+const getAvailableDiscriminator = async (publicUsername, preferred, readAll) => {
+    const rows = await readAll(
         `SELECT discriminator FROM users WHERE ${publicUsernameSql} = ?`,
         [publicUsername]
     );
@@ -565,18 +565,27 @@ app.post("/api/register", registerLimiter, async (req, res) => {
         return res.status(400).json({ error: "Invalid password" });
     }
 
-    const emailExists = Boolean(await getUserByEmail(email));
-    if (emailExists) {
-        return res.status(409).json({
-            error: "Account already exists",
-            fields: {
-                email: true
-            }
-        });
-    }
+    const reportDuplicateEmail = () => res.status(409).json({
+        error: "Account already exists",
+        fields: { email: true }
+    });
+    if (await getUserByEmail(email)) return reportDuplicateEmail();
 
-    const discriminator = await getAvailableDiscriminator(username, preferredDiscriminator);
-    if (!discriminator) {
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    const { user, emailTaken } = await withWriteTransaction(async (write, read, readAll) => {
+        if (await getUserByEmail(email, read)) return { emailTaken: true };
+        const discriminator = await getAvailableDiscriminator(username, preferredDiscriminator, readAll);
+        if (!discriminator) return {};
+        const internalUsername = await buildInternalUsername(username, discriminator, read);
+        const now = Date.now();
+        const result = await write(
+            "INSERT INTO users (username, public_username, discriminator, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [internalUsername, username, discriminator, email, passwordHash, now, now]
+        );
+        return { user: await read("SELECT * FROM users WHERE id = ?", [result.lastID]) };
+    });
+    if (emailTaken) return reportDuplicateEmail();
+    if (!user) {
         return res.status(409).json({
             error: "No discriminators are available for that username.",
             fields: {
@@ -585,16 +594,6 @@ app.post("/api/register", registerLimiter, async (req, res) => {
         });
     }
 
-    const now = Date.now();
-    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-    const internalUsername = await buildInternalUsername(username, discriminator);
-
-    const result = await run(
-        "INSERT INTO users (username, public_username, discriminator, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [internalUsername, username, discriminator, email, passwordHash, now, now]
-    );
-
-    const user = await get("SELECT * FROM users WHERE id = ?", [result.lastID]);
     await regenerateSession(req);
     req.session.userId = user.id;
     req.session.sessionVersion = user.session_version;
@@ -748,7 +747,8 @@ app.post("/api/friends/requests", requireAuth, async (req, res) => {
     }
 
     const ownPublicUsername = req.user.public_username || req.user.username;
-    if (username === ownPublicUsername && (!discriminator || discriminator === req.user.discriminator)) {
+    if (normalizeUsername(username) === normalizeUsername(ownPublicUsername) &&
+        (!discriminator || discriminator === req.user.discriminator)) {
         return res.status(400).json({ error: "Cannot send a request to yourself" });
     }
 
@@ -1314,7 +1314,8 @@ app.post("/api/channels/dm", requireAuth, async (req, res) => {
             return res.status(400).json({ error: "Invalid username" });
         }
         const ownUsername = req.user.public_username || req.user.username;
-        if (username === ownUsername && (!discriminator || discriminator === req.user.discriminator)) {
+        if (normalizeUsername(username) === normalizeUsername(ownUsername) &&
+            (!discriminator || discriminator === req.user.discriminator)) {
             return res.status(400).json({ error: "Cannot DM yourself" });
         }
         if (discriminator) {
@@ -1799,35 +1800,33 @@ app.put("/api/me/handle", requireAuth, async (req, res) => {
         return res.status(400).json({ error: "Invalid handle" });
     }
 
-    const username = normalizeUsername(rawUsername);
+    const username = rawUsername.trim();
     const discriminator = normalizeDiscriminator(rawDiscriminator);
     if (!isValidUsername(username) || !isValidDiscriminator(discriminator)) {
         return res.status(400).json({ error: "Handle must use a valid username and 4-digit discriminator." });
     }
 
-    const currentPublicUsername = req.user.public_username || req.user.username;
-    const currentDiscriminator = req.user.discriminator || "0000";
-    if (username === currentPublicUsername && discriminator === currentDiscriminator) {
-        return res.json({ ok: true, user: toProfile(req.user) });
-    }
+    const user = await withWriteTransaction(async (write, read) => {
+        const current = await read("SELECT * FROM users WHERE id = ?", [req.user.id]);
+        const publicUsername = current.public_username || current.username;
+        const currentDiscriminator = current.discriminator || "0000";
+        if (username === publicUsername && discriminator === currentDiscriminator) return current;
 
-    const conflict = await getUserByHandle(username, discriminator);
-    if (conflict && conflict.id !== req.user.id) {
+        const sameHandle = normalizeUsername(username) === normalizeUsername(publicUsername) &&
+            discriminator === currentDiscriminator;
+        if (!sameHandle && await getUserByHandle(username, discriminator, read)) return null;
+
+        const internalUsername = sameHandle ? current.username : await buildInternalUsername(username, discriminator, read);
+        await write(
+            "UPDATE users SET username = ?, public_username = ?, discriminator = ?, updated_at = ? WHERE id = ?",
+            [internalUsername, username, discriminator, Date.now(), current.id]
+        );
+        return { ...current, username: internalUsername, public_username: username, discriminator };
+    });
+    if (!user) {
         return res.status(409).json({ error: "That handle is already taken." });
     }
-
-    const internalUsername = await buildInternalUsername(username, discriminator);
-    const now = Date.now();
-    await run(
-        "UPDATE users SET username = ?, public_username = ?, discriminator = ?, updated_at = ? WHERE id = ?",
-        [internalUsername, username, discriminator, now, req.user.id]
-    );
-
-    req.user.username = internalUsername;
-    req.user.public_username = username;
-    req.user.discriminator = discriminator;
-
-    return res.json({ ok: true, user: toProfile(req.user) });
+    return res.json({ ok: true, user: toProfile(user) });
 });
 
 app.put("/api/me/status", requireAuth, async (req, res) => {

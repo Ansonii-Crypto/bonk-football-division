@@ -121,7 +121,7 @@ async function readServerChatIds(read, serverId) {
     return JSON.parse(row.ids);
 }
 
-function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage }) {
+function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserOnline }) {
     app.get("/api/servers", requireAuth, async (req, res) => {
         const servers = await all(`
             SELECT ${serverFields}
@@ -263,8 +263,11 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage }) {
     app.get("/api/servers/:id/members", requireAuth, async (req, res) => {
         const after = Number(req.query.after ?? 0);
         if (!Number.isSafeInteger(after) || after < 0) return res.status(400).json({ error: "Invalid member cursor." });
-        const membership = await get("SELECT 1 FROM server_members WHERE server_id = ? AND user_id = ?",
-            [req.params.id, req.user.id]);
+        const membership = await get(`
+            SELECT (SELECT COUNT(*) FROM server_members AS roster WHERE roster.server_id = membership.server_id) AS member_count
+            FROM server_members AS membership
+            WHERE membership.server_id = ? AND membership.user_id = ?;
+        `, [req.params.id, req.user.id]);
         if (!membership) return res.status(404).json({ error: "Server not found." });
         const rows = await all(`
             SELECT users.id, COALESCE(NULLIF(users.public_username, ''), users.username) AS username,
@@ -278,13 +281,14 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage }) {
         `, [req.params.id, after, membersPageSize + 1]);
         const members = rows.slice(0, membersPageSize).map(({ avatar_revision, avatar_type, avatar_crop_json, ...member }) => ({
             ...member,
+            is_online: member.id === req.user.id || isUserOnline(member.id),
             media: {
                 avatar: peerProfileImage(member.id, "avatar", {
                     revision: avatar_revision, content_type: avatar_type, crop_json: avatar_crop_json
                 })
             }
         }));
-        return res.json({ members, next_cursor: rows.length > membersPageSize ? members.at(-1).id : null });
+        return res.json({ members, member_count: membership.member_count, next_cursor: rows.length > membersPageSize ? members.at(-1).id : null });
     });
 }
 

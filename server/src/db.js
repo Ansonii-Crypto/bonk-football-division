@@ -59,7 +59,9 @@ const withWriteTransaction = async (operation, { foreignKeys = true } = {}) => {
         await write(foreignKeys ? "PRAGMA foreign_keys = ON" : "PRAGMA foreign_keys = OFF");
         await write("BEGIN IMMEDIATE");
         try {
-            const result = await operation(write, (sql, params) => getOn(connection, sql, params));
+            const result = await operation(write,
+                (sql, params) => getOn(connection, sql, params),
+                (sql, params) => allOn(connection, sql, params));
             await write("COMMIT");
             return result;
         } catch (error) {
@@ -165,11 +167,11 @@ const openDmChannel = (userId, otherUserId) => withWriteTransaction(async (write
     return { channelId, changed: changes > 0 };
 });
 
-const all = (sql, params = []) =>
+const allOn = (connection, sql, params = []) =>
     withRetry(
         () =>
             new Promise((resolve, reject) => {
-                db.all(sql, params, (err, rows) => {
+                connection.all(sql, params, (err, rows) => {
                     if (err) {
                         reject(err);
                         return;
@@ -178,6 +180,8 @@ const all = (sql, params = []) =>
                 });
             })
     );
+
+const all = (sql, params = []) => allOn(db, sql, params);
 
 const init = async () => {
     const inOneDrive = /\\onedrive\\/i.test(dbPath);
@@ -256,7 +260,9 @@ const init = async () => {
     await run("UPDATE users SET message_surface_color_3 = '#B3613F' WHERE message_surface_color_3 IS NULL OR TRIM(message_surface_color_3) = ''");
     await run("UPDATE users SET message_surface_color_4 = '#1B1C1F' WHERE message_surface_color_4 IS NULL OR TRIM(message_surface_color_4) = ''");
     await run("UPDATE users SET message_surface_color_5 = '#3F85FF' WHERE message_surface_color_5 IS NULL OR TRIM(message_surface_color_5) = ''");
-    await run("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_public_username_discriminator ON users(public_username, discriminator)");
+    await run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_handle_nocase
+        ON users(COALESCE(NULLIF(public_username, ''), username) COLLATE NOCASE, discriminator)`);
+    await run("DROP INDEX IF EXISTS idx_users_public_username_discriminator");
     await run(`
         CREATE TABLE IF NOT EXISTS user_profile_images (
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

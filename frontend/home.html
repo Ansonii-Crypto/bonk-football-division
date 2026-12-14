@@ -18,7 +18,7 @@
         <link rel="stylesheet" href="css/group-editor.css?v=5" />
         <link rel="stylesheet" href="css/user-settings.css?v=10" />
         <link rel="stylesheet" href="css/colour-picker.css?v=1" />
-        <link rel="stylesheet" href="css/server-rail.css?v=5" />
+        <link rel="stylesheet" href="css/server-rail.css?v=6" />
         <link rel="stylesheet" href="css/server-chat.css?v=3" />
     </head>
     <body class="home-body" data-auth-pending>
@@ -1441,6 +1441,7 @@
                             <aside class="server-member-pane" id="server-member-pane" data-server-member-pane aria-labelledby="server-members-title" hidden>
                                 <div class="server-member-header groups-side-header">
                                     <h2 class="eyebrow" id="server-members-title">Members</h2>
+                                    <span class="groups-member-count" data-server-member-count></span>
                                 </div>
                                 <section class="groups-member-profile" id="server-member-profile" data-server-member-profile aria-labelledby="server-member-profile-name" hidden>
                                     <div class="groups-member-profile-banner" data-profile-image="banner" aria-hidden="true"></div>
@@ -1459,8 +1460,17 @@
                                         <button class="groups-member-profile-expand" type="button" data-server-member-profile-expand>View full profile</button>
                                     </div>
                                 </section>
-                                <div class="server-members-scroll">
-                                    <ul class="server-member-list" data-server-member-list></ul>
+                                <div class="groups-members-scroll" data-server-member-list>
+                                    <section class="groups-side-section" aria-labelledby="server-online-members" hidden>
+                                        <h3 class="groups-title" id="server-online-members">Online</h3>
+                                        <ul class="groups-member-list server-member-list" data-server-members-online></ul>
+                                        <p class="groups-empty" hidden>No members online.</p>
+                                    </section>
+                                    <section class="groups-side-section" aria-labelledby="server-offline-members" hidden>
+                                        <h3 class="groups-title" id="server-offline-members">Offline</h3>
+                                        <ul class="groups-member-list server-member-list" data-server-members-offline></ul>
+                                        <p class="groups-empty" hidden>No offline members.</p>
+                                    </section>
                                     <p class="server-dialog-note" data-server-member-status role="status" hidden></p>
                                     <button class="server-dialog-action" type="button" data-server-more-members hidden>More members</button>
                                 </div>
@@ -1536,8 +1546,8 @@
         <script src="/js/chat-avatar.js?v=3"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
         <script src="/js/api.js?v=11" defer></script>
-        <script src="/js/server-rail.js?v=5" defer></script>
-        <script src="../js/main.js?v=10" defer></script>
+        <script src="/js/server-rail.js?v=6" defer></script>
+        <script src="../js/main.js?v=11" defer></script>
         <script>
     const setHomeCount = (name, count) => {
         const value = document.querySelector(`[data-home-stat="${name}"]`);
@@ -2368,7 +2378,7 @@
             const displayName = String(contact?.displayName || username).trim() || "User";
             const statusText = String(contact?.statusText || "").trim() || "No status set.";
             const isActive = currentFocus === focusKey;
-            const priorFocus = contact.userId ? `friend:${buildFriendHandle(username, contact.discriminator)}` : "";
+            const priorFocus = contact.userId ? `friend:${buildFriendHandle(username, contact.discriminator).toLowerCase()}` : "";
             const button = `
                 <button
                     class="dm-user${isActive ? " is-active" : ""}"
@@ -3232,12 +3242,12 @@
             if (safeValue.includes("#")) {
                 const [rawName = "", rawDiscriminator = ""] = safeValue.split("#");
                 return {
-                    username: rawName.toLowerCase().replace(/[^\w.-]/g, "").trim(),
+                    username: rawName.replace(/[^\w.-]/g, "").trim(),
                     discriminator: rawDiscriminator.replace(/\D/g, "").slice(0, 4)
                 };
             }
             return {
-                username: safeValue.toLowerCase().replace(/[^\w.-]/g, "").trim(),
+                username: safeValue.replace(/[^\w.-]/g, "").trim(),
                 discriminator: ""
             };
         };
@@ -3248,8 +3258,8 @@
         };
 
         const buildFriendHandle = (username, discriminator) => {
-            const normalizedUsername = sanitizeFriendRequestValue(username || "", 48).toLowerCase() || "user";
-            return `${normalizedUsername}#${normalizeFriendDiscriminator(discriminator)}`;
+            const safeUsername = sanitizeFriendRequestValue(username || "", 48) || "user";
+            return `${safeUsername}#${normalizeFriendDiscriminator(discriminator)}`;
         };
 
         const normalizeFriendRequestSummary = (rawRequest, index) => {
@@ -3257,7 +3267,7 @@
                 return null;
             }
             const parsed = parseFriendHandleParts(rawRequest.handle || rawRequest.username || rawRequest.display_name || rawRequest.name || "");
-            const username = sanitizeFriendRequestValue(rawRequest.username || parsed.username || "", 48).toLowerCase();
+            const username = sanitizeFriendRequestValue(rawRequest.username || parsed.username || "", 48);
             const discriminator = normalizeFriendDiscriminator(rawRequest.discriminator || parsed.discriminator);
             const displayName = sanitizeFriendRequestValue(
                 rawRequest.display_name || rawRequest.name || deriveFriendNameFromHandle(username || rawRequest.handle || ""),
@@ -3267,7 +3277,7 @@
                 id: rawRequest.id == null ? `request-${index + 1}` : String(rawRequest.id),
                 userId: rawRequest.user_id == null ? null : String(rawRequest.user_id),
                 avatar: rawRequest.avatar,
-                username: username || displayName.toLowerCase().replace(/\s+/g, "."),
+                username: username || displayName.replace(/\s+/g, "."),
                 displayName,
                 name: displayName,
                 discriminator,
@@ -3285,7 +3295,7 @@
                 return null;
             }
             const parsed = parseFriendHandleParts(rawSuggestion.handle || rawSuggestion.username || rawSuggestion.display_name || rawSuggestion.name || "");
-            const username = sanitizeFriendRequestValue(rawSuggestion.username || parsed.username || "", 48).toLowerCase();
+            const username = sanitizeFriendRequestValue(rawSuggestion.username || parsed.username || "", 48);
             const discriminator = normalizeFriendDiscriminator(rawSuggestion.discriminator || parsed.discriminator);
             const displayName = sanitizeFriendRequestValue(
                 rawSuggestion.display_name || rawSuggestion.name || deriveFriendNameFromHandle(username || rawSuggestion.handle || ""),
@@ -3295,7 +3305,7 @@
             return {
                 id: rawSuggestion.id == null ? `suggestion-${index + 1}` : String(rawSuggestion.id),
                 userId: rawSuggestion.user_id == null && rawSuggestion.id == null ? null : String(rawSuggestion.user_id ?? rawSuggestion.id),
-                username: username || displayName.toLowerCase().replace(/\s+/g, "."),
+                username: username || displayName.replace(/\s+/g, "."),
                 displayName,
                 name: displayName,
                 discriminator,
@@ -3435,24 +3445,20 @@
             }
             const parsed = parseFriendHandleParts(value);
             const existingFriends = getExistingFriendLookupSet();
-            const currentHandle = buildFriendHandle(myUsername || myName, myDiscriminator);
+            const currentHandle = normalizeFriendLookup(buildFriendHandle(myUsername || myName, myDiscriminator));
             const targetHandle = parsed.username && parsed.discriminator
-                ? buildFriendHandle(parsed.username, parsed.discriminator)
+                ? normalizeFriendLookup(buildFriendHandle(parsed.username, parsed.discriminator))
                 : "";
-            if (
-                parsed.username
-                && parsed.discriminator
-                && buildFriendHandle(parsed.username, parsed.discriminator) === currentHandle
-            ) {
+            if (targetHandle && targetHandle === currentHandle) {
                 return "self";
             }
             if (lookupTokens.some((token) => existingFriends.has(token))) {
                 return "friend";
             }
-            if (targetHandle && incomingFriendRequests.some((request) => request.handle === targetHandle)) {
+            if (targetHandle && incomingFriendRequests.some((request) => normalizeFriendLookup(request.handle) === targetHandle)) {
                 return "incoming";
             }
-            if (targetHandle && outgoingFriendRequests.some((request) => request.handle === targetHandle)) {
+            if (targetHandle && outgoingFriendRequests.some((request) => normalizeFriendLookup(request.handle) === targetHandle)) {
                 return "outgoing";
             }
             return "";
@@ -3867,7 +3873,8 @@
 
             outgoingFriendRequests = [request, ...outgoingFriendRequests];
             persistOutgoingFriendRequests();
-            friendRequestSuggestions = friendRequestSuggestions.filter((entry) => entry.handle !== request.handle);
+            const requestHandle = normalizeFriendLookup(request.handle);
+            friendRequestSuggestions = friendRequestSuggestions.filter((entry) => normalizeFriendLookup(entry.handle) !== requestHandle);
             if (friendRequestInput) {
                 friendRequestInput.value = "";
             }
@@ -3902,7 +3909,8 @@
         };
 
         const cancelOutgoingFriendRequestByHandle = async (handle) => {
-            const request = outgoingFriendRequests.find((entry) => entry.handle === handle);
+            const targetHandle = normalizeFriendLookup(handle);
+            const request = outgoingFriendRequests.find((entry) => normalizeFriendLookup(entry.handle) === targetHandle);
             if (!request?.id) {
                 return;
             }
@@ -4586,8 +4594,8 @@
                 return;
             }
             const nextUsername = userSettingsUsernameInput
-                ? String(userSettingsUsernameInput.value || "").trim().toLowerCase()
-                : String(myUsername || "").trim().toLowerCase();
+                ? String(userSettingsUsernameInput.value || "").trim()
+                : String(myUsername || "").trim();
             const nextDiscriminator = userSettingsDiscriminatorInput
                 ? String(userSettingsDiscriminatorInput.value || "").replace(/\D/g, "").slice(0, 4)
                 : String(myDiscriminator || "0000");
@@ -4606,7 +4614,8 @@
             }
 
             const nameChanged = nextName !== myName;
-            const handleChanged = nextUsername !== String(myUsername || "").trim().toLowerCase()
+            let displayName = nextName;
+            const handleChanged = nextUsername !== String(myUsername || "").trim()
                 || nextDiscriminator !== String(myDiscriminator || "0000");
             const statusChanged = nextStatus !== myStatusText;
             const nextPattern = normalizeMessageGroupPattern(userSettingsPatternDraft);
@@ -4626,6 +4635,7 @@
                 try {
                     const result = await api.updateHandle({ username: nextUsername, discriminator: nextDiscriminator });
                     myUsername = result?.user?.username || nextUsername;
+                    if (!nameChanged) displayName = result?.user?.display_name || nextName;
                     myDiscriminator = result?.user?.discriminator || nextDiscriminator;
                     canPublishGroupLayoutTemplates = result?.user?.can_publish_group_layout_templates === true;
                     syncExampleUserAccess();
@@ -4669,7 +4679,7 @@
                 applyMessageGroupPattern(nextPattern);
             }
 
-            myName = nextName;
+            myName = displayName;
             myStatusText = nextStatus;
             syncSelfIdentityUi();
             syncActiveGroupMemberStatusUi();
@@ -4733,7 +4743,7 @@
             const author = target.closest(".dm-name-trigger, .dm-message-avatar");
             const group = author?.closest(".dm-message-group");
             if (group) return { identity: { ...readPerson(group), channelId: currentChannelId }, trigger: author };
-            const memberRow = target.closest(".groups-member[data-profile-id]");
+            const memberRow = target.closest("[data-groups-side] .groups-member[data-profile-id]");
             if (memberRow) {
                 const member = findGroupMember(memberRow.dataset.profileId);
                 if (member) return { identity: { ...member, channelId: currentChannelId }, trigger: memberRow };
