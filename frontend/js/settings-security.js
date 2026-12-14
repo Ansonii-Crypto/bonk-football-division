@@ -1,4 +1,4 @@
-const api = window.omexiApi;
+const securityApi = window.omexiApi;
 
 const reauthForm = document.getElementById("reauth-form");
 const changeForm = document.getElementById("change-password-form");
@@ -77,7 +77,7 @@ if (reauthForm) {
             return;
         }
         try {
-            await api.reauth({ password });
+            await securityApi.reauth({ password });
             reauthedUntil = Date.now() + 5 * 60 * 1000;
             setError("reauth-error", "Reauthenticated.");
         } catch (error) {
@@ -100,7 +100,7 @@ if (changeForm) {
             return;
         }
         try {
-            await api.changePassword({ newPassword });
+            await securityApi.changePassword({ newPassword });
             window.omexiLastTypedPassword = newPassword;
             setError("change-password-error", "Password updated.");
         } catch (error) {
@@ -116,7 +116,7 @@ if (logoutOthersButton) {
             return;
         }
         try {
-            await api.logoutOthers();
+            await securityApi.logoutOthers();
             setError("change-password-error", "Logged out other devices.");
         } catch (error) {
             setError("change-password-error", error.message || "Unable to log out other devices.");

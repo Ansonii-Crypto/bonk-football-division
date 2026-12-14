@@ -30,6 +30,7 @@ const recoveryTitle = document.querySelectorAll("[data-recovery-title]");
 const recoveryNote = document.querySelectorAll("[data-recovery-note]");
 const recoveryResult = document.querySelector("[data-recovery-result]");
 const recoveryVerifyButton = document.querySelector("[data-recovery-verify]");
+const rememberedHandleKey = "omexi_remembered_handle";
 const rememberedUsernameKey = "omexi_remembered_username";
 const rememberedDiscriminatorKey = "omexi_remembered_discriminator";
 const legacyKeys = ["omexi_users"];
@@ -398,18 +399,33 @@ const copyToClipboard = async (text) => {
 };
 window.omexiCopyToClipboard = copyToClipboard;
 
-const rememberCredentials = (username, discriminator, remember) => {
-    if (remember) {
-        localStorage.setItem(rememberedUsernameKey, username);
-        localStorage.setItem(rememberedDiscriminatorKey, discriminator);
-    } else {
+const rememberHandle = (handle) => {
+    try {
+        if (handle) {
+            const { username, discriminator } = handle;
+            localStorage.setItem(rememberedHandleKey, JSON.stringify({ username, discriminator }));
+        } else {
+            localStorage.removeItem(rememberedHandleKey);
+        }
         localStorage.removeItem(rememberedUsernameKey);
         localStorage.removeItem(rememberedDiscriminatorKey);
-    }
+    } catch {}
 };
 
-const getRememberedUsername = () => localStorage.getItem(rememberedUsernameKey) || "";
-const getRememberedDiscriminator = () => localStorage.getItem(rememberedDiscriminatorKey) || "";
+const getRememberedHandle = () => {
+    try {
+        const saved = localStorage.getItem(rememberedHandleKey);
+        const handle = saved ? JSON.parse(saved) : {
+            username: localStorage.getItem(rememberedUsernameKey),
+            discriminator: localStorage.getItem(rememberedDiscriminatorKey)
+        };
+        if (typeof handle?.username === "string" && usernamePattern.test(handle.username) &&
+            typeof handle.discriminator === "string" && discriminatorPattern.test(handle.discriminator)) {
+            return handle;
+        }
+    } catch {}
+    return null;
+};
 
 if (tabs.length) {
     tabs.forEach((tab) => {
@@ -459,34 +475,34 @@ document.addEventListener("change", (event) => {
 });
 
 if (signInForm) {
-    const remembered = getRememberedUsername();
-    const rememberedDiscriminator = getRememberedDiscriminator();
     const handleInput = signInForm.querySelector("input[name=\"handle\"]");
     const discriminatorInput = signInForm.querySelector("input[name=\"discriminator\"]");
     const rememberInput = signInForm.querySelector("input[name=\"remember\"]");
-    const passwordField = signInForm.querySelector("input[name=\"password\"]");
-    if (handleInput && remembered) {
-        handleInput.value = remembered;
-        if (rememberInput) {
-            rememberInput.checked = true;
-        }
-    }
-    if (discriminatorInput && rememberedDiscriminator) {
-        discriminatorInput.value = rememberedDiscriminator;
-    }
-    if (passwordField) {
-        passwordField.value = "";
-    }
+    const passwordInput = signInForm.querySelector("input[name=\"password\"]");
+    const revealInput = signInForm.querySelector(revealToggleSelector);
+    const restoreSignInFields = () => {
+        const handle = getRememberedHandle();
+        handleInput.value = handle?.username || "";
+        discriminatorInput.value = handle?.discriminator || "";
+        rememberInput.checked = Boolean(handle);
+        passwordInput.value = "";
+        passwordInput.type = "password";
+        revealInput.checked = false;
+    };
+    restoreSignInFields();
+    window.addEventListener("pageshow", (event) => {
+        if (event.persisted) restoreSignInFields();
+    });
     bindShowPassword(signInForm);
 
     signInForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         clearFormErrors(signInForm);
 
-        const passwordInput = signInForm.querySelector("input[name=\"password\"]");
-        const handle = handleInput ? handleInput.value.trim() : "";
-        const discriminator = discriminatorInput ? discriminatorInput.value.trim() : "";
-        const password = passwordInput ? passwordInput.value : "";
+        const handle = handleInput.value.trim();
+        const discriminator = discriminatorInput.value.trim();
+        const password = passwordInput.value;
+        const remember = rememberInput.checked;
 
         let hasError = false;
         if (!handle) {
@@ -516,11 +532,14 @@ if (signInForm) {
         }
 
         try {
-            const result = await api.login({ username: handle.toLowerCase(), discriminator, password });
-            storeActiveUser(result?.user);
+            const username = handle.toLowerCase();
+            const { user } = await api.login({ username, discriminator, password });
+            storeActiveUser(user);
+            rememberHandle(remember ? {
+                username: user?.username ?? username,
+                discriminator: user?.discriminator ?? discriminator
+            } : null);
             await fetchAuthedUser(4);
-            window.omexiLastTypedPassword = password;
-            rememberCredentials(handle, discriminator, Boolean(rememberInput && rememberInput.checked));
             window.location.href = "/home.html";
         } catch (error) {
             setError("signin-form-error", error.message || "Unable to sign in.");

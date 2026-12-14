@@ -1520,11 +1520,14 @@ app.get("/api/channels/:id/messages", requireAuth, async (req, res) => {
          WHERE m.channel_id = ?
          ORDER BY m.created_at DESC, m.id DESC
          LIMIT ?`,
-        [channelId, limit]
+        [channelId, limit + 1]
     );
 
+    const hasOlder = messages.length > limit;
+    if (hasOlder) messages.pop();
     const entries = await serializeChatEntries(messages.reverse(), (ids) => loadChannelReplyTargets(channelId, ids));
     return res.json({
+        has_older: hasOlder,
         messages: entries.map(({ avatar_revision, avatar_type, avatar_crop_json, ...message }) => ({
             ...message,
             username: message.display_name,

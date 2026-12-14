@@ -1158,9 +1158,13 @@ async function run() {
   const preserved = () => evaluate(`[...document.querySelectorAll('.dm-thread .dm-text')].some(
     (message) => message.textContent === ${JSON.stringify(historyText)})`);
   await until(preserved, 'new conversation message');
-  await click(`${ownerDm} + [data-dm-close]`);
+  const closeOwnerDm = `${ownerDm} + [data-dm-close]`;
+  await evaluate(`document.querySelector(${JSON.stringify(closeOwnerDm)}).focus()`);
+  await click(closeOwnerDm);
   await until(async () => !(await queryCount(ownerDm)), 'closed conversation is removed from the sidebar');
-  await click('[data-dm-focus="friends"]');
+  await until(() => queryCount('.dm-panel.is-friends'), 'closing the active DM opens Friends');
+  assert.equal(await queryCount('[data-toast].is-error.is-visible'), 0, 'closing a DM does not show an error');
+  assert.equal(await evaluate(`document.activeElement?.getAttribute('data-dm-focus')`), 'friends');
   await click('[data-friends-tab="all"]');
   const friendHandle = `[data-friend-handle="${account.username}#${account.discriminator}"] [data-friend-profile]`;
   await click(`[data-friends-panel-view="all"] ${friendHandle}`);

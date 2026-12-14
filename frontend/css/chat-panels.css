@@ -1,5 +1,9 @@
 .home-body {
     --omexi-member-pane-width: clamp(156px, 25vw, 280px);
+    --omexi-chat-main-surface: #fffaf5;
+    --omexi-chat-side-surface: #fbf1e7;
+    --omexi-chat-outline: #e9d6c8;
+    --omexi-chat-divider: #efdfd3;
 }
 
 .home-memberships {
@@ -44,6 +48,9 @@
     --dm-details-track: var(--dm-details-width);
     --dm-navigation-divider: 1px;
     --dm-details-divider: 1px;
+    background: var(--omexi-chat-main-surface);
+    outline: 1px solid var(--omexi-chat-outline);
+    outline-offset: -1px;
     grid-template-columns:
         var(--dm-navigation-track) var(--dm-navigation-divider)
         minmax(0, 1fr)
@@ -62,6 +69,10 @@
     --dm-details-divider: 0px;
 }
 
+.dm-panel > :is(.dm-users, .dm-profile) {
+    background: var(--omexi-chat-side-surface);
+}
+
 .dm-panel > .dm-users {
     width: var(--dm-navigation-width);
     justify-self: end;
@@ -76,7 +87,10 @@
 }
 
 .dm-panel > .dm-chat { min-width: 0; }
-.dm-panel > .dm-divider { width: auto; }
+.dm-panel > .dm-divider {
+    width: auto;
+    background: var(--omexi-chat-divider);
+}
 
 .dm-chat > .dm-header {
     gap: 8px;

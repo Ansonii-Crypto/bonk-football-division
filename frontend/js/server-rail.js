@@ -22,14 +22,17 @@
     const cancel = workspace.querySelector("[data-server-cancel]");
     const setupError = workspace.querySelector("[data-server-setup-error]");
     const details = workspace.querySelector("[data-server-space-info]");
+    const channelPane = workspace.querySelector("[data-server-channel-pane]");
+    const channelToggle = workspace.querySelector("[data-server-channel-toggle]");
     const channelList = workspace.querySelector("[data-server-channel-list]");
     const noChannels = workspace.querySelector("[data-server-no-channels]");
     const channelHeading = workspace.querySelector("[data-server-space-channel]");
-    const invite = workspace.querySelector("[data-server-invite]");
+    const inviteButton = workspace.querySelector("[data-server-invite-open]");
+    const inviteDialog = document.getElementById("server-invite-dialog");
     const inviteCode = document.getElementById("server-invite-code");
-    const copyStatus = workspace.querySelector("[data-server-copy-status]");
+    const copyStatus = inviteDialog.querySelector("[data-server-copy-status]");
     const members = workspace.querySelector("[data-server-member-pane]");
-    const memberGrid = members.closest(".server-workspace-grid");
+    const workspaceGrid = members.closest(".server-workspace-grid");
     const memberToggle = workspace.querySelector("[data-server-member-toggle]");
     const memberList = members.querySelector("[data-server-member-list]");
     const memberStatus = members.querySelector("[data-server-member-status]");
@@ -57,6 +60,7 @@
     let channelRevision = 0;
     let channels = [];
     let selectedChannel = null;
+    let channelsCollapsed = false;
     let memberCursor = null;
     let selectedMember = null;
     let memberMediaRequest = null;
@@ -205,9 +209,11 @@
     }
 
     function selectChannel(channel) {
+        const heading = channel ? "#" + channel.name : "Text channels";
+        channelHeading.textContent = heading;
+        channelHeading.title = heading;
         if (selectedChannel?.channel_id === channel?.channel_id) return;
         selectedChannel = channel;
-        channelHeading.textContent = channel ? "#" + channel.name : "Text channels";
         for (const button of channelList.children) {
             if (button.dataset.serverChannel === String(channel?.id)) button.setAttribute("aria-current", "page");
             else button.removeAttribute("aria-current");
@@ -215,6 +221,17 @@
         window.dispatchEvent(new CustomEvent("omexi:server-chat", {
             detail: channel ? { ...channel, serverId: selectedServer.id } : null
         }));
+    }
+
+    function setChannelPaneAvailable(available) {
+        const collapsed = available && channelsCollapsed;
+        workspaceGrid.classList.toggle("is-channels-collapsed", collapsed);
+        channelPane.inert = collapsed;
+        channelToggle.hidden = !available;
+        channelToggle.setAttribute("aria-expanded", String(!collapsed));
+        const label = collapsed ? "Show channel list" : "Hide channel list";
+        channelToggle.setAttribute("aria-label", label);
+        channelToggle.title = label;
     }
 
     function showChannels(entries) {
@@ -299,13 +316,16 @@
         setupForm.reset();
         updateCustomChannel();
         details.hidden = true;
+        inviteButton.hidden = true;
         setMemberPaneVisible(false);
+        setChannelPaneAvailable(false);
         setupForm.hidden = false;
         cancel.hidden = false;
         removeIcon.hidden = true;
         workspace.querySelector("[data-server-role]").textContent = "Setup";
         channelRevision += 1;
         showChannels([]);
+        channelHeading.textContent = channelHeading.title = "Server setup";
         enterWorkspace();
         renderRails();
         showStep(0);
@@ -405,7 +425,7 @@
     }
 
     function setMemberPaneVisible(available) {
-        const collapsed = memberGrid.classList.contains("is-members-collapsed");
+        const collapsed = workspaceGrid.classList.contains("is-members-collapsed");
         if (!available || collapsed) closeMemberProfile();
         members.hidden = !available;
         members.inert = !available || collapsed;
@@ -447,19 +467,18 @@
         workspace.querySelector("[data-server-role]").textContent = server.is_owner ? "Owner" : "Member";
         title.textContent = server.name;
         paintIcon(workspace.querySelector("[data-server-workspace-icon]"), server.name, server.icon_url);
-        inviteCode.value = server.invite_code || "";
-        invite.hidden = !server.invite_code;
-        copyStatus.hidden = true;
+        inviteButton.hidden = !server.invite_code;
         details.hidden = false;
         closeMemberProfile();
         setMemberPaneVisible(true);
+        setChannelPaneAvailable(true);
         memberList.replaceChildren();
         memberCursor = null;
         enterWorkspace();
         if (previousServerId !== server.id) showChannels(server.channel ? [server.channel] : []);
         void loadChannels(server.id);
         renderRails();
-        title.focus();
+        channelHeading.focus({ preventScroll: true });
         void loadMembers();
     }
 
@@ -682,9 +701,13 @@
         const button = event.target.closest("[data-server-channel]");
         if (button) selectChannel(channels.find((channel) => String(channel.id) === button.dataset.serverChannel) || null);
     });
+    channelToggle.addEventListener("click", () => {
+        channelsCollapsed = !channelsCollapsed;
+        setChannelPaneAvailable(true);
+    });
     moreMembers.addEventListener("click", () => void loadMembers(memberCursor ?? 0));
     memberToggle.addEventListener("click", () => {
-        memberGrid.classList.toggle("is-members-collapsed");
+        workspaceGrid.classList.toggle("is-members-collapsed");
         setMemberPaneVisible(true);
     });
     memberList.addEventListener("click", (event) => {
@@ -705,11 +728,21 @@
         window.dispatchEvent(new CustomEvent("omexi:open-member-profile", { detail: { trigger: selectedMember } }));
     });
     window.addEventListener("omexi:profile-opened", () => closeMemberProfile());
-    workspace.querySelector("[data-server-copy]").addEventListener("click", async () => {
+    inviteButton.addEventListener("click", () => {
+        if (inviteDialog.open || !selectedServer?.invite_code) return;
+        inviteCode.value = selectedServer.invite_code;
+        copyStatus.hidden = true;
+        inviteDialog.showModal();
+    });
+    inviteDialog.querySelector("[data-server-invite-close]").addEventListener("click", () => inviteDialog.close());
+    inviteDialog.querySelector("[data-server-copy]").addEventListener("click", async () => {
+        const code = inviteCode.value;
         try {
-            await navigator.clipboard.writeText(inviteCode.value);
+            await navigator.clipboard.writeText(code);
+            if (!inviteDialog.open || inviteCode.value !== code) return;
             copyStatus.textContent = "Invite code copied.";
         } catch {
+            if (!inviteDialog.open || inviteCode.value !== code) return;
             inviteCode.select();
             copyStatus.textContent = "Invite code selected. Press Ctrl+C to copy it.";
         }
@@ -719,12 +752,14 @@
     window.addEventListener("omexi:view-changed", (event) => {
         closeServerActions();
         if (event.detail.view === "server") return;
+        if (inviteDialog.open) inviteDialog.close();
         lastView = event.detail.view;
         if (!draft && !selectedServer) return;
         resetDraft();
         selectedServer = null;
         memberRevision += 1;
         setMemberPaneVisible(false);
+        setChannelPaneAvailable(false);
         channelRevision += 1;
         showChannels([]);
         renderRails();

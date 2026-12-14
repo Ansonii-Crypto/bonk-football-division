@@ -31,10 +31,6 @@
     margin: 0;
 }
 
-.server-space-info:has(.server-chat:not([hidden])) [data-server-invite] {
-    margin: 0 0 12px;
-}
-
 .server-space-info .server-chat:not([hidden]) {
     display: grid;
     flex: 1;
@@ -47,4 +43,30 @@
 .server-chat > .dm-thread {
     min-height: 0;
     overflow: auto;
+}
+
+.server-channel-welcome {
+    display: grid;
+    gap: 8px;
+    margin-bottom: auto;
+    padding: 12px 0 20px;
+    color: var(--ink);
+}
+
+.server-channel-welcome h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    overflow-wrap: anywhere;
+}
+
+.server-channel-welcome p {
+    margin: 0;
+    color: #6b5246;
+}
+
+.server-channel-welcome-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 4px;
 }

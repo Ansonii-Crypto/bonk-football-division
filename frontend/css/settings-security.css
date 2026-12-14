@@ -1,0 +1,36 @@
+.security-card {
+    display: grid;
+    gap: 16px;
+}
+
+.security-card header .subtext {
+    margin: 0;
+}
+
+.security-card .security-form {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+
+.security-card .security-form .primary {
+    justify-self: start;
+}
+
+.security-card .security-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.security-card #revealed-password {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.security-card #revealed-password:empty {
+    display: none;
+}

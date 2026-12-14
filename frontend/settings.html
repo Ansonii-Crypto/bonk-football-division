@@ -5,44 +5,44 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Omexi - Security Settings</title>
         <link rel="stylesheet" href="css/main.css" />
+        <link rel="stylesheet" href="css/settings-security.css?v=1" />
     </head>
     <body>
         <div class="page">
-            <section class="card" aria-label="Account security">
-                <p class="eyebrow">Security</p>
-                <h1>Account settings</h1>
-                <p class="subtext">Reauthenticate to change your password or log out other devices.</p>
+            <section class="card security-card" aria-labelledby="security-title">
+                <header>
+                    <p class="eyebrow">Security</p>
+                    <h1 id="security-title">Account settings</h1>
+                    <p class="subtext">Reauthenticate to change your password or log out other devices.</p>
+                </header>
 
-                <form id="reauth-form" novalidate>
+                <form class="security-form" id="reauth-form" novalidate>
                     <label class="field">
                         <span>Current password</span>
                         <input type="password" name="current-password" autocomplete="current-password" required />
                     </label>
-                    <p class="error" id="reauth-error"></p>
+                    <p class="error" id="reauth-error" aria-live="polite"></p>
                     <button type="submit" class="primary">Reauthenticate</button>
                 </form>
 
-                <div class="divider"></div>
-
-                <form id="change-password-form" novalidate>
+                <form class="security-form" id="change-password-form" novalidate>
                     <label class="field">
                         <span>New password</span>
                         <input type="password" name="new-password" autocomplete="new-password" required />
                     </label>
-                    <p class="error" id="change-password-error"></p>
+                    <p class="error" id="change-password-error" aria-live="polite"></p>
                     <button type="submit" class="primary">Change password</button>
                 </form>
 
-                <button class="ghost" id="logout-others" type="button">Logout other devices</button>
-
-                <div class="divider"></div>
-
-                <button class="ghost" id="reveal-password" type="button">Reveal last typed password</button>
-                <p class="note" id="revealed-password"></p>
+                <div class="security-actions">
+                    <button class="ghost" id="logout-others" type="button">Logout other devices</button>
+                    <button class="ghost" id="reveal-password" type="button">Reveal last typed password</button>
+                    <p class="note" id="revealed-password"></p>
+                </div>
             </section>
         </div>
 
         <script src="/js/api.js?v=1" defer></script>
-        <script src="/js/settings-security.js?v=1" defer></script>
+        <script src="/js/settings-security.js?v=2" defer></script>
     </body>
 </html>

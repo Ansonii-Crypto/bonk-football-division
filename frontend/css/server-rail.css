@@ -213,14 +213,12 @@
 }
 
 .server-workspace {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
     min-width: 0;
     height: 100%;
     overflow: hidden;
-    border: 1px solid #e9d6c8;
+    border: 1px solid var(--omexi-chat-outline);
     border-radius: 24px;
-    background: #fffaf5;
+    background: var(--omexi-chat-main-surface);
 }
 
 .server-workspace [hidden] {
@@ -228,23 +226,42 @@
 }
 
 .server-workspace-header {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    display: flex;
+    flex: none;
     align-items: center;
-    gap: 12px;
-    min-height: 70px;
+    gap: 8px;
+    min-height: 61px;
     padding: 12px 18px;
-    border-bottom: 1px solid #efdfd3;
+    border-bottom: 1px solid var(--omexi-chat-divider);
 }
 
-.server-workspace-header h1 {
-    margin: 0 0 3px;
-    font-size: 1.2rem;
-    overflow-wrap: anywhere;
+.server-workspace-header h2 {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    margin: 0;
+    font-size: 1.1rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.server-workspace-header h1:focus {
+.server-workspace-header h2:focus {
     outline: none;
+}
+
+.server-workspace-identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--omexi-chat-divider);
+}
+
+.server-workspace-identity h1 {
+    margin: 0 0 3px;
+    font-size: 1.07rem;
+    overflow-wrap: anywhere;
 }
 
 .server-workspace-icon,
@@ -272,43 +289,65 @@
 }
 
 .server-workspace-grid {
+    --server-channel-width: clamp(152px, 24vw, 260px);
+    --server-channels-track: var(--server-channel-width);
     display: grid;
-    grid-template-columns: minmax(116px, 18%) minmax(0, 1fr) var(--server-members-track, 0px);
+    grid-template-columns: var(--server-channels-track) minmax(0, 1fr) var(--server-members-track, 0px);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
     min-height: 0;
     transition: grid-template-columns 240ms ease;
+}
+
+.server-workspace-grid.is-channels-collapsed {
+    --server-channels-track: 0px;
 }
 
 .server-workspace-grid:has(.server-member-pane:not([hidden])):not(.is-members-collapsed) {
     --server-members-track: var(--omexi-member-pane-width);
 }
 
-.server-workspace-content,
-.server-channels {
+.server-workspace-content {
+    display: flex;
+    flex-direction: column;
+    grid-column: 2;
+    grid-row: 1;
     min-width: 0;
+    min-height: 0;
     overflow: auto;
-    padding: 18px;
 }
 
 .server-channels,
 .server-member-pane {
-    background: #fbf1e7;
+    background: var(--omexi-chat-side-surface);
 }
 
 .server-channels {
-    border-right: 1px solid #efdfd3;
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+    width: var(--server-channel-width);
+    overflow: auto;
+    border-right: 1px solid var(--omexi-chat-divider);
+}
+
+.server-channels-content {
+    padding: 12px 16px 16px;
 }
 
 .server-member-pane {
     position: relative;
     z-index: 2;
     display: grid;
+    grid-column: 3;
+    grid-row: 1;
     grid-template-rows: auto minmax(0, 1fr);
     align-self: stretch;
     justify-self: start;
     width: var(--omexi-member-pane-width);
     min-height: 0;
     padding: 12px 20px 16px 12px;
-    border-left: 1px solid #efdfd3;
+    border-left: 1px solid var(--omexi-chat-divider);
 }
 
 .server-members-scroll {
@@ -345,7 +384,7 @@
 
 .server-setup,
 .server-space-info {
-    width: min(100%, 31rem);
+    width: min(calc(100% - 36px), 31rem);
     margin: 30px auto;
 }
 
@@ -510,10 +549,28 @@
 
     .server-channels {
         grid-column: 1 / -1;
-        overflow: auto;
-        padding: 8px 12px;
+        width: 100%;
+        max-height: 156px;
         border-right: 0;
-        border-bottom: 1px solid #efdfd3;
+        transition: max-height 240ms ease;
+    }
+
+    .server-channels-content {
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--omexi-chat-divider);
+    }
+
+    .server-workspace-grid.is-channels-collapsed .server-channels {
+        max-height: 0;
+    }
+
+    .server-workspace-content {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .server-workspace-header {
+        padding-inline: 10px;
     }
 
     .server-member-pane {
@@ -528,7 +585,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .server-workspace-grid {
+    .server-workspace-grid,
+    .server-channels {
         transition: none;
     }
 }

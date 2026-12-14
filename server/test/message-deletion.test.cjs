@@ -162,7 +162,11 @@ test("conversations preserve history and replies while only senders can delete",
 
         assert.equal((await join()).status, 200);
         const history = await request(messages, { cookie: member });
+        assert.equal(history.body.has_older, false);
         assert.deepEqual(history.body.messages.map(({ id }) => id), [originalId, afterLeaveId]);
+        const recentHistory = await request(`${messages}?limit=1`, { cookie: member });
+        assert.equal(recentHistory.body.has_older, true);
+        assert.deepEqual(recentHistory.body.messages.map(({ id }) => id), [afterLeaveId]);
         const beforeDelete = otherWindow.events.length;
         assert.equal((await remove(`servers/${server.id}`, owner)).status, 200);
         await senderWindow.waitFor(isMembershipNotice);

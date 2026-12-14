@@ -13,13 +13,13 @@
         <link rel="stylesheet" href="css/context-menu.css?v=1" />
         <link rel="stylesheet" href="css/group-cards.css?v=5" />
         <link rel="stylesheet" href="css/group-chat.css?v=6" />
-        <link rel="stylesheet" href="css/chat-panels.css?v=4" />
+        <link rel="stylesheet" href="css/chat-panels.css?v=5" />
         <link rel="stylesheet" href="css/dm-sidebar.css?v=1" />
         <link rel="stylesheet" href="css/group-editor.css?v=5" />
         <link rel="stylesheet" href="css/user-settings.css?v=10" />
         <link rel="stylesheet" href="css/colour-picker.css?v=1" />
-        <link rel="stylesheet" href="css/server-rail.css?v=3" />
-        <link rel="stylesheet" href="css/server-chat.css?v=1" />
+        <link rel="stylesheet" href="css/server-rail.css?v=4" />
+        <link rel="stylesheet" href="css/server-chat.css?v=2" />
     </head>
     <body class="home-body" data-auth-pending>
         <div class="page home">
@@ -1350,29 +1350,42 @@
                         <ul class="server-rail-list" data-server-list aria-label="Your servers"></ul>
                     </aside>
                     <main class="server-workspace" id="server-workspace" aria-labelledby="server-workspace-title">
-                        <header class="server-workspace-header">
-                            <span class="server-workspace-icon" data-server-workspace-icon aria-hidden="true"></span>
-                            <div>
-                                <h1 id="server-workspace-title" tabindex="-1">New server</h1>
-                                <p class="server-dialog-note" data-server-role></p>
-                            </div>
-                            <button class="dm-pane-toggle" type="button" data-server-member-toggle
-                                aria-controls="server-member-pane" aria-expanded="true" aria-label="Hide member list" title="Hide member list" hidden>
-                                <svg viewBox="0 0 24 24" aria-hidden="true">
-                                    <rect x="3.25" y="5.25" width="17.5" height="13.5" rx="2.5"/>
-                                    <path d="M9 5.5v13"/>
-                                    <path class="dm-pane-chevron" d="m15.75 9-3 3 3 3"/>
-                                </svg>
-                            </button>
-                            <button class="server-dialog-action" type="button" data-server-cancel hidden>Cancel setup</button>
-                        </header>
                         <div class="server-workspace-grid">
-                            <aside class="server-channels" aria-label="Text channels">
-                                <h2>Text channels</h2>
-                                <p class="server-dialog-note" data-server-no-channels>No channels yet.</p>
-                                <div class="server-channel-list" data-server-channel-list></div>
+                            <aside class="server-channels" id="server-channels-pane" data-server-channel-pane aria-labelledby="server-channels-title">
+                                <div class="server-channels-content">
+                                    <header class="server-workspace-identity">
+                                        <span class="server-workspace-icon" data-server-workspace-icon aria-hidden="true"></span>
+                                        <div>
+                                            <h1 id="server-workspace-title">New server</h1>
+                                            <p class="server-dialog-note" data-server-role></p>
+                                        </div>
+                                    </header>
+                                    <h2 id="server-channels-title">Text channels</h2>
+                                    <p class="server-dialog-note" data-server-no-channels>No channels yet.</p>
+                                    <div class="server-channel-list" data-server-channel-list></div>
+                                </div>
                             </aside>
                             <div class="server-workspace-content">
+                                <header class="server-workspace-header">
+                                    <button class="dm-pane-toggle" type="button" data-server-channel-toggle
+                                        aria-controls="server-channels-pane" aria-expanded="true" aria-label="Hide channel list" title="Hide channel list" hidden>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <use href="#dm-sidebar-frame" />
+                                            <path class="dm-pane-chevron" d="m15.5 9.5-2.5 2.5 2.5 2.5" />
+                                        </svg>
+                                    </button>
+                                    <h2 data-server-space-channel tabindex="-1">Server setup</h2>
+                                    <button class="server-dialog-action" type="button" data-server-invite-open
+                                        aria-haspopup="dialog" aria-controls="server-invite-dialog" hidden>Invite</button>
+                                    <button class="dm-pane-toggle" type="button" data-server-member-toggle
+                                        aria-controls="server-member-pane" aria-expanded="true" aria-label="Hide member list" title="Hide member list" hidden>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <use href="#dm-sidebar-frame" />
+                                            <path class="dm-pane-chevron" d="m15.5 9.5-2.5 2.5 2.5 2.5" />
+                                        </svg>
+                                    </button>
+                                    <button class="server-dialog-action" type="button" data-server-cancel hidden>Cancel setup</button>
+                                </header>
                                 <form class="server-setup" data-server-setup hidden novalidate>
                                     <ol class="server-setup-steps" aria-label="Server setup steps">
                                         <li data-server-step-label="name">Name</li>
@@ -1415,15 +1428,6 @@
                                     </div>
                                 </form>
                                 <section class="server-space-info" data-server-space-info hidden>
-                                    <h2 data-server-space-channel></h2>
-                                    <div class="server-dialog-panel" data-server-invite hidden>
-                                        <label for="server-invite-code">Invite code</label>
-                                        <div class="server-dialog-invite-row">
-                                            <input id="server-invite-code" readonly />
-                                            <button class="server-dialog-action" type="button" data-server-copy>Copy</button>
-                                        </div>
-                                        <p class="server-dialog-status" data-server-copy-status role="status" hidden></p>
-                                    </div>
                                     <div class="dm-chat server-chat" data-server-chat-host hidden></div>
                                 </section>
                             </div>
@@ -1463,6 +1467,20 @@
         <div class="dm-message-action-panel" id="server-actions" role="menu" aria-label="Server actions" aria-hidden="true">
             <button class="dm-message-action" type="button" role="menuitem" tabindex="-1">Leave server</button>
         </div>
+        <dialog class="server-dialog" id="server-invite-dialog" aria-labelledby="server-invite-title">
+            <div class="server-dialog-header">
+                <h2 id="server-invite-title">Invite people</h2>
+                <button class="server-dialog-close" type="button" data-server-invite-close aria-label="Close">&times;</button>
+            </div>
+            <div class="server-dialog-panel">
+                <label for="server-invite-code">Invite code</label>
+                <div class="server-dialog-invite-row">
+                    <input id="server-invite-code" spellcheck="false" readonly />
+                    <button class="server-dialog-action" type="button" data-server-copy autofocus>Copy</button>
+                </div>
+                <p class="server-dialog-status" data-server-copy-status role="status" hidden></p>
+            </div>
+        </dialog>
         <dialog class="server-dialog" id="server-delete-dialog" aria-labelledby="server-delete-title" aria-describedby="server-delete-description">
             <div class="server-dialog-header">
                 <h2 id="server-delete-title">Delete server?</h2>
@@ -1510,7 +1528,7 @@
         <script src="/js/user-settings.js?v=8"></script>
         <script src="/js/chat-avatar.js?v=3"></script>
         <script src="/js/api.js?v=11" defer></script>
-        <script src="/js/server-rail.js?v=3" defer></script>
+        <script src="/js/server-rail.js?v=4" defer></script>
         <script src="../js/main.js?v=9" defer></script>
         <script>
     const setHomeCount = (name, count) => {
@@ -1712,7 +1730,7 @@
         const dmPanel = document.querySelector(".dm-panel");
         const dmTitleLabels = document.querySelectorAll("[data-dm-title]");
         const dmThreads = document.querySelectorAll(".dm-thread");
-        const dmNavButtons = document.querySelectorAll(".dm-nav [data-dm-focus]");
+        const dmNavButtons = Array.from(document.querySelectorAll(".dm-nav [data-dm-focus]"));
         const dmUserList = document.querySelector("[data-dm-user-list]");
         const dmInput = document.querySelector(".dm-input");
         const dmInputField = dmInput ? dmInput.querySelector("textarea, input") : null;
@@ -8492,6 +8510,8 @@
             const focusedAction = messageActionPanel.contains(document.activeElement) ? document.activeElement : null;
             const focusedTrigger = activeMessageAction?.contains(document.activeElement);
             const focusedEdit = messageEditor?.element.contains(document.activeElement) ? document.activeElement : null;
+            const focusedChannelAction = serverChatHost.contains(document.activeElement)
+                ? document.activeElement.getAttribute("data-server-channel-action") : null;
             preserveScroll ||= Boolean(menuUid || messageEditor);
             closeMessageActions();
             const groups = [];
@@ -8631,7 +8651,16 @@
                         </div>
                     `;
             }).join("");
-            const markup = `<div class="dm-thread-content">${messagesMarkup}</div>`;
+            const welcome = activeServerChannel && channelHasBeginning ? `
+                <section class="server-channel-welcome" aria-labelledby="server-channel-welcome-title">
+                    <h3 id="server-channel-welcome-title">Welcome to #${escapeHtml(activeServerChannel.name)}</h3>
+                    <p>This is the beginning of the channel.</p>
+                    <div class="server-channel-welcome-actions">
+                        <button class="server-dialog-action" type="button" data-server-channel-action="channels">Browse channels</button>
+                        <button class="server-dialog-action" type="button" data-server-channel-action="members">View members</button>
+                    </div>
+                </section>` : "";
+            const markup = `<div class="dm-thread-content">${welcome}${messagesMarkup}</div>`;
             const peerAvatars = groups.map((group) => group.avatar);
 
             dmThreads.forEach((container) => {
@@ -8648,6 +8677,9 @@
                 syncSelfMessageAvatarOffsets(container);
             });
             if (focusedEdit?.isConnected) focusedEdit.focus({ preventScroll: true });
+            if (focusedChannelAction) {
+                serverChatHost.querySelector(`[data-server-channel-action="${CSS.escape(focusedChannelAction)}"]`)?.focus({ preventScroll: true });
+            }
             if (menuUid) {
                 const nextAnchor = menuThread?.querySelector(`.dm-message-line[data-message-id="${CSS.escape(menuUid)}"] [data-action-wrapper]`);
                 if (nextAnchor) {
@@ -9202,6 +9234,7 @@
             try {
                 const result = await api.getChannelMessages(channelId);
                 if (currentChannelId !== channelId || channelLoadRevision !== revision) return;
+                channelHasBeginning = result?.has_older === false;
                 currentMessages = (result?.messages || []).filter((message) => !deletedChannelMessages.has(message.id));
             } catch (error) {
                 if (currentChannelId !== channelId || channelLoadRevision !== revision) return;
@@ -9211,6 +9244,7 @@
         };
 
         let socketReconnectTimer = null;
+        let channelHasBeginning = false;
         let socketReconnectAttempt = 0;
         let socketStopped = false;
         let channelRefreshVersion = 0;
@@ -9268,6 +9302,7 @@
                 if (socketStopped || socket !== connectedSocket || currentChannelId !== channelId || refreshVersion !== channelRefreshVersion) {
                     return;
                 }
+                channelHasBeginning = result?.has_older === false;
                 // Keep messages received while the history request was in flight.
                 const receivedMessages = currentMessages.filter((message) => !previousMessages.has(message));
                 const currentEdits = new Map(currentMessages.filter((message) => message.updated_at).map((message) => [message.id, message]));
@@ -9755,6 +9790,7 @@
             closeMessageActions();
             unsubscribeFromChannel();
             channelLoadRevision += 1;
+            channelHasBeginning = false;
             messageEditor = null;
             activeDmContact = null;
             activeGroup = null;
@@ -9792,6 +9828,18 @@
             serverChatHost.hidden = false;
             await loadChannelMessages(channelId);
             if (activeServerChannel === channel && currentChannelId === channelId) subscribeToChannel(channelId);
+        });
+
+        serverChatHost.addEventListener("click", (event) => {
+            const action = event.target.closest("[data-server-channel-action]")?.dataset.serverChannelAction;
+            if (!action) return;
+            const workspace = serverChatHost.closest("#server-workspace");
+            const toggle = workspace.querySelector(action === "channels"
+                ? "[data-server-channel-toggle]" : "[data-server-member-toggle]");
+            if (toggle.getAttribute("aria-expanded") === "false") toggle.click();
+            const destination = workspace.querySelector(action === "channels"
+                ? '[data-server-channel][aria-current="page"]' : "[data-server-member-list] .server-member");
+            (destination || toggle).focus({ preventScroll: true });
         });
 
         window.addEventListener("omexi:view-changed", ({ detail }) => {
