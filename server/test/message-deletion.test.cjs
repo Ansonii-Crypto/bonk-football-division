@@ -466,6 +466,19 @@ test("conversations preserve history and replies while only senders can delete",
         const dm = await post("channels/dm", member, { username: "message-owner" });
         assert.deepEqual(dm.body.other_user.media, ownerProfile.media);
 
+        const createdServer = await post("servers", owner, { name: "Avatar roster" });
+        assert.equal(createdServer.status, 201);
+        const { server } = createdServer.body;
+        const serverRosterEndpoint = `servers/${server.id}/members`;
+        assert.equal((await request(serverRosterEndpoint, { cookie: rosterPeer })).status, 404);
+        assert.equal((await post("servers/join", rosterPeer, { invite_code: server.invite_code })).status, 200);
+        const serverRoster = await request(serverRosterEndpoint, { cookie: rosterPeer });
+        assert.equal(serverRoster.status, 200);
+        assert.deepEqual(serverRoster.body.members.find((entry) => entry.id === ownerProfile.id).media,
+            { avatar: ownerProfile.media.avatar });
+        assert.deepEqual(serverRoster.body.members.find((entry) => entry.username === "roster-profile-peer").media,
+            { avatar: null });
+
         for (const [kind, metadata] of Object.entries(ownerProfile.media)) {
             assert.deepEqual(metadata, {
                 url: `/api/${profileEndpoint}/${kind}?v=${metadata.revision}`,

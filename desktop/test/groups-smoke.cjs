@@ -925,9 +925,9 @@ async function run() {
     return element ? getComputedStyle(element).backgroundImage : '';
   })()`);
   const peerProfileUrl = `/api/users/${identity.id}/profile-images`;
-  await until(async () => (await imagePaint(`${ownerTile} .groups-member-avatar`)).includes(`${peerProfileUrl}/avatar`) &&
-    (await imagePaint(`${ownerTile} .groups-member-banner > span`)).includes(`${peerProfileUrl}/banner`),
-    'the group roster paints the peer avatar and banner');
+  await until(async () => (await imagePaint(`${ownerTile} .groups-member-avatar`)).includes(`${peerProfileUrl}/avatar`),
+    'the group roster paints the peer avatar');
+  assert.equal(await queryCount(`${ownerTile} [data-profile-media="banner"]`), 0);
   await click(ownerTile);
   await until(async () => (await previewOpen()) &&
     (await imagePaint(previewAvatar)).includes(`${peerProfileUrl}/avatar`) &&
@@ -967,9 +967,12 @@ async function run() {
   const rosterAvatar = await uploadOwnerImage('avatar', await profilePng(24, 24, '#388675'), { x: 0, y: 0, w: 1, h: 1, radius: 24 });
   const rosterBanner = await uploadOwnerImage('banner', await profilePng(160, 40, '#9e6b61'), bannerCrop);
   await evaluate(`document.querySelector(${JSON.stringify(ownerTile)}).dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }))`);
-  await until(async () => (await imagePaint(`${ownerTile} .groups-member-avatar`)).includes(rosterAvatar.url.split('?')[1]) &&
-    (await imagePaint(`${ownerTile} .groups-member-banner > span`)).includes(rosterBanner.url.split('?')[1]),
-  'hovering a member refreshes its avatar and banner without reopening the group');
+  await until(async () => (await imagePaint(`${ownerTile} .groups-member-avatar`)).includes(rosterAvatar.url.split('?')[1]),
+    'hovering a member refreshes its avatar without reopening the group');
+  await click(ownerTile);
+  await until(async () => (await imagePaint(previewBanner)).includes(rosterBanner.url.split('?')[1]),
+    'the compact profile shows the refreshed banner');
+  await click(`${memberPreview} [data-group-member-profile-close]`);
 
   const nextAvatar = await uploadOwnerImage('avatar', animatedGif, { x: 0, y: 0, w: 1, h: 1, radius: 36 });
   const nextBanner = await uploadOwnerImage('banner', await profilePng(160, 40, '#6e729a'), bannerCrop);
@@ -980,7 +983,7 @@ async function run() {
     (await imagePaint(profileBanner)).includes(nextBanner.url.split('?')[1]),
     'opening an expanded profile from a message picks up freshly saved media');
   await click('[data-profile-close]');
-  console.log('PASS: the member list and expanded profiles show saved avatar and banner images');
+  console.log('PASS: the member list shows saved avatars and profile cards show saved banners');
   const newMessage = await fetch(`${url}/api/channels/${group.channel_id}/messages`, {
     method: 'POST', headers: { Cookie: ownerCookie, 'Content-Type': 'application/json' },
     body: JSON.stringify({ body: 'Same sender, newly saved avatar' })

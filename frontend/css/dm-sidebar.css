@@ -1,11 +1,31 @@
+.dm-users > .dm-list {
+    box-sizing: border-box;
+    padding-inline: 1px;
+}
+
+.dm-users .dm-nav-item {
+    background: #f8eade;
+    border-color: var(--omexi-chat-outline);
+}
+
 .dm-user-row {
     position: relative;
     min-width: 0;
 }
 
 .dm-user-row > .dm-user {
+    box-sizing: border-box;
     width: 100%;
     padding-inline-end: 36px;
+    background: transparent;
+}
+
+.dm-users :is(.dm-user, .dm-nav-item):hover {
+    background: #f5e5d7;
+}
+
+.dm-users :is(.dm-user, .dm-nav-item).is-active {
+    background: #f2dfd0;
 }
 
 .dm-user-close {

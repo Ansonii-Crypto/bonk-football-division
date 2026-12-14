@@ -12,14 +12,14 @@
         <link rel="stylesheet" href="css/chat-attachments.css?v=10" />
         <link rel="stylesheet" href="css/context-menu.css?v=1" />
         <link rel="stylesheet" href="css/group-cards.css?v=5" />
-        <link rel="stylesheet" href="css/group-chat.css?v=6" />
+        <link rel="stylesheet" href="css/group-chat.css?v=7" />
         <link rel="stylesheet" href="css/chat-panels.css?v=5" />
-        <link rel="stylesheet" href="css/dm-sidebar.css?v=1" />
+        <link rel="stylesheet" href="css/dm-sidebar.css?v=2" />
         <link rel="stylesheet" href="css/group-editor.css?v=5" />
         <link rel="stylesheet" href="css/user-settings.css?v=10" />
         <link rel="stylesheet" href="css/colour-picker.css?v=1" />
-        <link rel="stylesheet" href="css/server-rail.css?v=4" />
-        <link rel="stylesheet" href="css/server-chat.css?v=2" />
+        <link rel="stylesheet" href="css/server-rail.css?v=5" />
+        <link rel="stylesheet" href="css/server-chat.css?v=3" />
     </head>
     <body class="home-body" data-auth-pending>
         <div class="page home">
@@ -282,6 +282,9 @@
                                                     <rect x="3.5" y="5" width="17" height="14" rx="3" />
                                                     <path d="M9 5v14" />
                                                 </g>
+                                                <path id="chat-invite-icon" fill="none" stroke="currentColor" stroke-width="1.7"
+                                                    stroke-linecap="round" stroke-linejoin="round"
+                                                    d="M9 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1m4-12v6m-3-3h6" />
                                             </defs>
                                             <use href="#dm-sidebar-frame" />
                                             <path class="dm-pane-chevron" d="m15.5 9.5-2.5 2.5 2.5 2.5" />
@@ -297,7 +300,7 @@
                                             <span>Groups</span>
                                         </button>
                                         <button class="dm-header-invite" type="button" data-groups-invite aria-label="Copy group invite" title="Copy group invite">
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1m4-12v6m-3-3h6" /></svg>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chat-invite-icon" /></svg>
                                             <span>Invite</span>
                                         </button>
                                         <button class="dm-header-settings" type="button" data-groups-settings aria-label="Group settings" title="Group settings" aria-haspopup="dialog" hidden>
@@ -1376,7 +1379,11 @@
                                     </button>
                                     <h2 data-server-space-channel tabindex="-1">Server setup</h2>
                                     <button class="server-dialog-action" type="button" data-server-invite-open
-                                        aria-haspopup="dialog" aria-controls="server-invite-dialog" hidden>Invite</button>
+                                        aria-label="Invite people" title="Invite people"
+                                        aria-haspopup="dialog" aria-controls="server-invite-dialog" hidden>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chat-invite-icon" /></svg>
+                                        <span>Invite</span>
+                                    </button>
                                     <button class="dm-pane-toggle" type="button" data-server-member-toggle
                                         aria-controls="server-member-pane" aria-expanded="true" aria-label="Hide member list" title="Hide member list" hidden>
                                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1527,9 +1534,10 @@
         <script src="/js/profile-crop.js?v=2"></script>
         <script src="/js/user-settings.js?v=8"></script>
         <script src="/js/chat-avatar.js?v=3"></script>
+        <script src="/js/member-profile-position.js?v=1"></script>
         <script src="/js/api.js?v=11" defer></script>
-        <script src="/js/server-rail.js?v=4" defer></script>
-        <script src="../js/main.js?v=9" defer></script>
+        <script src="/js/server-rail.js?v=5" defer></script>
+        <script src="../js/main.js?v=10" defer></script>
         <script>
     const setHomeCount = (name, count) => {
         const value = document.querySelector(`[data-home-stat="${name}"]`);
@@ -2997,10 +3005,7 @@
 
         const paintGroupMemberMedia = (row, media) => {
             if (!row) return;
-            const renderer = window.omexiProfileMedia;
-            const banner = row.querySelector(".groups-member-banner");
-            renderer.paint(row.querySelector(".groups-member-avatar"), media?.avatar, "avatar", { still: true });
-            banner.hidden = !renderer.paint(banner.firstElementChild, media?.banner, "banner", { still: true });
+            window.omexiProfileMedia.paint(row.querySelector(".groups-member-avatar"), media?.avatar, "avatar", { still: true });
         };
 
         const refreshGroupMemberMedia = (id) => {
@@ -3040,6 +3045,7 @@
             selectedGroupMemberId = null;
             row?.setAttribute("aria-expanded", "false");
             groupMemberProfile.hidden = true;
+            window.omexiMemberProfilePosition.detach(groupMemberProfile);
             paintProfileCardMedia(groupMemberProfile, null);
             if (restoreFocus) row?.focus({ preventScroll: true });
         };
@@ -3049,9 +3055,11 @@
             if (!groupMemberProfile || !member) return;
             closeGroupMemberProfile();
             selectedGroupMemberId = id;
-            findGroupMemberRow(id)?.setAttribute("aria-expanded", "true");
+            const row = findGroupMemberRow(id);
+            row?.setAttribute("aria-expanded", "true");
             renderGroupMemberProfile(member);
             groupMemberProfile.hidden = false;
+            window.omexiMemberProfilePosition.attach(groupMemberProfile, row, chatThread);
             groupMemberProfileExpand?.focus({ preventScroll: true });
             void refreshGroupMemberMedia(id);
         };
@@ -3065,7 +3073,6 @@
                 <button type="button" class="groups-member${member.is_online ? "" : " is-offline"}"
                     aria-controls="group-member-profile" aria-expanded="${id === selectedGroupMemberId}"
                     data-profile-id="${escapeHtml(id)}">
-                    <span class="groups-member-banner" aria-hidden="true"${member.media?.banner ? "" : " hidden"}><span></span></span>
                     <span class="dm-user-avatar-mini groups-member-avatar" aria-hidden="true"></span>
                     <span class="groups-member-body">
                         <span class="groups-member-name">${escapeHtml(displayName)}#${escapeHtml(discriminator)}</span>
@@ -3077,10 +3084,8 @@
         const observeGroupMemberMedia = (members) => {
             groupMemberMediaObserver?.disconnect();
             groupMemberMediaObserver = null;
-            const mediaById = new Map(members
-                .filter(({ media }) => media?.avatar || media?.banner)
-                .map(({ id, media }) => [String(id), media]));
-            if (!mediaById.size) return;
+            const avatarMemberIds = new Set(members.filter(({ media }) => media?.avatar).map(({ id }) => String(id)));
+            if (!avatarMemberIds.size) return;
 
             groupMemberMediaObserver = new IntersectionObserver((entries, observer) => {
                 for (const { isIntersecting, target } of entries) {
@@ -3093,7 +3098,7 @@
 
             for (const list of [groupsOnlineList, groupsOfflineList]) {
                 for (const row of list?.children || []) {
-                    if (mediaById.has(row.dataset.profileId)) groupMemberMediaObserver.observe(row);
+                    if (avatarMemberIds.has(row.dataset.profileId)) groupMemberMediaObserver.observe(row);
                 }
             }
         };
@@ -3131,20 +3136,20 @@
             });
         };
 
+        let groupMemberLoadRevision = 0;
         const loadGroupMembers = async (groupId) => {
+            const revision = ++groupMemberLoadRevision;
             if (!api || !groupId) {
                 renderGroupMembers(null);
                 return;
             }
-            let members = null;
+            const isCurrentGroup = () => revision === groupMemberLoadRevision &&
+                dmPanel?.classList.contains("is-groups-chat") && activeGroup?.id === groupId;
             try {
                 const result = await api.getGroupMembers(groupId);
-                members = result?.members;
+                if (isCurrentGroup() && Array.isArray(result?.members)) renderGroupMembers(result.members);
             } catch (error) {
-                // Keep the known member count if the roster is unavailable.
-            }
-            if (dmPanel?.classList.contains("is-groups-chat") && activeGroup?.id === groupId) {
-                renderGroupMembers(members);
+                if (isCurrentGroup() && (error.status === 403 || error.status === 404)) showGroupsList();
             }
         };
 
@@ -4754,7 +4759,8 @@
 
         const messagePerson = (person) => {
             if (!canMessagePerson(person)) return;
-            closeProfileModal({ restoreFocus: false });
+            const alreadyViewing = Boolean(dmPanel.closest(".view.is-active") && isActiveDm(resolveDmTarget(person)));
+            closeProfileModal({ restoreFocus: alreadyViewing });
             closeGroupMemberProfile();
             void openDirectMessage(person);
         };
@@ -7997,18 +8003,20 @@
             syncGroupChatBackground();
         };
 
-        const openGroupChat = async (group) => {
+        const openGroupChat = async (group, snapshot = null) => {
             if (!group) {
                 return;
             }
             clearComposerReplies();
             chatAttachments.reset();
+            unsubscribeFromChannel();
+            messageEditor = null;
             activeGroup = group;
             syncGroupSettingsAccess();
             currentFocus = GROUPS_KEY;
             const channelId = group.channel_id || null;
             currentChannelId = channelId;
-            currentMessages = [];
+            currentMessages = snapshot?.messages.filter((message) => !deletedChannelMessages.has(message.id)) || [];
             currentMockKey = "";
             syncGroupChatIdentity(group);
             setStoredGroupActive(group.id);
@@ -8018,13 +8026,22 @@
             }
             syncGroupChatBackground();
             renderDmUserList();
-            renderGroupMembers(null);
-            await loadGroupMembers(group.id);
-            if (!dmPanel?.classList.contains("is-groups-chat") || activeGroup?.id !== group.id || !channelId) {
-                return;
+            renderGroupMembers(snapshot?.members ?? null);
+            const restoreScroll = snapshot && !snapshot.followingBottom;
+            renderMessages(currentMessages, { preserveScroll: restoreScroll });
+            if (restoreScroll) {
+                threadsFollowingBottom.delete(chatThread);
+                chatThread.scrollTo({ top: snapshot.scrollTop, behavior: "instant" });
             }
-            await loadChannelMessages(channelId);
-            if (activeGroup?.id === group.id && currentChannelId === channelId) subscribeToChannel(channelId);
+            const roster = loadGroupMembers(group.id);
+            if (channelId && snapshot) {
+                subscribeToChannel(channelId);
+                if (socket?.readyState !== 1) await refreshSocketChannel(socket, channelId);
+            } else if (channelId) {
+                await loadChannelMessages(channelId);
+                if (activeGroup?.id === group.id && currentChannelId === channelId) subscribeToChannel(channelId);
+            }
+            await roster;
         };
 
         const showGroupsList = () => {
@@ -8500,7 +8517,7 @@
         });
         dmThreads.forEach((thread) => threadResizeObserver.observe(thread));
 
-        const renderMessages = (messages, { preserveScroll = false } = {}) => {
+        const renderMessages = (messages, { preserveScroll = false, scrollOnlyAtBottom = false } = {}) => {
             // A send acknowledgement or history refresh can redraw an open conversation.
             // Keep its action menu on the same message while that message still exists.
             const menuLine = activeMessageAction?.closest(".dm-message-line");
@@ -8512,7 +8529,7 @@
             const focusedEdit = messageEditor?.element.contains(document.activeElement) ? document.activeElement : null;
             const focusedChannelAction = serverChatHost.contains(document.activeElement)
                 ? document.activeElement.getAttribute("data-server-channel-action") : null;
-            preserveScroll ||= Boolean(menuUid || messageEditor);
+            preserveScroll ||= Boolean(menuUid || messageEditor) || (scrollOnlyAtBottom && !threadsFollowingBottom.has(chatThread));
             closeMessageActions();
             const groups = [];
             const messagesByUid = new Map(messages.map((message) => [getMessageUid(message), message]));
@@ -9313,7 +9330,7 @@
                         : message;
                 });
                 receivedMessages.forEach(addMessage);
-                renderMessages(currentMessages);
+                renderMessages(currentMessages, { scrollOnlyAtBottom: true });
             } catch (error) {
                 // Keep the visible history if resync fails during a network change.
             }
@@ -9525,6 +9542,9 @@
             renderDmUserList();
         };
 
+        const isActiveDm = (target) => Boolean(target?.focusKey && target.focusKey === currentFocus &&
+            activeDmContact && (currentChannelId || currentMockKey === currentFocus));
+
         let dmOpenRevision = 0;
         const openDm = async (source, { revealView = false } = {}) => {
             const target = resolveDmTarget(source);
@@ -9534,6 +9554,12 @@
             const closing = userId && dmClosures.get(String(userId));
             if (closing) await closing.catch(() => {});
             if (attempt !== dmOpenRevision) return false;
+            if (isActiveDm(target)) {
+                if (revealView && !dmPanel.closest(".view.is-active")) {
+                    document.querySelector('.server-orb--dm[data-view-target="dm"]')?.click();
+                }
+                return true;
+            }
             const previousFocus = currentFocus;
             const previousChannel = currentChannelId;
             let result;
@@ -9768,13 +9794,21 @@
 
         const restoreStoredDmView = async () => {
             const saved = getStoredDmFocus();
+            const snapshot = groupChatBeforeServer;
+            groupChatBeforeServer = null;
             if (saved === NOTES_KEY) return openNotes();
             if (saved === FRIENDS_KEY) return openFriends();
             if (saved === GROUPS_KEY) {
+                const group = getGroupById(getStoredGroupActive());
+                if (group) {
+                    const groupSnapshot = snapshot?.channelId === group.channel_id ? snapshot : null;
+                    void loadGroups();
+                    return openGroupChat(group, groupSnapshot);
+                }
                 await openGroups();
                 if (currentFocus !== GROUPS_KEY || activeServerChannel) return;
-                const group = getGroupById(getStoredGroupActive());
-                if (group) await openGroupChat(group);
+                const restoredGroup = getGroupById(getStoredGroupActive());
+                if (restoredGroup) await openGroupChat(restoredGroup);
                 return;
             }
             const button = (saved && findDmUserButtonByFocus(saved)) || getDmUserButtons()[0];
@@ -9783,7 +9817,20 @@
         };
 
         let activeServerChannel = null;
+        let groupChatBeforeServer = null;
         let restoreDmOnReturn = false;
+
+        window.addEventListener("omexi:view-changing", ({ detail }) => {
+            if (detail.previousView !== "dm") return;
+            const scrollTop = chatThread.scrollTop;
+            groupChatBeforeServer = currentFocus === GROUPS_KEY && activeGroup && currentChannelId ? {
+                channelId: currentChannelId,
+                messages: currentMessages,
+                members: activeGroupMembers,
+                scrollTop,
+                followingBottom: chatThread.scrollHeight - chatThread.clientHeight - scrollTop < 2
+            } : null;
+        });
 
         const resetChannelConversation = () => {
             resetDmInput();

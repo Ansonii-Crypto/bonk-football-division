@@ -94,7 +94,7 @@ app.use(
 );
 
 app.use(sessionMiddleware);
-mountServerRoutes(app, { notifyServerRemoval });
+mountServerRoutes(app, { notifyServerRemoval, peerProfileImage });
 
 const regenerateSession = (req) =>
     new Promise((resolve, reject) => {

@@ -783,6 +783,9 @@ if (viewTriggers.length && views.length) {
             return;
         }
         const previousView = currentView;
+        if (previousView !== nextView) {
+            window.dispatchEvent(new CustomEvent("omexi:view-changing", { detail: { previousView: previousView?.dataset.view } }));
+        }
         viewMap.forEach((view) => {
             view.classList.toggle("is-active", view === nextView);
         });

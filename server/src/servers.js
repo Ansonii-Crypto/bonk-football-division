@@ -121,7 +121,7 @@ async function readServerChatIds(read, serverId) {
     return JSON.parse(row.ids);
 }
 
-function mountServerRoutes(app, { notifyServerRemoval } = {}) {
+function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage }) {
     app.get("/api/servers", requireAuth, async (req, res) => {
         const servers = await all(`
             SELECT ${serverFields}
@@ -268,13 +268,22 @@ function mountServerRoutes(app, { notifyServerRemoval } = {}) {
         if (!membership) return res.status(404).json({ error: "Server not found." });
         const rows = await all(`
             SELECT users.id, COALESCE(NULLIF(users.public_username, ''), users.username) AS username,
-                   users.display_name, users.discriminator, users.status_text
+                   users.display_name, users.discriminator, users.status_text,
+                   avatar.revision AS avatar_revision, avatar.content_type AS avatar_type, avatar.crop_json AS avatar_crop_json
             FROM server_members
             JOIN users ON users.id = server_members.user_id
+            LEFT JOIN user_profile_images avatar ON avatar.user_id = users.id AND avatar.kind = 'avatar'
             WHERE server_members.server_id = ? AND server_members.user_id > ?
             ORDER BY server_members.user_id LIMIT ?;
         `, [req.params.id, after, membersPageSize + 1]);
-        const members = rows.slice(0, membersPageSize);
+        const members = rows.slice(0, membersPageSize).map(({ avatar_revision, avatar_type, avatar_crop_json, ...member }) => ({
+            ...member,
+            media: {
+                avatar: peerProfileImage(member.id, "avatar", {
+                    revision: avatar_revision, content_type: avatar_type, crop_json: avatar_crop_json
+                })
+            }
+        }));
         return res.json({ members, next_cursor: rows.length > membersPageSize ? members.at(-1).id : null });
     });
 }

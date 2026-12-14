@@ -1,3 +1,32 @@
+.server-workspace-header {
+    container: server-toolbar / inline-size;
+}
+
+.server-workspace-header [data-server-invite-open]:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+}
+
+.server-workspace-header [data-server-invite-open] svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+}
+
+@container server-toolbar (max-width: 220px) {
+    .server-workspace-header [data-server-invite-open] {
+        justify-content: center;
+        width: 36px;
+        padding-inline: 0;
+    }
+
+    .server-workspace-header [data-server-invite-open] span {
+        display: none;
+    }
+}
+
 .server-channel-list {
     display: grid;
     gap: 4px;

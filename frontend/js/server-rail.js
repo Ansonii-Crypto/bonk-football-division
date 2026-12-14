@@ -39,6 +39,15 @@
     const moreMembers = members.querySelector("[data-server-more-members]");
     const memberProfile = members.querySelector("[data-server-member-profile]");
     const memberProfileExpand = memberProfile.querySelector("[data-server-member-profile-expand]");
+    const memberAvatars = new WeakMap();
+    const hoveredMemberRows = new WeakSet();
+    const memberAvatarObserver = new IntersectionObserver((entries, observer) => {
+        for (const { target, isIntersecting } of entries) {
+            if (!isIntersecting) continue;
+            observer.unobserve(target);
+            if (target.isConnected) paintMemberAvatar(target);
+        }
+    }, { root: memberList.parentElement, rootMargin: "80px 0px" });
     const joinForm = dialog.querySelector('[data-server-panel="join"]');
     const joinError = joinForm.querySelector("[data-server-error]");
     const joinSubmit = joinForm.querySelector('button[type="submit"]');
@@ -377,7 +386,16 @@
         name.textContent = button.dataset.profileName;
         button.append(avatar, name);
         item.append(button);
+        if (member.media?.avatar) {
+            memberAvatars.set(button, member.media.avatar);
+            memberAvatarObserver.observe(button);
+        }
         return item;
+    }
+
+    function paintMemberAvatar(row) {
+        const still = !hoveredMemberRows.has(row);
+        window.omexiProfileMedia.paint(row.querySelector(".server-member-avatar"), memberAvatars.get(row), "avatar", { still });
     }
 
     function paintMemberProfile(media) {
@@ -394,6 +412,7 @@
         memberMediaRequest = null;
         trigger.setAttribute("aria-expanded", "false");
         memberProfile.hidden = true;
+        window.omexiMemberProfilePosition.detach(memberProfile);
         paintMemberProfile(null);
         if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
     }
@@ -413,6 +432,7 @@
         status.textContent = profileStatus;
         status.hidden = !profileStatus;
         memberProfile.hidden = false;
+        window.omexiMemberProfilePosition.attach(memberProfile, trigger, details.querySelector(".dm-thread"));
         memberProfileExpand.focus({ preventScroll: true });
 
         const request = new AbortController();
@@ -420,7 +440,8 @@
         void api.getUserProfileImages(profileId, null, request.signal).then(({ media }) => {
             if (memberMediaRequest !== request) return;
             paintMemberProfile(media);
-            window.omexiProfileMedia?.paint(trigger.querySelector(".server-member-avatar"), media?.avatar, "avatar", { still: true });
+            memberAvatars.set(trigger, media?.avatar);
+            paintMemberAvatar(trigger);
         }).catch(() => {});
     }
 
@@ -472,6 +493,7 @@
         closeMemberProfile();
         setMemberPaneVisible(true);
         setChannelPaneAvailable(true);
+        memberAvatarObserver.disconnect();
         memberList.replaceChildren();
         memberCursor = null;
         enterWorkspace();
@@ -716,6 +738,17 @@
         event.stopPropagation();
         openMemberProfile(trigger);
     });
+    for (const type of ["pointerover", "pointerout"]) {
+        memberList.addEventListener(type, (event) => {
+            if (event.pointerType === "touch" || !(event.target instanceof Element)) return;
+            const row = event.target.closest(".server-member");
+            if (!row) return;
+            if (event.relatedTarget instanceof Node && row.contains(event.relatedTarget)) return;
+            if (type === "pointerover") hoveredMemberRows.add(row);
+            else hoveredMemberRows.delete(row);
+            if (memberAvatars.get(row)?.type === "image/gif") paintMemberAvatar(row);
+        });
+    }
     memberProfile.querySelector("[data-server-member-profile-close]").addEventListener("click", () => closeMemberProfile(true));
     memberProfile.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;
