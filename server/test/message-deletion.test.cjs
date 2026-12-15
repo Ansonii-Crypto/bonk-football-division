@@ -976,6 +976,14 @@ test("conversations preserve history and replies while only senders can delete",
             assert.equal((await join()).status, 200);
             const everyone = (await request(roles, { cookie: owner })).body.roles[0];
             const isChange = (event) => event.type === "roles_changed" && event.scope === scope && event.id === space.id;
+            const publicRole = async () => {
+                const roster = await request(`${scope}/${space.id}/members`, { cookie: member });
+                const entry = roster.body.members.find((row) => row.id === memberId);
+                assert.equal(entry.role_ids, undefined);
+                assert.equal(entry.permissions, undefined);
+                return entry.display_role;
+            };
+            assert.equal(await publicRole(), null);
             const changeDefault = async (permissions) => {
                 const before = viewer.events.length;
                 const result = await patch(roles + "/" + everyone.id, owner, { permissions });
@@ -1031,14 +1039,35 @@ test("conversations preserve history and replies while only senders can delete",
             assert.equal(privateMessage.status, 200);
             assert.equal((await remove(dm + "/" + privateMessage.body.message.id, member)).status, 200);
 
-            const { role } = (await post(roles, owner, { name: "Contributor", priority: 14,
-                permissions: { read_messages: 1, attach_code: 1, reply: 1, delete_own: 1, ping: 1 } })).body;
+            const appearance = { icon: "bolt", color: "#90145E", endColor: "#128471", angle: 195 };
+            const styled = await patch(roles, owner, { roles: [
+                { id: everyone.id, appearance: { icon: "heart" } },
+                { name: "Contributor", priority: 14, appearance,
+                    permissions: { read_messages: 1, attach_code: 1, reply: 1, delete_own: 1, ping: 1 } },
+                { name: "No style", priority: 255 }
+            ] });
+            assert.equal(styled.status, 200);
+            const [base, role, higher] = styled.body.roles;
+            const fallback = { name: "Everyone", priority: 0, appearance: base.appearance };
+            assert.deepEqual(await publicRole(), fallback);
+            assert.equal((await request(`${roles}/${higher.id}/members/${memberId}`, {
+                method: "PUT", cookie: owner, data: { assigned: true }
+            })).status, 200);
             const before = viewer.events.length;
             const grant = await request(`${roles}/${role.id}/members/${memberId}`, {
                 method: "PUT", cookie: owner, data: { assigned: true }
             });
             assert.equal(grant.status, 200);
             await viewer.waitFor((event, i) => i >= before && isChange(event) && event.permissions.read_messages);
+            const badge = { name: "Contributor", priority: 14, appearance };
+            const event = await senderWindow.waitFor((event) => isChange(event) && event.memberId === memberId);
+            assert.equal(event.refreshMembers, true);
+            assert.deepEqual(event.display_role, badge);
+            assert.deepEqual(await publicRole(), badge);
+            const prior = viewer.events.length;
+            assert.equal((await patch(roles + "/" + role.id, owner, { name: "Editor" })).status, 200);
+            await viewer.waitFor((event, i) => i >= prior && isChange(event) && event.refreshMembers);
+            assert.deepEqual(await publicRole(), { ...badge, name: "Editor" });
             await subscribe(true);
             const restored = await post(messages, member, { body: ping, code_block: code, reply_to_id: original.id });
             assert.equal(restored.status, 200);
@@ -1049,6 +1078,7 @@ test("conversations preserve history and replies while only senders can delete",
             assert.equal((await remove(roles + "/" + role.id, owner)).status, 200);
             await viewer.waitFor((event, i) => i >= beforeDelete && isChange(event) && !event.permissions.read_messages);
             assert.equal((await request(messages, { cookie: member })).status, 403);
+            assert.deepEqual(await publicRole(), fallback);
             assert.ok(!unrelated.events.some(isChange));
         }
     });

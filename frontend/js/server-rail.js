@@ -456,13 +456,14 @@
         name.className = "groups-member-name";
         name.textContent = `${button.dataset.profileName}#${button.dataset.profileDiscriminator}`;
         memberSurfaces.set(button, member.profile_surfaces);
-        window.omexiProfileSurfaces.paint(name, "member_row", member.profile_surfaces, { userId: member.id });
+        window.omexiProfileSurfaces.paint(button, "member_row", member.profile_surfaces, { userId: member.id });
         const status = document.createElement("span");
         status.className = "groups-member-status";
         status.textContent = button.dataset.profileStatus;
         status.title = status.textContent;
         body.append(name, status);
         button.append(avatar, body);
+        window.omexiRoles.paintMember(button, member.display_role);
         item.append(button);
         if (member.media?.avatar) {
             memberAvatars.set(button, member.media.avatar);
@@ -525,7 +526,7 @@
             memberSurfaces.set(trigger, profile_surfaces);
             paintMemberAvatar(trigger);
             window.omexiProfileSurfaces.paint(memberProfile, "compact_profile", profile_surfaces, { userId: profileId });
-            window.omexiProfileSurfaces.paint(trigger.querySelector(".groups-member-name"), "member_row", profile_surfaces, { userId: profileId });
+            window.omexiProfileSurfaces.paint(trigger, "member_row", profile_surfaces, { userId: profileId });
         }).catch(() => {});
     }
 
@@ -541,7 +542,36 @@
         memberToggle.title = label;
     }
 
+    // Look up only the pages already in view. Keep the avatar elements, profile
+    // anchor and list position intact while a bulk edit changes the badges.
+    let pendingBadges;
+    async function refreshBadges(serverId) {
+        const rows = new Map(Array.from(memberList.querySelectorAll(".server-member"),
+            row => [Number(row.dataset.profileId), row]));
+        pendingBadges = rows;
+        let after = 0;
+        try {
+            while (rows.size && after !== null) {
+                const page = await api.getServerMembers(serverId, after);
+                if (pendingBadges !== rows) return;
+                for (const member of page.members) {
+                    const row = rows.get(member.id);
+                    if (row) window.omexiRoles.paintMember(row, member.display_role);
+                    rows.delete(member.id);
+                }
+                after = page.next_cursor;
+                // A member who left in the meantime won't appear in any later page.
+                if (after !== null) for (const key of rows.keys()) if (key <= after) rows.delete(key);
+            }
+        } catch {
+            // A normal roster load will pick up the current badges on reconnect.
+        } finally {
+            if (pendingBadges === rows) pendingBadges = null;
+        }
+    }
+
     function clearMembers() {
+        pendingBadges = null;
         memberAvatarObserver.disconnect();
         for (const list of [onlineMembers, offlineMembers]) {
             list.replaceChildren();
@@ -771,13 +801,21 @@
     overviewLink.addEventListener("click", () => selectChannel(null));
     inviteDialog.addEventListener("close", () => { inviteChannelId = null; });
     window.addEventListener("omexi:server-channels-changed", (event) => channelsChanged(event.detail));
-    window.addEventListener("omexi:roles-changed", ({ detail: { scope, id, permissions } }) => {
+    window.addEventListener("omexi:roles-changed", ({ detail }) => {
+        const { scope, id, permissions, refreshMembers, memberId, display_role } = detail;
         if (scope !== "servers") return;
         const previous = selectedServer?.permissions;
         const server = servers.get(String(id));
         if (server) server.permissions = permissions;
         if (selectedServer?.id !== id) return;
         selectedServer.permissions = permissions;
+        if (refreshMembers && memberId) {
+            pendingBadges?.delete(memberId);
+            const row = memberList.querySelector(`.server-member[data-profile-id="${CSS.escape(String(memberId))}"]`);
+            window.omexiRoles.paintMember(row, display_role);
+        } else if (refreshMembers) {
+            void refreshBadges(id);
+        }
         if (["invite", "create_channels", "delete_channels"].every(key => previous?.[key] === permissions[key])) return;
         if (!permits("invite") && inviteChannelId) inviteDialog.close();
         if (!permits("create_channels") && createDialog.open) createDialog.close();

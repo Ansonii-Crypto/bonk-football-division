@@ -15,7 +15,7 @@ const { loginLimiter, registerLimiter, resetLimiter } = require("./rateLimit");
 const { requireAuth, requirePageAuth, requireRecentAuth } = require("./auth");
 const { initServers, mountServerRoutes } = require("./servers");
 const { initRoles, mountRoleRoutes, permissionsFor, permissionsForChannel,
-    effectivePermissions, roleGrantsSql, channelPermissionSql } = require("./roles");
+    effectivePermissions, roleGrantsSql, displayRoleSql, channelPermissionSql } = require("./roles");
 const { containsPing } = require("../../frontend/js/chat-formatting");
 const { mountFriendCodeRoutes } = require("./friendCodes");
 const { allocateInviteCode, normalizeGroupInvite } = require("./inviteCodes");
@@ -529,7 +529,7 @@ async function notifyServerChange(event, deletedRoomId) {
 
 // Only send the recipient's effective permissions. Revoke read subscriptions
 // before delivering any messages queued while the permission query ran.
-async function updateRoleSubscribers({ scope, id, userId }) {
+async function updateRoleSubscribers({ scope, id, userId, refreshMembers, memberId, display_role }) {
     const group = scope === "groups";
     const parent = group ? "group_id" : "server_id";
     const members = group ? "group_members" : "server_members";
@@ -549,7 +549,7 @@ async function updateRoleSubscribers({ scope, id, userId }) {
         if (!permissions.read_messages) {
             for (const room of rooms) removeFromRoom(room.id, client);
         }
-        client.send(JSON.stringify({ type: "roles_changed", scope, id, permissions }));
+        client.send(JSON.stringify({ type: "roles_changed", scope, id, permissions, refreshMembers, memberId, display_role }));
     }
 }
 
@@ -1287,6 +1287,7 @@ app.get("/api/groups/:id/members", requireAuth, async (req, res) => {
                 u.message_surface_color_4,
                 u.message_surface_color_5,
                 u.profile_surfaces,
+                ${displayRoleSql("groups", "gm.group_id", "u.id")} AS display_role,
                 avatar.revision AS avatar_revision,
                 avatar.content_type AS avatar_type,
                 avatar.crop_json AS avatar_crop_json,
@@ -1306,6 +1307,7 @@ app.get("/api/groups/:id/members", requireAuth, async (req, res) => {
         username: row.display_name,
         public_username: row.public_username,
         display_name: row.display_name,
+        display_role: JSON.parse(row.display_role),
         discriminator: row.discriminator,
         status_text: row.status_text || "",
         profile_surfaces: readProfileSurfaces(row.profile_surfaces, { peer: true }),

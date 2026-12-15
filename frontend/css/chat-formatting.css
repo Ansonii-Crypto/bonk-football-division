@@ -111,6 +111,44 @@
     row-gap: var(--message-cluster-gap, 6px);
 }
 
+/* Only the glass receives a tint. The contents stay fully opaque. */
+.dm-message-stack[data-message-group-pattern="glass"] {
+    --dm-message-surface-bg: rgba(var(--message-group-surface-base-rgb), .13);
+    --dm-message-surface-bg-hover: rgba(var(--message-group-surface-base-rgb), .17);
+    --dm-message-surface-border: #ffffff85;
+    --dm-message-surface-border-hover: #ffffffad;
+    --dm-message-surface-image: linear-gradient(115deg, #ffffff17, transparent 44%, #ffffff08);
+    --dm-message-surface-attachment: scroll;
+    --dm-message-surface-blend: normal;
+    --dm-message-surface-backdrop: blur(2px) saturate(1.08);
+    --dm-message-surface-shadow: inset 0 1px #ffffff42, 0 2px 10px #39251510, 0 0 0 1px #43221012;
+    --dm-message-surface-shadow-hover: var(--dm-message-surface-shadow);
+}
+
+/* A glass message sits on the reader's chat background, independent of the author's palette. */
+.dm-thread[data-dark-backdrop] {
+    --glass-ink: 255, 255, 255;
+    --glass-muted: 244, 244, 245;
+    --glass-edge: 0, 0, 0;
+}
+.dm-thread[data-dark-backdrop] :is(.dm-name, .dm-timestamp-gutter) {
+    color: #fff;
+    text-shadow: 0 1px 3px #000a;
+}
+.dm-thread[data-mixed-backdrop] :is(.dm-name-trigger, .dm-timestamp-gutter) {
+    border-radius: 5px;
+    background-color: rgba(var(--glass-edge, 255, 255, 255), .72);
+}
+.dm-message-stack[data-message-group-pattern="glass"] > * {
+    --message-group-surface-text-rgb: var(--glass-ink, 25, 24, 23);
+    --message-group-surface-text-muted-rgb: var(--glass-muted, 65, 60, 54);
+    --message-group-surface-text-shadow: 0 1px 2px rgba(var(--glass-edge, 255, 255, 255), .5);
+    --message-group-surface-inline-hover-bg: rgba(var(--message-group-surface-text-rgb), .08);
+}
+.dm-thread[data-mixed-backdrop] .dm-message-stack[data-message-group-pattern="glass"] {
+    --dm-message-surface-image: linear-gradient(rgba(var(--glass-edge, 255, 255, 255), .5) 0 100%);
+}
+
 .dm-thread-content .dm-message-line {
     --message-body-reserve: calc(var(--message-action-size) + var(--message-pad-x));
 }

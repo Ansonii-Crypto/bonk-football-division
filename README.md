@@ -55,6 +55,8 @@ The groups test exercises creating and opening groups, the card settings, layer 
 
 A dot beside a section in the sidebar marks unsaved edits. Profile and appearance drafts stay in place as you move between sections. Use **Save changes** or **Discard** to apply or reset all of them together. Security and friend code actions use their own controls and take effect immediately.
 
+Under **Appearance → Messages**, choose **Glass** to see the chat background through a lightly tinted message. The text adapts to the background. Under **Appearance → Profile backgrounds**, choose **Member row** to customise the entire row behind your avatar, name and status in group and server member lists.
+
 ## Friends, invites and menus
 
 Open **User settings → Privacy → Friend code** to create, copy, replace or turn off a reusable 12-character code. Anyone with the code can become your friend immediately through **Friends → Add friend → Friend code**. Replacing or turning off the code invalidates the old one and keeps your existing friendships.
@@ -74,6 +76,10 @@ The saved text uses `<@userID>` for a ping and `<!@userID>` for a silent mention
 ## Group and server roles
 
 Owners can open **Roles** in group or server settings. Every member automatically has **Everyone** at priority 0. Its permissions are editable. Its name and priority are permanent. Use **New role** to choose a name and an unused priority from 1 to 255. Higher numbers appear first. Each group and server has its own 256 slots, including Everyone.
+
+Switch between roles to edit several at once. Dots mark unsaved drafts, including new roles. You can swap priorities as long as they are unique when you finish. **Save changes** applies all drafts together. **Discard all** resets them. **Remove draft** drops only the selected new role. Closing the editor asks before discarding pending edits.
+
+Choose a solid colour or a two-colour gradient with an angle from 0° to 359°. Both colours must be opaque. You can also pick one of 12 icons. Member lists show a badge for the highest-priority role with a colour or icon, falling back to Everyone if it has a style. A badge does not affect permissions.
 
 | Switch | Effect |
 | --- | --- |

@@ -42,6 +42,9 @@ const api = {
     updateRole: (scope, id, roleId, payload) => apiFetch(`${rolePath(scope, id)}/${roleId}`, {
         method: "PATCH", body: JSON.stringify(payload)
     }),
+    saveRoles: (scope, id, roles) => apiFetch(rolePath(scope, id), {
+        method: "PATCH", body: JSON.stringify({ roles })
+    }),
     deleteRole: (scope, id, roleId) => apiFetch(`${rolePath(scope, id)}/${roleId}`, { method: "DELETE" }),
     setRoleMember: (scope, id, roleId, userId, assigned) => apiFetch(
         `${rolePath(scope, id)}/${roleId}/members/${userId}`, { method: "PUT", body: JSON.stringify({ assigned }) }

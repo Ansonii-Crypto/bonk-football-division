@@ -1,7 +1,7 @@
 const { allocateInviteCode, shortInvitePattern } = require("./inviteCodes");
 const { all, get, run, withWriteTransaction, migrateServerChatChannels } = require("./db");
 const { requireAuth } = require("./auth");
-const { roleGrantsSql, effectivePermissions, permissionsFor } = require("./roles");
+const { roleGrantsSql, displayRoleSql, effectivePermissions, permissionsFor } = require("./roles");
 const { readInlineImage, readProfileSurfaces, validateGroupChatBackground } = require("./validate");
 
 const defaultChannelName = "general";
@@ -462,6 +462,7 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         const rows = await all(`
             SELECT users.id, COALESCE(NULLIF(users.public_username, ''), users.username) AS username,
                    users.display_name, users.discriminator, users.status_text, users.profile_surfaces,
+                   ${displayRoleSql("servers", "server_members.server_id", "users.id")} AS display_role,
                    avatar.revision AS avatar_revision, avatar.content_type AS avatar_type, avatar.crop_json AS avatar_crop_json
             FROM server_members
             JOIN users ON users.id = server_members.user_id
@@ -471,6 +472,7 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         `, [req.params.id, after, membersPageSize + 1]);
         const members = rows.slice(0, membersPageSize).map(({ avatar_revision, avatar_type, avatar_crop_json, profile_surfaces, ...member }) => ({
             ...member,
+            display_role: JSON.parse(member.display_role),
             is_online: member.id === req.user.id || isUserOnline(member.id),
             profile_surfaces: readProfileSurfaces(profile_surfaces, { peer: true }),
             media: {

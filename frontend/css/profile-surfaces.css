@@ -233,7 +233,7 @@
 
 [data-profile-preview-kind="nameplate"] .profile-surface-preview-gear { display: block; }
 [data-profile-preview-kind="nameplate"] [data-profile-surface-preview-status] { display: none; }
-[data-profile-preview-kind="member_row"] [data-profile-surface-preview-name] { width: fit-content; max-width: 100%; }
+[data-profile-preview-kind="member_row"] .profile-surface-preview-body { padding: 8px 10px; }
 
 .profile-surface-preview-avatar {
     display: grid;
@@ -263,11 +263,6 @@
     font-size: 12px;
 }
 
-:is(.groups-member-name, [data-profile-surface-preview-name])[data-profile-surface-painted] {
-    padding-inline: 4px;
-    border-radius: 4px;
-}
-
 [data-profile-surface-painted] {
     color: var(--profile-surface-ink);
 }
@@ -275,7 +270,7 @@
 [data-profile-surface-painted] :is(
     .dm-user-meta, .dm-user-meta:hover, .dm-user-name, .dm-user-status, .dm-handle, .dm-title, .dm-meta,
     .profile-modal-status, .profile-modal-bio, .profile-modal-panel, .profile-modal-tab:not(.is-active),
-    .groups-member-profile-meta p, .groups-member-profile-status
+    .groups-member-name, .groups-member-status, .groups-member-profile-meta p, .groups-member-profile-status
 ) {
     color: var(--profile-surface-ink);
 }

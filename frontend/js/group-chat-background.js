@@ -15,6 +15,22 @@
     const validAngle = (value) => Number.isInteger(value) && value >= 0 && value < 360;
     const angleOf = (background) => validAngle(background.angle) ? background.angle : defaultAngles[background.pattern];
 
+    // Check both extremes since the same ink needs to work across the whole surface.
+    const channelsOf = color => color.slice(1).match(/.{2}/g).map(hex => parseInt(hex, 16) / 255);
+    function luminance(rgb) {
+        const [r, g, b] = rgb.map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    function contrast(background) {
+        const base = channelsOf(background.base);
+        const accent = channelsOf(background.accent);
+        const alpha = background.pattern === "gradient" ? 1 : background.pattern === "solid" ? 0 : 1 / 3;
+        const start = luminance(base);
+        const end = luminance(base.map((value, i) => value * (1 - alpha) + accent[i] * alpha));
+        return { light: (start + end) / 2 > 0.179, mixed: (start > 0.179) !== (end > 0.179) };
+    }
+
     function apply(element, background) {
         if (!element) return;
         const valid = background && Object.hasOwn(styles, background.pattern) &&
@@ -47,6 +63,11 @@
         element.style.backgroundColor = color;
         element.style.backgroundImage = image;
         element.style.backgroundSize = size;
+        if (element.classList.contains("dm-thread")) {
+            const tone = valid && contrast(background);
+            element.toggleAttribute("data-dark-backdrop", Boolean(tone && !tone.light));
+            element.toggleAttribute("data-mixed-backdrop", Boolean(tone && tone.mixed));
+        }
     }
 
     function colorControl(key, label, idPrefix) {
@@ -198,5 +219,5 @@
         };
     }
 
-    window.omexiGroupChatBackground = Object.freeze({ mount, apply });
+    window.omexiGroupChatBackground = Object.freeze({ mount, apply, contrast });
 })();

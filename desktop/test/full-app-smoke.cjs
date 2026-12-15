@@ -293,6 +293,45 @@ async function run() {
   await until(() => evaluate(`document.querySelector(${JSON.stringify(channelCount)})?.textContent === '2'`), 'server statistics');
   await click('[data-server-settings]');
   await until(() => evaluate("!document.querySelector('[data-server-settings-panel]').hidden"), 'loading overview settings');
+  const openRoles = async () => {
+    await click('#server-settings-dialog [data-manage-roles]');
+    await until(() => evaluate("!!document.querySelector('.roles-list [aria-current]')"), 'loading server roles');
+  };
+  const setRoleField = (field, value) => evaluate(`(() => {
+    const input = document.querySelector('[data-role-' + ${JSON.stringify(field)} + ']');
+    input.value = ${JSON.stringify(value)};
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await openRoles();
+  assert.equal(await evaluate("document.querySelector('[data-role-permission]').dataset.rolePermission"), 'delete_channels');
+  assert.equal(await evaluate("document.querySelectorAll('[data-role-icon]').length"), 13);
+  await click('[data-role-create]');
+  await setRoleField('name', 'Developers');
+  await click('[data-role-colour-mode="gradient"]');
+  await click('[data-role-icon="code"]');
+  await setRoleField('color', '#6A39AE');
+  await setRoleField('end-color', '#316EA2');
+  await setRoleField('angle', '135');
+  await click('[data-role-create]');
+  await setRoleField('name', 'Helpers');
+  await click('[data-role-icon="heart"]');
+  await click('.roles-list button:last-child');
+  assert.equal(await evaluate("document.querySelectorAll('.roles-list [data-modified]').length"), 2);
+  await click('[data-role-save]');
+  await until(() => evaluate("document.querySelector('.roles-apply').hidden && !document.querySelector('.roles-body').inert"), 'saving all role drafts');
+  await click('[data-role-close]');
+  await openRoles();
+  assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.roles-list strong bdi'), n => n.textContent)`),
+    ['Helpers', 'Developers', 'Everyone']);
+  await click('.roles-list button:nth-child(2)');
+  assert.deepEqual(await evaluate(`['color', 'end-color', 'angle'].map(key => document.querySelector('[data-role-' + key + ']').value)`),
+    ['#6A39AE', '#316EA2', '135']);
+  assert.ok(await evaluate("document.querySelector('[data-role-icon=code]').matches('[aria-pressed=true]')"));
+  await setRoleField('color', '#12345688');
+  assert.ok(await evaluate("document.querySelector('[data-role-save]').disabled"), 'role colours reject alpha channels');
+  await click('[data-role-discard]');
+  await click('[data-role-close]');
+  console.log('PASS: multiple role drafts, gradient, icon, validation and persistence');
   await click('[data-server-overview-form] input[value="messages"]');
   await evaluate(`(() => {
     const field = document.querySelector('#server-overview-pattern');
@@ -359,9 +398,13 @@ async function run() {
     return image && !image.hidden && image.naturalWidth > 0 ? image.getAttribute('src') : '';
   })()`);
   const profileImages = () => evaluate('window.omexiApi.getProfileImages().then(({ images }) => images)');
+  const openExampleContact = async () => {
+    const selector = '[data-dm-user-button][data-dm-focus="user-avery"]';
+    await until(() => evaluate(`Boolean(document.querySelector('${selector}'))`), 'example contacts are ready');
+    await click(selector);
+  };
   await click('.view.is-active .server-orb--dm');
-  await until(() => evaluate(`Boolean(document.querySelector('[data-dm-user-button][data-dm-focus="user-avery"]'))`), 'example contacts are ready');
-  await click('[data-dm-user-button][data-dm-focus="user-avery"]');
+  await openExampleContact();
   await until(() => evaluate(`Boolean(document.querySelector(${JSON.stringify(messageAvatar)}))`), 'outgoing example avatar');
   await verifyChatPanes('profile');
   assert.equal(await evaluate(`(() => {
@@ -450,7 +493,7 @@ async function run() {
   await chat.loadURL(`${url}/home.html`);
   await waitForProfileImages();
   await click('[data-view-target="dm"]');
-  await click('[data-dm-user-button][data-dm-focus="user-avery"]');
+  await openExampleContact();
   await until(() => evaluate(`Boolean(document.querySelector(${JSON.stringify(messageAvatar)}))`), 'example messages after reload');
   await click('[data-user-settings-open]');
   assert.ok((await paint(footerAvatar)).includes('/api/me/profile-images/avatar'), 'the saved avatar reappears outside settings');
@@ -578,6 +621,10 @@ async function run() {
   assert.equal(await baseColour(), selectedColour, 'Use colour stages the selected swatch');
   await until(async () => (await comparison())[1][1] === selectedColour, 'the custom colour repaints the draft surface');
   assert.deepEqual(await comparison(), [['none', savedColour], ['glass', selectedColour]], 'style and custom colour changes stay in the draft pane');
+  assert.ok(await evaluate(`(() => {
+    const style = getComputedStyle(document.querySelector('[data-surface-comparison-draft]'));
+    return style.opacity === '1' && /, 0\\.1\\d?\\)$/.test(style.backgroundColor) && style.backdropFilter.includes('blur');
+  })()`), 'the Glass tint shows the background without reducing text opacity');
   assert.equal(await split(), '34');
   assert.equal(await evaluate(`window.omexiApi.me().then(({ user }) => user.message_surface_color)`), savedColour);
   await click('[data-user-settings-save]');
@@ -1082,6 +1129,50 @@ async function run() {
   ]`), ['online', 'offline', 'incoming', 'outgoing']);
   await verifyChatPanes('friend activity');
   console.log('PASS: DMs, Notes and Friends provide collapsible navigation and context panels');
+
+  const peer = { username: 'gifpeer', discriminator: '3909' };
+  const registered = await fetch(`${url}/api/register`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...peer, email: 'peer@example.test', password: randomBytes(20).toString('hex') })
+  });
+  assert.equal(registered.status, 200);
+  const peerId = (await registered.json()).user.id;
+  const uploadPeerAvatar = async () => {
+    const response = await fetch(`${url}/api/me/profile-images/avatar`, {
+      method: 'PUT', body: Buffer.from(gifBytes, 'base64'),
+      headers: { 'Content-Type': 'image/gif', Cookie: registered.headers.get('set-cookie').split(';')[0] }
+    });
+    assert.equal(response.status, 200);
+    return new URL((await response.json()).url, url).searchParams.get('v');
+  };
+  const revision = await uploadPeerAvatar();
+  const peerButton = `[data-dm-user-button][data-profile-id="${peerId}"]`;
+  const peerAvatar = peerButton + ' [data-directory-avatar]';
+  const openPeer = () => evaluate(`window.omexiOpenDirectMessage(${JSON.stringify(peer)})`);
+  assert.ok(await openPeer());
+  await until(async () => (await paint(peerAvatar)).includes(revision), 'the selected DM plays its avatar');
+  await evaluate(`window.savedDmAvatar = document.querySelector('${peerAvatar}'); void 0`);
+  await click('[data-dm-focus="groups"]');
+  await until(async () => (await paint(peerAvatar)).includes('blob:'), 'leaving a DM loads its still frame');
+  const stillAvatar = await paint(peerAvatar);
+  for (const destination of ['friends', 'notes', 'groups']) {
+    await click(`[data-dm-focus="${destination}"]`);
+    await until(() => evaluate(`document.querySelector('[data-dm-focus="${destination}"]').classList.contains('is-active')`), destination);
+    assert.equal(await evaluate(`window.savedDmAvatar === document.querySelector('${peerAvatar}')`), true);
+    assert.equal(await paint(peerAvatar), stillAvatar, 'switching panels keeps the same painted frame');
+  }
+  const pointer = (event) => evaluate(`window.savedDmAvatar.dispatchEvent(new PointerEvent('${event}', { bubbles: true, pointerType: 'mouse' }))`);
+  await pointer('pointerover');
+  assert.ok((await paint(peerAvatar)).includes(revision), 'hover plays a GIF on an inactive row');
+  await pointer('pointerout');
+  await until(async () => (await paint(peerAvatar)) === stillAvatar, 'leaving the row restores its frame');
+  const nextRevision = await uploadPeerAvatar();
+  await click(peerButton);
+  await until(async () => (await paint(peerAvatar)).includes(nextRevision), 'an updated avatar replaces the previous revision');
+  assert.equal(await evaluate(`window.savedDmAvatar === document.querySelector('${peerAvatar}')`), true);
+  await click(peerButton + ' + [data-dm-close]');
+  await until(() => evaluate(`!document.querySelector('${peerButton}') && document.querySelector('[data-dm-focus="friends"]').classList.contains('is-active')`), 'closing the active DM returns to Friends');
+  console.log('PASS: DM navigation reuses avatars, hover and active GIF playback, new revisions, close and return to Friends');
 
   assert.deepEqual(rendererErrors, [], 'Unexpected renderer JavaScript or resource errors');
   console.log(`PASS: no unexpected renderer errors (${expectedNetworkErrors.length} expected signed-out network errors)`);

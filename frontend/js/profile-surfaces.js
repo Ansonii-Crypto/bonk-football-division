@@ -14,26 +14,14 @@
     let ownId = "";
     let ownSurfaces = {};
 
-    const channelsOf = (color) => color.slice(1).match(/.{2}/g).map((hex) => parseInt(hex, 16) / 255);
-
-    const luminance = (color) => {
-        const channels = color.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-    };
-
     function paintBackground(element, background) {
         if (!element) return;
         const valid = background && patterns.has(background.pattern) && colors.test(background.base) && colors.test(background.accent);
         window.omexiGroupChatBackground.apply(element, valid ? background : null);
         element.toggleAttribute("data-profile-surface-painted", Boolean(valid));
         if (valid) {
-            const baseColors = channelsOf(background.base);
-            const accentColors = channelsOf(background.accent);
-            const alpha = background.pattern === "gradient" ? 1 : background.pattern === "solid" ? 0 : 1 / 3;
-            const base = luminance(baseColors);
-            const accent = luminance(baseColors.map((value, index) => value * (1 - alpha) + accentColors[index] * alpha));
-            const light = (base + accent) / 2 > 0.179;
-            if ((base > 0.179) !== (accent > 0.179)) {
+            const { light, mixed } = window.omexiGroupChatBackground.contrast(background);
+            if (mixed) {
                 // A uniform overlay keeps text readable across gradients with both light and dark stops.
                 const overlay = light ? "#ffffff99" : "#000000a6";
                 element.style.backgroundImage = `linear-gradient(${overlay}, ${overlay}), ${element.style.backgroundImage}`;
@@ -172,11 +160,7 @@
                 pattern: key, base: base.value, accent: accent.value,
                 angle: key === background?.pattern ? background.angle : undefined
             });
-            if (valid) {
-                const memberName = active === "member_row";
-                paintBackground(previewBody, memberName ? null : background);
-                paintBackground(previewName, memberName ? background : null);
-            }
+            if (valid) paintBackground(previewBody, background);
         }
         editor.connect(sync);
         field.addEventListener("change", () => {

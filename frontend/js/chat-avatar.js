@@ -164,8 +164,12 @@
         const useFrame = media?.type === "image/gif" && (still || matchMedia("(prefers-reduced-motion: reduce)").matches);
         const previous = profilePaints.get(element);
         if (previous?.url === url && previous.useFrame === useFrame) return Boolean(url);
-        element.style.removeProperty("--profile-media-image");
-        delete element.dataset.profileMedia;
+        // Leaving an active or hovered DM can require decoding the first frame.
+        // Keep its current image visible until that frame is ready.
+        if (previous?.url !== url) {
+            element.style.removeProperty("--profile-media-image");
+            delete element.dataset.profileMedia;
+        }
         if (!url) {
             profilePaints.delete(element);
             return false;
@@ -182,7 +186,10 @@
             element.style.setProperty("--profile-media-size", size);
             element.dataset.profileMedia = kind;
         };
-        if (useFrame) void peerStillFrame({ ...media, url }, kind).then((frame) => { if (frame) show(frame, null); });
+        if (useFrame) void peerStillFrame({ ...media, url }, kind).then((frame) => {
+            if (frame) show(frame, null);
+            else if (profilePaints.get(element) === paint) paintProfileMedia(element, null, kind);
+        });
         else show(url, media.crop);
         return true;
     }

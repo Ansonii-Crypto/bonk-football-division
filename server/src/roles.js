@@ -6,11 +6,13 @@ const keys = { groups: shared, servers: [...shared, "create_channels", "delete_c
 const spaces = { groups: "group", servers: "server" };
 const memberPageSize = 50;
 const defaults = (scope, value) => Object.fromEntries(keys[scope].map((key) => [key, value]));
+const roleIcons = new Set(["shield", "crown", "star", "bolt", "heart", "sparkles", "diamond", "flame", "leaf", "moon", "code", "music"]);
+const defaultAppearance = { icon: null, color: null, endColor: null, angle: 90 };
 
 // Everyone is implicit in membership. The two pairs of foreign keys on an
 // assignment ensure its role and its member belong to the same group or server.
 async function initRoles() {
-    await withWriteTransaction(async (write) => {
+    await withWriteTransaction(async (write, read) => {
         await write(`
             CREATE TABLE IF NOT EXISTS roles (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -25,6 +27,10 @@ async function initRoles() {
                 UNIQUE(group_id, id), UNIQUE(server_id, id)
             )
         `);
+        // NULL lets the member list skip unstyled roles, including all pre-existing ones.
+        if (!await read("SELECT 1 FROM pragma_table_info('roles') WHERE name = 'appearance'")) {
+            await write("ALTER TABLE roles ADD COLUMN appearance TEXT CHECK (appearance IS NULL OR json_valid(appearance))");
+        }
         await write(`
             CREATE TABLE IF NOT EXISTS role_members (
                 group_id INTEGER,
@@ -72,6 +78,21 @@ function roleGrantsSql(scope, spaceId, userId) {
             WHERE rm.${column} = ${spaceId} AND rm.user_id = ${userId}
             ORDER BY priority
         )
+    )`;
+}
+
+// Roster viewers only need one public badge, never a member's grants or role IDs.
+function displayRoleSql(scope, spaceId, userId) {
+    const column = spaces[scope] + "_id";
+    return `(
+        SELECT json_object('name', name, 'priority', priority, 'appearance', json(appearance))
+        FROM (
+            SELECT name, priority, appearance FROM roles WHERE ${column} = ${spaceId} AND priority = 0
+            UNION ALL
+            SELECT r.name, r.priority, r.appearance FROM role_members rm JOIN roles r ON r.id = rm.role_id
+            WHERE rm.${column} = ${spaceId} AND rm.user_id = ${userId}
+        )
+        WHERE appearance IS NOT NULL ORDER BY priority DESC LIMIT 1
     )`;
 }
 
@@ -135,11 +156,15 @@ function channelPermissionSql(required) {
 
 const validId = (id) => typeof id === "string" && /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id));
 const roleFields = (kind) => `
-    id, name, priority, permissions,
+    id, name, priority, permissions, appearance,
     CASE WHEN priority = 0 THEN (SELECT COUNT(*) FROM ${kind}_members WHERE ${kind}_id = roles.${kind}_id)
         ELSE (SELECT COUNT(*) FROM role_members WHERE role_id = roles.id) END AS member_count
 `;
-const decode = (role) => ({ ...role, permissions: JSON.parse(role.permissions) });
+const decode = (role) => ({
+    ...role,
+    permissions: JSON.parse(role.permissions),
+    appearance: role.appearance ? JSON.parse(role.appearance) : defaultAppearance
+});
 
 async function listRoles({ kind, id, query, userId }) {
     const { q = "", after, role_id: filter } = query;
@@ -173,9 +198,20 @@ function validObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-async function saveRole({ scope, kind, id, body }, existing, write, read) {
-    if (!validObject(body) || Object.keys(body).some((key) => !["name", "priority", "permissions"].includes(key))) {
-        return { status: 400, error: "Expected a role name, priority and permissions." };
+function normalizeAppearance(value) {
+    if (!validObject(value) || Object.keys(value).some((key) => !Object.hasOwn(defaultAppearance, key))) return null;
+    const { icon, color, endColor, angle } = { ...defaultAppearance, ...value };
+    const opaque = (hex) => typeof hex === "string" && /^#[a-f0-9]{6}$/i.test(hex);
+    if (icon !== null && !roleIcons.has(icon)) return null;
+    if (color !== null && !opaque(color)) return null;
+    if (endColor !== null && (!color || !opaque(endColor))) return null;
+    if (!Number.isInteger(angle) || angle < 0 || angle > 359) return null;
+    return { icon, color: color && color.toUpperCase(), endColor: endColor && endColor.toUpperCase(), angle: endColor ? angle : 90 };
+}
+
+function prepareRole(scope, body, existing) {
+    if (Object.keys(body).some((key) => !["name", "priority", "permissions", "appearance"].includes(key))) {
+        return { status: 400, error: "Expected a role name, priority, permissions and appearance." };
     }
     const { name: rawName = existing?.name, priority = existing?.priority, permissions = {} } = body;
     const name = typeof rawName === "string" ? rawName.trim() : "";
@@ -193,30 +229,99 @@ async function saveRole({ scope, kind, id, body }, existing, write, read) {
         !keys[scope].includes(key) || ![-1, 0, 1].includes(value))) {
         return { status: 400, error: "Check the permission names and use only −1, 0 or 1." };
     }
-    if (await read(`SELECT 1 FROM roles WHERE ${kind}_id = ? AND priority = ? AND id != ?`,
-        [id, priority, existing?.id || 0])) return { status: 409, error: "This priority is already in use." };
-    const settings = JSON.stringify({ ...defaults(scope, 0), ...existing?.permissions, ...permissions });
-    let roleId = existing?.id;
-    if (existing) {
-        await write("UPDATE roles SET name = ?, priority = ?, permissions = ? WHERE id = ?", [name, priority, settings, roleId]);
-    } else {
-        const result = await write(`INSERT INTO roles (name, priority, permissions, ${kind}_id) VALUES (?, ?, ?, ?)`,
-            [name, priority, settings, id]);
-        roleId = result.lastID;
-    }
-    return { role: decode(await read(`SELECT ${roleFields(kind)} FROM roles WHERE id = ?`, [roleId])) };
+    const appearance = normalizeAppearance(body.appearance === undefined ? existing?.appearance || defaultAppearance : body.appearance);
+    if (!appearance) return { status: 400, error: "Use a template icon, opaque six-digit hex colours and an angle from 0 to 359." };
+    return {
+        id: existing?.id, name, priority, appearance,
+        permissions: { ...defaults(scope, 0), ...existing?.permissions, ...permissions }
+    };
 }
 
-async function updateRoles(context, write, read) {
+// A single-role edit and a batch share the same validation and transaction.
+// Resolve all priorities against the final state before the first write.
+async function saveRoles({ kind, scope, id, method, roleId, body }, write, readAll) {
+    const batch = method === "PATCH" && !roleId;
+    if (batch && (!validObject(body) || Object.keys(body).length !== 1 ||
+        !Array.isArray(body.roles) || !body.roles.length || body.roles.length > 256)) {
+        return { status: 400, error: "Provide between 1 and 256 role changes." };
+    }
+    const current = await readAll(`
+        SELECT id, name, priority, permissions, appearance FROM roles WHERE ${kind}_id = ?
+    `, [id]);
+    const byId = new Map(current.map((role) => [role.id, decode(role)]));
+    const changed = new Set();
+    const drafts = [];
+    let refreshMembers = false;
+    let permissionsChanged = false;
+    for (const draft of batch ? body.roles : [body]) {
+        if (!validObject(draft) || (!batch && Object.hasOwn(draft, "id"))) {
+            return { status: 400, error: "Invalid role." };
+        }
+        const { id: key = roleId, ...fields } = draft;
+        const existing = byId.get(key);
+        if (key !== undefined) {
+            if (!Number.isSafeInteger(key) || key <= 0 || changed.has(key)) return { status: 400, error: "Invalid or duplicate role ID." };
+            if (!existing) return { status: 404, error: "Role not found." };
+            changed.add(key);
+        }
+        const role = prepareRole(scope, fields, existing);
+        if (role.error) return role;
+        drafts.push(role);
+        if (existing) {
+            permissionsChanged ||= Object.keys(role.permissions).some((p) => role.permissions[p] !== existing.permissions[p]);
+            refreshMembers ||= Object.keys(defaultAppearance).some((k) => role.appearance[k] !== existing.appearance[k]) ||
+                (Boolean(role.appearance.icon || role.appearance.color) && (role.name !== existing.name || role.priority !== existing.priority));
+        }
+    }
+    const priorities = new Set(current.filter((role) => !changed.has(role.id)).map((role) => role.priority));
+    for (const role of drafts) {
+        if (priorities.has(role.priority)) return { status: 409, error: "This priority is already in use." };
+        priorities.add(role.priority);
+    }
+
+    // SQLite checks UNIQUE immediately. When one draft takes another's priority,
+    // stage only the displaced assignments on this private connection. Reusing
+    // their role IDs handles cycles even with all 256 slots occupied. Foreign
+    // keys stay enabled and a failed write rolls back the entire transaction.
+    const displaced = drafts.filter((role) => role.id && byId.get(role.id).priority !== role.priority &&
+        priorities.has(byId.get(role.id).priority)).map((role) => role.id);
+    if (displaced.length) {
+        const ids = JSON.stringify(displaced);
+        await write(`CREATE TEMP TABLE staged_assignments AS
+            SELECT role_id, user_id FROM role_members WHERE role_id IN (SELECT value FROM json_each(?))`, [ids]);
+        await write("DELETE FROM roles WHERE id IN (SELECT value FROM json_each(?))", [ids]);
+    }
+    for (const role of drafts) {
+        const appearance = role.appearance.icon || role.appearance.color ? JSON.stringify(role.appearance) : null;
+        const result = await write(`
+            INSERT INTO roles (id, ${kind}_id, name, priority, permissions, appearance) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET name = excluded.name, priority = excluded.priority,
+                permissions = excluded.permissions, appearance = excluded.appearance
+        `, [role.id || null, id, role.name, role.priority, JSON.stringify(role.permissions), appearance]);
+        role.id ??= result.lastID;
+    }
+    if (displaced.length) {
+        await write(`INSERT INTO role_members (${kind}_id, role_id, user_id)
+            SELECT ?, role_id, user_id FROM staged_assignments`, [id]);
+    }
+    const rows = await readAll(`
+        SELECT ${roleFields(kind)} FROM roles WHERE id IN (SELECT value FROM json_each(?))
+    `, [JSON.stringify(drafts.map((role) => role.id))]);
+    const saved = new Map(rows.map((role) => [role.id, decode(role)]));
+    const result = batch ? { roles: drafts.map((role) => saved.get(role.id)) } : { role: saved.get(drafts[0].id) };
+    if (refreshMembers || permissionsChanged) result.notice = refreshMembers ? { refreshMembers: true } : {};
+    return result;
+}
+
+async function updateRoles(context, write, read, readAll) {
     const { kind, id, method, roleId, memberId, body } = context;
-    if (method === "POST") return saveRole(context, null, write, read);
-    const role = await read(`SELECT id, name, priority, permissions FROM roles WHERE ${kind}_id = ? AND id = ?`, [id, roleId]);
+    if (method === "POST" || method === "PATCH") return saveRoles(context, write, readAll);
+    const role = await read(`SELECT priority, appearance FROM roles WHERE ${kind}_id = ? AND id = ?`, [id, roleId]);
     if (!role) return { status: 404, error: "Role not found." };
-    if (method === "PATCH") return saveRole(context, decode(role), write, read);
     if (role.priority === 0) return { status: 400, error: "Everyone is permanent and applies to all members." };
     if (method === "DELETE") {
         await write("DELETE FROM roles WHERE id = ?", [roleId]);
-        return { ok: true };
+        return { ok: true, notice: role.appearance ? { refreshMembers: true } : {} };
     }
     if (typeof body?.assigned !== "boolean") return { status: 400, error: "Choose whether to assign this role." };
     if (!await read(`SELECT 1 FROM ${kind}_members WHERE ${kind}_id = ? AND user_id = ?`, [id, memberId])) {
@@ -228,7 +333,9 @@ async function updateRoles(context, write, read) {
     } else {
         await write("DELETE FROM role_members WHERE role_id = ? AND user_id = ?", [roleId, memberId]);
     }
-    return { ok: true };
+    if (!role.appearance) return { ok: true, notice: { userId: memberId } };
+    const row = await read(`SELECT ${displayRoleSql(context.scope, "?1", "?2")} AS badge`, [id, memberId]);
+    return { ok: true, notice: { refreshMembers: true, memberId, display_role: JSON.parse(row.badge) } };
 }
 
 function mountRoleRoutes(app, notifyRolesChanged) {
@@ -242,22 +349,19 @@ function mountRoleRoutes(app, notifyRolesChanged) {
                 const memberId = req.params.userId && Number(req.params.userId);
                 const context = { id, scope, kind, userId, memberId, roleId: req.params.roleId && Number(req.params.roleId),
                     method: req.method, body: req.body, query: req.query };
-                const operation = async (write, read) => {
+                const operation = async (write, read, readAll) => {
                     const space = await read(`
                         SELECT s.owner_user_id FROM ${scope} s JOIN ${kind}_members m ON m.${kind}_id = s.id
                         WHERE s.id = ? AND m.user_id = ?
                     `, [id, userId]);
                     if (!space) return { status: 404, error: "Membership not found." };
                     if (space.owner_user_id !== userId) return { status: 403, error: "Only the owner can manage roles." };
-                    return write ? updateRoles(context, write, read) : listRoles(context);
+                    return write ? updateRoles(context, write, read, readAll) : listRoles(context);
                 };
                 const mutation = req.method !== "GET" && req.method !== "HEAD";
-                const result = await (mutation ? withWriteTransaction(operation) : operation(null, get));
+                const { notice, ...result } = await (mutation ? withWriteTransaction(operation) : operation(null, get));
                 if (result.error) return res.status(result.status).json({ error: result.error });
-                // Creating an unassigned role or renaming one cannot change access.
-                if (memberId || req.method === "DELETE" || (req.method === "PATCH" && req.body.permissions)) {
-                    await notifyRolesChanged?.({ scope, id, ...(memberId && { userId: memberId }) });
-                }
+                if (notice) await notifyRolesChanged?.({ scope, id, ...notice });
                 return res.set("Cache-Control", "private, no-store").status(req.method === "POST" ? 201 : 200).json(result);
             } catch (error) {
                 return next(error);
@@ -265,6 +369,7 @@ function mountRoleRoutes(app, notifyRolesChanged) {
         };
         app.get(path, requireAuth, handle);
         app.post(path, requireAuth, handle);
+        app.patch(path, requireAuth, handle);
         app.patch(path + "/:roleId", requireAuth, handle);
         app.delete(path + "/:roleId", requireAuth, handle);
         app.put(path + "/:roleId/members/:userId", requireAuth, handle);
@@ -272,6 +377,6 @@ function mountRoleRoutes(app, notifyRolesChanged) {
 }
 
 module.exports = {
-    initRoles, roleGrantsSql, effectivePermissions, permissionsFor, permissionsForChannel,
+    initRoles, roleGrantsSql, displayRoleSql, effectivePermissions, permissionsFor, permissionsForChannel,
     channelPermissionSql, mountRoleRoutes
 };

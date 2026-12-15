@@ -63,17 +63,20 @@ test("group and server roles", { timeout: 30000 }, async (t) => {
     };
     const add = (endpoint, priority, permissions = {}) =>
         request(endpoint, owner, "POST", { name: "Role " + priority, priority, permissions });
+    const apply = (endpoint, roles, userId = owner) => request(endpoint, userId, "PATCH", { roles });
     const assign = (endpoint, roleId, userId, assigned = true) =>
         request(`${endpoint}/${roleId}/members/${userId}`, owner, "PUT", { assigned });
     const group = "groups/" + groupId + "/roles";
     const old = "servers/1/roles";
     const everyone = (await request(group)).roles[0];
+    const plain = { icon: null, color: null, endColor: null, angle: 90 };
 
     await t.test("migration and insert triggers give every space exactly one editable, permanent Everyone", async () => {
         assert.equal(everyone.name, "Everyone");
         assert.equal(everyone.priority, 0);
         assert.equal(everyone.member_count, 2);
         assert.equal(everyone.permissions.send_messages, 1);
+        assert.deepEqual(everyone.appearance, plain);
         assert.equal((await request(old)).roles[0].permissions.invite, -1);
         const next = await createGroupForUser({ name: "New", userId: owner, createdAt: 2 });
         assert.deepEqual((await request("groups/" + next.groupId + "/roles")).roles.map((r) => r.priority), [0]);
@@ -110,6 +113,14 @@ test("group and server roles", { timeout: 30000 }, async (t) => {
         assert.equal((await assign(group, role.id, outsider)).status, 404);
         assert.equal((await assign(group, role.id, member)).status, 200);
         assert.deepEqual(notices.at(-1), { scope: "groups", id: groupId, userId: member });
+    });
+
+    await t.test("upgrading roles without appearances preserves grants and assignments", async () => {
+        const before = await request(group);
+        await run("ALTER TABLE roles DROP COLUMN appearance");
+        await initRoles();
+        assert.deepEqual(await request(group), before);
+        assert.equal(before.roles[0].member_count, 1);
     });
 
     await t.test("priority never cancels an earlier grant and SQL writes use the same policy as reads", async () => {
@@ -177,6 +188,66 @@ test("group and server roles", { timeout: 30000 }, async (t) => {
         assert.equal((await request(old + "?role_id=" + role.id)).members.length, 0);
     });
 
+    await t.test("one save applies new and existing drafts in order, including style and priority swaps", async () => {
+        const endpoint = "groups/" + (await createGroupForUser({ name: "Batch", userId: owner, createdAt: 3 })).groupId + "/roles";
+        for (const path of [endpoint, old]) {
+            const baseline = (await request(path)).roles.find((r) => !r.priority);
+            const gradient = { color: "#AC1234", endColor: "#05BC77", angle: 277, icon: "crown" };
+            const result = await apply(path, [
+                { name: "Builders", priority: 12, permissions: { ping: 1 }, appearance: { ...gradient, color: "#ac1234" } },
+                { id: baseline.id, permissions: { ping: -1 }, appearance: { icon: "leaf" } },
+                { name: "Artists", priority: 75, appearance: { color: "#003311", angle: 79 } }
+            ]);
+            assert.equal(result.status, 200);
+            const [builders, base, artists] = result.roles;
+            assert.deepEqual(result.roles.map((r) => r.priority), [12, 0, 75]);
+            assert.deepEqual(builders.appearance, gradient);
+            assert.deepEqual(base.appearance, { ...plain, icon: "leaf" });
+            assert.equal(base.id, baseline.id);
+            assert.equal(base.permissions.ping, -1);
+            assert.equal(artists.permissions.ping, 0);
+            assert.deepEqual(artists.appearance, { ...plain, color: "#003311" });
+            assert.equal((await assign(path, builders.id, owner)).status, 200);
+            assert.deepEqual(notices.at(-1).display_role, { name: builders.name, priority: 12, appearance: gradient });
+            const swapped = await apply(path, [{ id: artists.id, priority: 12 }, { id: builders.id, priority: 75 }]);
+            assert.deepEqual(swapped.roles, [{ ...artists, priority: 12 }, { ...builders, priority: 75, member_count: 1 }]);
+            assert.equal((await request(path + "?role_id=" + builders.id)).members[0].id, owner);
+            const removed = await request(path + "/" + builders.id, owner, "PATCH", { appearance: plain });
+            assert.deepEqual(removed.role.appearance, plain);
+            assert.equal(removed.role.permissions.ping, 1);
+            await initRoles();
+            const persisted = (await request(path)).roles;
+            assert.deepEqual(persisted.find((r) => r.id === artists.id), swapped.roles[0]);
+            assert.deepEqual(persisted.find((r) => r.id === builders.id), removed.role);
+        }
+    });
+
+    await t.test("reject invalid batches before changing any grants, names, appearances or assignments", async () => {
+        const before = await request(old);
+        const first = before.roles[0];
+        const valid = { id: first.id, name: "Uncommitted", permissions: { send_messages: -1 } };
+        const draft = { name: "New", priority: 121 };
+        const previousNotices = notices.length;
+        for (const appearance of [null, [], { icon: "invalid" }, { color: "transparent" }, { color: "#00112244" },
+            { color: "#AABBCC", endColor: "#123456FF" }, { endColor: "#112233" }, { color: "rgb(1,2,3)" },
+            { color: "#BBFFCC", alpha: 1 }, { angle: -1 }, { angle: 360 }, { angle: 0.5 }]) {
+            assert.equal((await apply(old, [valid, { ...draft, appearance }])).status, 400);
+            assert.equal((await request(old + "/" + first.id, owner, "PATCH", { appearance })).status, 400);
+        }
+        for (const rows of [[], [null], [valid, valid], [valid, { ...draft, id: null }],
+            [valid, { ...draft, permissions: { admin: 1 } }], [valid, { id: before.roles.at(-1).id, priority: 121 }],
+            Array(257).fill(draft)]) {
+            assert.equal((await apply(old, rows)).status, 400);
+        }
+        assert.equal((await apply(old, [valid, { id: everyone.id }])).status, 404);
+        assert.equal((await apply(old, [valid, draft, draft])).status, 409);
+        assert.equal((await apply(old, [valid, { ...draft, priority: first.priority }])).status, 409);
+        assert.equal((await apply(old, [valid], member)).status, 403);
+        assert.equal((await apply(old, [valid], outsider)).status, 404);
+        assert.equal(notices.length, previousNotices);
+        assert.deepEqual(await request(old), before);
+    });
+
     await t.test("simultaneous duplicate priorities and the 256-role limit are enforced per space", async () => {
         const results = await Promise.all([add(group, 1), add(group, 1)]);
         assert.deepEqual(results.map((row) => row.status).sort(), [201, 409]);
@@ -188,6 +259,13 @@ test("group and server roles", { timeout: 30000 }, async (t) => {
         assert.equal((await add(group, 254)).status, 409);
         assert.equal((await add(group, 256)).status, 400);
         assert.equal((await add(old, 254)).status, 201);
+        const all = (await request(group)).roles;
+        const rotate = all.map((role) => ({ id: role.id, priority: role.priority ? role.priority % 255 + 1 : 0 }));
+        const swapped = await apply(group, rotate);
+        assert.equal(swapped.status, 200);
+        assert.deepEqual(swapped.roles.map(({ id, priority }) => ({ id, priority })), rotate);
+        assert.equal(swapped.roles[0].member_count, 1);
+        assert.deepEqual((await request(group + "?role_id=" + all[0].id)).members[0].role_ids, [all[0].id]);
         assert.ok(!await get("PRAGMA foreign_key_check"));
     });
 });

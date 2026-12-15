@@ -632,6 +632,21 @@ body:has(.user-settings-modal.is-open) > .toast { pointer-events: none; }
 .user-settings-redesigned .user-settings-pattern-preview::before { inset: 4px; border-radius: 3px; }
 .user-settings-redesigned .user-settings-pattern-name { font: inherit; color: inherit; }
 
+/* The sample continues behind the glass so the tint is visible on either side of the divider. */
+.user-settings-redesigned .user-settings-pattern-preview-glass,
+.user-surface-comparison-stage:has([data-message-group-pattern="glass"]) .user-surface-comparison-pane {
+    background:
+        radial-gradient(ellipse 26% 115% at 73% 145%, #db9b79 0 68%, transparent 69%),
+        radial-gradient(ellipse 37% 110% at 96% 110%, #f5cf9e 0 72%, transparent 73%),
+        radial-gradient(ellipse 35% 130% at 30% -46%, #a9c8c2 0 82%, transparent 83%),
+        #f3e5d7;
+}
+.user-settings-redesigned .user-settings-pattern-preview-glass::before {
+    background: rgba(var(--message-group-surface-base-rgb), .13);
+    backdrop-filter: blur(1px);
+    border-color: #ffffffa8;
+}
+
 .user-surface-comparison {
     --surface-split: 50%;
     position: relative;
