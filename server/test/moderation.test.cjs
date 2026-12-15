@@ -176,6 +176,15 @@ test("server moderation is local to each server and governed by its owner", { ti
         assert.deepEqual(await api(member, page), { rules, blocks, background: null });
         assert.deepEqual((await api(owner, mod + "/log")).entries, before);
 
+        const placed = [{ ...heading, x: 9, y: 0 }, { ...example, x: 0, y: 12 }, { ...note, x: 0, y: 28 }];
+        assert.deepEqual(await api(owner, mod, "PATCH", { blocks: placed }), { rules, blocks: placed });
+        assert.deepEqual((await api(owner, mod)).blocks, placed);
+        assert.deepEqual(await api(member, page), { rules, blocks: placed, background: null });
+        await api(owner, mod, "PATCH", { blocks: [{ ...example, x: 4, y: 0 }] }, 400);
+        await api(owner, mod, "PATCH", { blocks: [{ ...heading, x: 0 }] }, 400);
+        await api(owner, mod, "PATCH", { blocks: [{ ...heading, x: 0, y: 65536 }] }, 400);
+        assert.deepEqual((await api(member, page)).blocks, placed);
+
         assert.deepEqual(await api(owner, mod, "PATCH", { blocks: [] }), { rules: "", blocks: [] });
         assert.deepEqual(await api(member, page), { rules: "", blocks: [], background: null });
         assert.deepEqual((await api(member, mod)).blocks, []);

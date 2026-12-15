@@ -61,8 +61,14 @@
             if (!block || typeof block.text !== "string" || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(block.text)) {
                 return invalid("A rule box contains invalid text.");
             }
-            const { type, width, align, language } = block;
+            const { type, width, align, language, x, y } = block;
             if (!Number.isInteger(width) || width < 3 || width > 12) return invalid("Choose a box width from 3 to 12.");
+            // Legacy boxes flow automatically. The origin (0, 0) is an explicit position.
+            const positioned = Object.hasOwn(block, "x") || Object.hasOwn(block, "y");
+            if (positioned && (!Number.isInteger(x) || x < 0 || x + width > 12 ||
+                !Number.isInteger(y) || y < 0 || y > 65535)) {
+                return invalid("Place each rule box within the canvas.");
+            }
             if (type === "text") {
                 if (!["left", "center", "right"].includes(align)) return invalid("Choose a text alignment.");
             } else if (type === "code") {
@@ -70,7 +76,7 @@
                     return invalid("Choose a supported code language.");
                 }
             } else return invalid("Unknown rule box type.");
-            if (Object.keys(block).length !== 4) return invalid("Unexpected rule box fields.");
+            if (Object.keys(block).length !== (positioned ? 6 : 4)) return invalid("Unexpected rule box fields.");
             const text = lineBreaks(block.text);
             if (!text.trim()) continue;
             length += text.length;
@@ -78,10 +84,10 @@
             if (type === "code") {
                 codeLength += text.length;
                 if (text.length > maxCode) longCode = true;
-                blocks.push({ type, text, width, language });
-            } else {
-                blocks.push({ type, text, width, align });
             }
+            const box = type === "code" ? { type, text, width, language } : { type, text, width, align };
+            if (positioned) Object.assign(box, { x, y });
+            blocks.push(box);
         }
         let rules = flatten(blocks, false);
         // Expanding a legacy js/py/plain fence must not invalidate rules that

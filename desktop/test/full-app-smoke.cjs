@@ -311,6 +311,23 @@ async function run() {
     field.value = ${JSON.stringify(serverRules)};
     field.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
+  // A solitary box can occupy empty canvas space with no drop target.
+  for (let i = 0; i < 6; i++) await click('[data-rule-right]');
+  await click('[data-rule-down]');
+  await click('[data-rule-down]');
+  const onRight = selector => evaluate(`(() => {
+    const grid = document.querySelector(${JSON.stringify(selector)});
+    if (!grid?.firstElementChild) return false;
+    const outer = grid.getBoundingClientRect();
+    const box = grid.firstElementChild.getBoundingClientRect();
+    return outer.width && Math.abs(box.right - outer.right) < 1 &&
+      Math.abs(box.left - outer.left - (outer.width + 12) / 2) < 1 &&
+      Math.abs(box.top - outer.top - 32) < 1;
+  })()`);
+  assert.ok(await onRight('.rule-grid'), 'move a single box to the right with space above');
+  await click('[data-rule-preview]');
+  assert.ok(await onRight('.rule-preview .rule-layout'), 'manual placement in preview');
+  await click('[data-rule-preview]');
   const settingsTab = name => click('[data-server-settings-tab="' + name + '"]');
   const closeSettings = async () => {
     assert.ok(await evaluate(`(() => {
@@ -341,6 +358,7 @@ async function run() {
   await closeSettings();
   const published = () => evaluate(`document.querySelector('[data-server-rules-copy]').textContent === ${JSON.stringify(serverRules)}`);
   await until(published, 'updated rules reach open reader');
+  assert.ok(await onRight('[data-server-rules-copy] .rule-layout'), 'member-facing placement matches preview');
   await click('[data-server-channel]');
   await until(() => evaluate("!!document.querySelector('[data-server-channel-action=rules]')?.getClientRects().length"), 'channel welcome');
   await click('[data-server-channel-action="rules"]');
@@ -361,6 +379,7 @@ async function run() {
   await click('[data-server-settings]');
   await settingsTab('rules');
   await until(() => evaluate("!!document.querySelector('[data-mod-rules]')?.getClientRects().length"), 'editable rules');
+  assert.ok(await onRight('.rule-grid'), 'manual coordinates survive reopening');
   await evaluate("document.querySelector('[data-mod-rules]').setSelectionRange(3, 6)");
   await click('[data-rule-format="bold"]');
   await evaluate("document.querySelector('[data-mod-rules]').setSelectionRange(9999, 9999)");
@@ -373,7 +392,7 @@ async function run() {
     field.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   await click('[data-rule-align="center"]');
-  await click('[data-rule-up]');
+  await click('[data-rule-left]');
   await click('[data-rule-up]');
   await click('[data-rule-columns="2"]');
   const boxSpans = () => evaluate(`Array.from(document.querySelectorAll('[data-rule-box]'),
@@ -390,9 +409,10 @@ async function run() {
   await click('[data-rule-preview]');
   const checkRules = selector => evaluate(`(() => {
     const root = document.querySelector(${JSON.stringify(selector)});
-    const first = root?.querySelector('.rule-layout > :first-child');
-    return first?.textContent === 'Community guidelines' && first.style.textAlign === 'center' &&
-      first.style.getPropertyValue('--rule-span') === '6' && root.querySelector('strong')?.textContent === 'Ask' &&
+    const title = Array.from(root.querySelectorAll('.rule-text')).find(el => el.textContent === 'Community guidelines');
+    return title?.style.textAlign === 'center' &&
+      root.querySelector('.rule-layout > :first-child')?.style.getPropertyValue('--rule-span') === '6' &&
+      root.querySelector('strong')?.textContent === 'Ask' &&
       root.querySelector('pre code')?.textContent === ${JSON.stringify(draftSample)} && !root.querySelector('img');
   })()`);
   assert.ok(await checkRules('[data-rule-preview-body]'), 'preview escapes code and formats the prose');
@@ -411,7 +431,7 @@ async function run() {
   await click('[data-mod-discard]');
   assert.deepEqual(await boxSpans(), [6, 6, 12], 'discard restores the published layout');
   await closeSettings();
-  console.log('PASS: arrange, resize, reorder, undo, preview, publish and discard server rule boxes with formatted text and a chat draft');
+  console.log('PASS: place, arrange, resize, undo, preview, publish and discard server rule boxes with formatted text and a chat draft');
   const createChannel = async (name, expected, trigger = '[data-server-channel-create]') => {
     await click(trigger);
     await evaluate(`(() => {

@@ -225,7 +225,8 @@
                 if (dialog.open) closeSettings();
                 content.replaceChildren();
                 statBar.replaceChildren();
-                rulesCopy.textContent = rulesStatus.textContent = status.textContent = "";
+                window.omexiRuleFormat.clear(rulesCopy);
+                rulesStatus.textContent = status.textContent = "";
                 setBackground(page, null);
                 setBackground(rulesPage, null);
             }
@@ -243,6 +244,7 @@
             if (opened) active.scrollTop = 0;
             if (active === rulesPage) {
                 if (!opened) return;
+                rulesCopy.scrollLeft = 0;
                 paintIcon(rulesPage.querySelector("[data-rules-icon]"), server.name, server.icon_url);
                 rulesPage.querySelector("[data-rules-name]").textContent = server.name;
             } else {

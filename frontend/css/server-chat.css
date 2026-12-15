@@ -285,6 +285,14 @@
     .server-stat-bar { transition: opacity 140ms ease, transform 140ms ease; }
     .server-stat-bar:not(:has(.is-current)) { transform: translateY(-4px); }
 }
+.server-rules:has(.rule-layout[data-positioned]) {
+    padding: clamp(12px, 2vw, 28px);
+}
+.server-rules .server-overview-card:has(.rule-layout[data-positioned]) {
+    width: min(100%, 842px);
+    min-width: 0;
+    padding: clamp(14px, 3cqw, 25px);
+}
 .server-rules-copy:not(:empty) {
     margin-top: 22px;
     padding-top: 20px;
@@ -303,7 +311,13 @@
 }
 :is(.server-rules-copy, .rule-preview).is-empty, [data-server-rules-status] { color: #766254; }
 
+.server-rules-copy, [data-mod-reader] {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #d7c6ba transparent;
+}
 .rule-layout {
+    direction: ltr;
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 12px;
@@ -313,9 +327,18 @@
     margin: 0;
     grid-column: span var(--rule-span);
 }
+/* A manually positioned box keeps its column and its empty margins at
+   every window size. Let narrow readers pan within the rules page. */
+:is(.rule-layout, .rule-grid)[data-positioned] { min-width: 400px; }
+:is(.rule-layout, .rule-grid):is([data-positioned], [data-moving]) > * {
+    grid-row: 1;
+    grid-column: var(--rule-start) / span var(--rule-span);
+    align-self: start;
+    margin-top: var(--rule-top);
+}
 @container rule-document (width < 400px) {
-    .rule-layout { grid-template-columns: minmax(0, 1fr); }
-    .rule-layout > :is(.rule-text, .rule-code) { grid-column: 1 / -1; }
+    .rule-layout:not([data-positioned]) { grid-template-columns: minmax(0, 1fr); }
+    .rule-layout:not([data-positioned]) > :is(.rule-text, .rule-code) { grid-column: 1 / -1; }
 }
 
 .rule-text { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -64,6 +64,7 @@
     function textBox(text) {
         const paragraph = document.createElement("div");
         paragraph.className = "rule-text";
+        paragraph.dir = "auto";
         // Use the chat formatter with escaping, without resolving pings.
         paragraph.innerHTML = window.omexiChatFormatting.render(text, escapeText);
         return paragraph;
@@ -80,7 +81,14 @@
         return section;
     }
 
+    function clear(target) {
+        const grid = target.querySelector(".rule-layout");
+        if (grid) window.omexiRuleCanvas.release(grid);
+        target.replaceChildren();
+    }
+
     function renderBlocks(target, blocks, empty = emptyRules) {
+        clear(target);
         const visible = blocks.filter(block => typeof block?.text === "string" && block.text.trim());
         target.classList.toggle("is-empty", !visible.length);
         if (!visible.length) {
@@ -94,7 +102,7 @@
             const width = Number.isInteger(block.width) && block.width >= 3 && block.width <= 12 ? block.width : 12;
             if (block.type === "text") {
                 item.style.textAlign = ["center", "right"].includes(block.align) ? block.align : "left";
-                if (visible.length === 1 && width === 12) {
+                if (visible.length === 1 && width === 12 && !block.y) {
                     target.replaceChildren(item);
                     return;
                 }
@@ -102,11 +110,12 @@
             item.style.setProperty("--rule-span", width);
             layout.append(item);
         }
-        target.replaceChildren(layout);
+        target.append(layout);
+        window.omexiRuleCanvas.mount(layout, visible);
     }
 
     function render(target, source, empty = emptyRules) {
-        target.replaceChildren();
+        clear(target);
         target.classList.toggle("is-empty", !source.trim());
         if (!source.trim()) {
             target.textContent = empty;
@@ -121,5 +130,5 @@
         }
         if (cursor < source.length) target.append(textBox(source.slice(cursor)));
     }
-    window.omexiRuleFormat = Object.freeze({ ...model, render, renderBlocks });
+    window.omexiRuleFormat = Object.freeze({ ...model, render, renderBlocks, clear });
 })();

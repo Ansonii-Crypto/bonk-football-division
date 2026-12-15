@@ -77,13 +77,33 @@
 .rules-workspace {
     border-top-left-radius: 0;
     border-top-right-radius: 0;
-    background: radial-gradient(#e2d6cb .8px, transparent 1px) 0 0 / 14px 14px var(--mod-faint);
-    container: rule-canvas / inline-size;
+    background: var(--mod-faint);
+    scrollbar-gutter: stable;
+    overflow-anchor: none;
 }
 .rule-grid {
+    direction: ltr;
+    position: relative;
     display: grid;
+    min-width: 400px;
+    min-height: 100%;
+    padding-bottom: 144px;
+    box-sizing: border-box;
+    align-content: start;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 12px;
+}
+/* Dots mark the same 12 columns and 16px increments as the drag handles. */
+.rule-grid::before {
+    content: "";
+    position: absolute;
+    inset: -4px -10px -4px -2px;
+    pointer-events: none;
+    background: radial-gradient(circle at 2px 4px, #dccfc2 1.1px, transparent 1.4px) 0 0 / calc(100% / 12) 16px;
+}
+.rule-grid[data-moving]::before {
+    background-image: radial-gradient(circle at 2px 4px, #c78259 1.45px, transparent 1.8px),
+                      linear-gradient(to right, transparent 1px, #c7825929 1px 3px, transparent 3px);
 }
 [data-rule-box] {
     position: relative;
@@ -102,6 +122,8 @@
     box-shadow: 0 0 0 2px #da763521;
 }
 .rule-box-head {
+    cursor: grab;
+    touch-action: none;
     gap: 3px;
     font-size: 11px;
     font-weight: 600;
@@ -162,27 +184,20 @@
     font-weight: 600;
     padding: 2px 6px;
 }
-[data-rule-box][data-dragging] { opacity: .5; }
-[data-rule-box][data-drop]::after {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    border-radius: 3px;
-    background: var(--rule-active);
+[data-rule-box]:is([data-dragging], [data-resizing]) {
+    z-index: 2;
+    border-color: var(--rule-active);
+    box-shadow: 0 7px 20px #69371222, 0 0 0 2px #da76353d;
 }
-[data-drop-axis="x"]::after { top: 0; bottom: 0; width: 3px; }
-[data-drop-axis="x"][data-drop="before"]::after { left: -9px; }
-[data-drop-axis="x"][data-drop="after"]::after { right: -9px; }
-[data-drop-axis="y"]::after { left: 0; right: 0; height: 3px; }
-[data-drop-axis="y"][data-drop="before"]::after { top: -9px; }
-[data-drop-axis="y"][data-drop="after"]::after { bottom: -9px; }
+.rule-grid[data-moving], .rule-grid[data-moving] * { cursor: grabbing; user-select: none; }
+.rule-grid[data-moving]:has([data-resizing]) * { cursor: ew-resize; }
+.mod-rule-editor [data-rule-duplicate] { margin-left: 4px; }
 
 .rule-preview { outline-offset: -2px; background: var(--mod-paper); }
 .rule-counts { justify-content: space-between; }
 .rule-counts [data-mod-count] { margin-left: auto; }
-.mod-rule-editor :is(.rule-counts small, .rule-tip, .rule-narrow-tip) { font-size: 11px; }
-.mod-rule-editor :is(.rule-tip, .rule-narrow-tip) { margin-top: 8px; }
-.rule-narrow-tip { display: none; }
+.mod-rule-editor :is(.rule-counts small, .rule-tip) { font-size: 11px; }
+.mod-rule-editor .rule-tip { margin-top: 8px; }
 .mod-rule-editor .rule-issue { color: #9c3735; }
 .mod-rule-editor .rule-issue:empty { display: none; }
 #rule-imports {
@@ -226,12 +241,7 @@
     .mod-rule-editor .rule-add-tools > button { flex: 1; padding: 4px 6px; }
     .mod-rule-editor .rule-tools button { width: 27px; }
 }
-@container rule-builder (width < 430px) {
-    .rule-tip { display: none; }
-    .rule-narrow-tip { display: block; }
-}
-@container rule-canvas (width < 400px) {
-    .rule-grid { grid-template-columns: minmax(0, 1fr); }
-    [data-rule-box] { grid-column: 1 / -1; }
-    [data-rule-resize] { display: none; }
+@container rule-builder (width < 390px) {
+    .mod-rule-editor .rule-order button { width: 24px; }
+    .rule-width { font-size: 11px; gap: 3px; }
 }

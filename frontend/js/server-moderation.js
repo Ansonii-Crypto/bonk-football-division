@@ -169,6 +169,7 @@
 
         function destroy() {
             destroyed = true;
+            window.omexiRuleFormat.clear(reader);
             ruleEditor.destroy();
             loading++;
             listing++;

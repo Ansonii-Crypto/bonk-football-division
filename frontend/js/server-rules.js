@@ -3,9 +3,10 @@
 
     const format = window.omexiRuleFormat;
     const layout = window.omexiRuleLayout;
+    const geometry = window.omexiRuleCanvas;
     const icon = path => `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
     const tool = (attr, label, path) => `<button type="button" ${attr} title="${label}" aria-label="${label}">${icon(path)}</button>`;
-    const emptyText = () => ({ type: "text", text: "", width: 12, align: "left" });
+    const emptyText = () => ({ type: "text", text: "", width: 6, align: "left" });
     const percent = span => Math.round(span * 100 / 12) + "%";
     const clamp = span => Math.max(3, Math.min(12, span));
     const copy = boxes => boxes.map(box => ({ ...box }));
@@ -54,8 +55,10 @@
                     <select aria-label="Code language" data-rule-language hidden></select>
                     <label class="rule-width">Width<select data-rule-width aria-label="Box width"></select></label>
                     <div class="rule-order">
-                        ${tool("data-rule-up", "Move earlier", "M12 20V4m-7 7 7-7 7 7")}
-                        ${tool("data-rule-down", "Move later", "M12 4v16m-7-7 7 7 7-7")}
+                        ${tool("data-rule-left", "Move left", "M20 12H4m7-7-7 7 7 7")}
+                        ${tool("data-rule-up", "Move up", "M12 20V4m-7 7 7-7 7 7")}
+                        ${tool("data-rule-down", "Move down", "M12 4v16m-7-7 7 7 7-7")}
+                        ${tool("data-rule-right", "Move right", "M4 12h16m-7-7 7 7-7 7")}
                         ${tool("data-rule-duplicate", "Duplicate box", "M9 9h12v12H9zM15 6V3H3v12h3")}
                         ${tool("data-rule-remove", "Remove box", "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7")}
                     </div>
@@ -63,8 +66,7 @@
                 <div class="rules-workspace">
                     <div class="rule-grid"></div>
                 </div>
-                <p class="rule-tip">Drag the grip to reorder. Drag a right edge to resize. Heights adjust to the text.</p>
-                <p class="rule-narrow-tip">Boxes stack on narrow screens. Widths apply on larger screens.</p>
+                <p class="rule-tip"></p>
             </div>
             <div class="rule-preview" data-rule-preview-body tabindex="0" aria-label="Rules preview" dir="auto" hidden></div>
             <div class="rule-counts"><small data-rule-count></small><small data-mod-count></small></div>
@@ -107,7 +109,10 @@
                 select(boxes[index]);
                 field().focus({ preventScroll: true });
             },
-            move,
+            move(index, x, y) {
+                move(index, x, y);
+                field().focus({ preventScroll: true });
+            },
             resize(index, span) {
                 resize(index, span);
                 field().focus({ preventScroll: true });
@@ -198,8 +203,14 @@
             for (const button of host.querySelectorAll("[data-rule-align]")) {
                 button.setAttribute("aria-pressed", String(button.dataset.ruleAlign === box.align));
             }
-            find("[data-rule-up]").disabled = current() === 0;
-            find("[data-rule-down]").disabled = current() === boxes.length - 1;
+            const { x, y } = box.x === undefined && grid.clientWidth ? geometry.measure(grid)[current()] : box;
+            find("[data-rule-left]").disabled = !x || box.width === 12;
+            find("[data-rule-right]").disabled = (x ?? 0) + box.width === 12;
+            find("[data-rule-up]").disabled = !y;
+            find("[data-rule-down]").disabled = y === 65535;
+            find(".rule-tip").textContent = box.width === 12
+                ? "Drag the right edge inward to make room to move sideways."
+                : "Drag a box by its header to place it. Drag its right edge to resize.";
             find("[data-rule-remove]").disabled = boxes.length === 1 && !box.text && !code;
         }
 
@@ -208,7 +219,7 @@
             card.dataset.ruleBox = box.type;
             card.innerHTML = `
                 <div class="rule-box-head">
-                    <button type="button" data-rule-grip title="Drag to reorder" aria-label="Move box">
+                    <button type="button" data-rule-grip title="Drag to place or use the arrow keys" aria-label="Move box">
                         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" stroke-width="3">
                             <path d="M5 3h.1M5 8h.1M5 13h.1M11 3h.1M11 8h.1M11 13h.1"/>
                         </svg>
@@ -245,7 +256,7 @@
             });
             card.addEventListener("focusin", () => select(box));
             card.addEventListener("pointerdown", event => {
-                if (!event.target.closest("[data-rule-resize], [data-rule-grip]")) select(box);
+                if (!event.target.closest("[data-rule-resize], .rule-box-head")) select(box);
             });
             card.addEventListener("click", event => {
                 if (event.target.closest("[data-rule-grip]")) select(box);
@@ -259,11 +270,9 @@
                 resize(boxes.indexOf(box), clamp(values[event.key]));
             });
             card.querySelector("[data-rule-grip]").addEventListener("keydown", event => {
-                const direction = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[event.key];
-                if (!direction) return;
+                if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
                 event.preventDefault();
-                const index = boxes.indexOf(box);
-                move(index, index + direction);
+                nudge(event.key.slice(5).toLowerCase());
                 event.target.focus();
             });
             nodes.set(box, card);
@@ -276,36 +285,66 @@
                 const name = box.type === "text" ? "Text" : format.languages[box.language];
                 card.querySelector("[data-rule-kind]").textContent = name;
                 card.querySelector("textarea").setAttribute("aria-label", name + " box " + (i + 1));
-                card.querySelector("[data-rule-grip]").setAttribute("aria-label", "Reorder box " + (i + 1) + " with arrow keys");
+                card.querySelector("[data-rule-grip]").setAttribute("aria-label", "Move box " + (i + 1) + " with arrow keys");
                 card.querySelector("[data-rule-resize]").setAttribute("aria-label", "Width of box " + (i + 1));
                 setSize(box);
                 return card;
             });
             sizing?.disconnect();
             grid.replaceChildren(...cards);
+            geometry.mount(grid, boxes);
             if (sizing) for (const input of grid.querySelectorAll("textarea")) sizing.observe(input);
             select(boxes[index]);
         }
 
-        function move(from, to) {
-            if (!boxes[from] || !boxes[to] || from === to) return;
+        // The first manual edit pins the current flow layout. After that,
+        // deleting a neighbour or changing the window size keeps empty space.
+        function pin(positions) {
+            boxes.forEach((box, i) => {
+                if (box.x !== undefined) return;
+                box.x = positions[i].x;
+                box.y = positions[i].y;
+            });
+        }
+
+        function place(index, x, y, span) {
+            const box = boxes[index];
             remember();
-            boxes.splice(to, 0, boxes.splice(from, 1)[0]);
-            draw(to);
+            pin(geometry.measure(grid));
+            Object.assign(box, { x, y, width: span });
+            setSize(box);
+            geometry.mount(grid, boxes, index);
+            // Keep tab navigation and the plain-text copy in visual order.
+            const order = [...boxes].sort(geometry.byPosition);
+            if (order.some((item, i) => boxes[i] !== item)) {
+                boxes = order;
+                draw(boxes.indexOf(box));
+            } else select(box);
             changed();
-            node().scrollIntoView({ block: "nearest" });
-            announce.textContent = "Moved to box " + (to + 1) + " of " + boxes.length;
+            announce.textContent = "Column " + (box.x + 1) + ", row " + (box.y + 1);
+        }
+
+        function move(index, x, y) {
+            place(index, x, y, boxes[index].width);
+        }
+
+        function nudge(direction) {
+            const index = current();
+            const { x, y } = geometry.measure(grid)[index];
+            const dx = { left: -1, right: 1 }[direction] ?? 0;
+            const dy = { up: -1, down: 1 }[direction] ?? 0;
+            const col = Math.max(0, Math.min(12 - selected.width, x + dx));
+            const row = Math.max(0, Math.min(65535, y + dy));
+            if (x === col && y === row) return;
+            move(index, col, row);
+            node().scrollIntoView({ block: "nearest", inline: "nearest" });
         }
 
         function resize(index, span) {
             const box = boxes[index];
-            select(box);
             if (box.width === span) return;
-            remember();
-            box.width = span;
-            setSize(box);
-            width.value = span;
-            changed();
+            const { x, y } = geometry.measure(grid)[index];
+            place(index, Math.min(x, 12 - span), y, span);
         }
 
         function arrange(columns) {
@@ -314,14 +353,18 @@
                 const rowStart = i - i % columns;
                 return 12 / Math.min(columns, boxes.length - rowStart);
             });
-            if (boxes.every((box, i) => box.width === spans[i])) return;
+            if (boxes.every((box, i) => box.x === undefined && box.width === spans[i])) return;
             remember();
             boxes.forEach((box, i) => {
+                delete box.x;
+                delete box.y;
                 box.width = spans[i];
                 setSize(box);
             });
-            width.value = selected.width;
+            geometry.mount(grid, boxes);
+            select(selected);
             changed();
+            node().scrollIntoView({ block: "nearest", inline: "nearest" });
         }
 
         function showImports(open) {
@@ -342,21 +385,36 @@
             remember();
             const replace = !duplicate && box.type === "code" && boxes.length === 1 &&
                 selected.type === "text" && !selected.text;
-            const at = replace ? 0 : current() + 1;
-            if (!duplicate) {
-                // Fit a new box into the remaining columns if there's room for one.
-                let used = 0;
-                for (const item of boxes.slice(0, at)) used = (used + item.width > 12 ? 0 : used) + item.width;
-                box.width = used <= 9 ? Math.min(12 - used, selected.width) : selected.width;
+            if (replace) {
+                box.width = selected.width;
+                if (selected.x !== undefined) Object.assign(box, { x: selected.x, y: selected.y });
+                boxes[0] = box;
+            } else {
+                // Keep existing boxes in place, even when a blank draft box
+                // occupies space that will be empty on the published page.
+                const positions = geometry.measure(grid);
+                pin(positions);
+                const start = positions[current()];
+                const next = start.x + selected.width;
+                const beside = next + box.width <= 12;
+                box.x = beside ? next : Math.min(start.x, 12 - box.width);
+                box.y = beside ? start.y : start.y + start.height;
+                for (const [i, other] of positions.entries()) {
+                    if (box.x < other.x + boxes[i].width && other.x < box.x + box.width &&
+                        box.y < other.y + other.height && other.y < box.y + start.height) {
+                        box.y = other.y + other.height;
+                    }
+                }
+                boxes.push(box);
+                boxes.sort(geometry.byPosition);
             }
-            boxes.splice(at, replace ? 1 : 0, box);
-            draw(at);
+            draw(boxes.indexOf(box));
             changed();
             focus();
         }
 
         function addCode(language = "text", text = "") {
-            add({ type: "code", language, text, width: 12 });
+            add({ type: "code", language, text, width: 6 });
         }
 
         function remove() {
@@ -393,7 +451,8 @@
             if (active) {
                 format.renderBlocks(preview, boxes.filter(box => box.text.trim()), "No rules have been added yet.");
                 preview.scrollTop = 0;
-            } else preview.replaceChildren();
+                preview.scrollLeft = 0;
+            } else format.clear(preview);
         }
 
         function load(info, keep = false) {
@@ -455,8 +514,9 @@
         redo.addEventListener("click", () => restore(future, history));
         find("[data-rule-add-text]").addEventListener("click", () => add(emptyText()));
         find("[data-rule-block]").addEventListener("click", () => addCode());
-        find("[data-rule-up]").addEventListener("click", () => move(current(), current() - 1));
-        find("[data-rule-down]").addEventListener("click", () => move(current(), current() + 1));
+        for (const direction of ["up", "down", "left", "right"]) {
+            find("[data-rule-" + direction + "]").addEventListener("click", () => nudge(direction));
+        }
         find("[data-rule-duplicate]").addEventListener("click", () => add({ ...selected }, true));
         find("[data-rule-remove]").addEventListener("click", remove);
         width.addEventListener("change", () => resize(current(), Number(width.value)));
@@ -512,7 +572,13 @@
         return {
             load, dirty, sync, focus,
             value: () => state.blocks,
-            destroy() { revision++; drag.destroy(); sizing?.disconnect(); }
+            destroy() {
+                revision++;
+                drag.destroy();
+                sizing?.disconnect();
+                geometry.release(grid);
+                format.clear(preview);
+            }
         };
     }
     window.omexiServerRules = Object.freeze({ mount });

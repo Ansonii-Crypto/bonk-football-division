@@ -31,6 +31,31 @@ test("blank draft boxes are ignored without trimming nonempty text or code", () 
     assert.deepEqual(validate([textBox(""), codeBox(" ")]), { issue: "", blocks: [], textLength: 0, rules: "" });
 });
 
+test("canvas positions survive validation and preserve the reading order for older clients", () => {
+    const origin = { ...textBox("First"), width: 3, x: 0, y: 0 };
+    const right = { ...codeBox("  pass", "python"), width: 5, x: 7, y: 65535 };
+    const auto = textBox("Last");
+    const boxes = [right, origin, auto];
+    const result = validate(boxes);
+    assert.equal(result.issue, "");
+    assert.deepEqual(result.blocks, boxes);
+    assert.equal(result.rules, serialize([codeBox("  pass", "python"), textBox("First"), auto]));
+    assert.deepEqual(validate([{ ...origin, text: "" }, right]).blocks, [right]);
+});
+
+test("canvas positions require both integer coordinates and must fit the box width", () => {
+    const box = { ...textBox("Hello"), width: 6 };
+    for (const point of [
+        { x: 0 }, { y: 0 }, { x: 0, y: undefined }, { x: null, y: 0 }, { x: "0", y: 0 },
+        { x: -1, y: 0 }, { x: 0, y: -1 }, { x: 0.5, y: 0 }, { x: 0, y: 0.5 },
+        { x: 7, y: 0 }, { x: 0, y: 65536 }, { x: 0, y: 0, extra: 1 }
+    ]) {
+        const result = validate([box, { ...box, ...point }]);
+        assert.ok(result.issue, JSON.stringify(point));
+        assert.deepEqual(result.blocks, []);
+    }
+});
+
 test("layouts preserve legacy documents at both limits and enforce each budget", () => {
     const fences = ["js", "py", "", "css"].map(lang => "\n```" + lang + "\n" + "x".repeat(8000) + "\n```").join("");
     const legacy = "y".repeat(format.maxLength - fences.length) + fences;
