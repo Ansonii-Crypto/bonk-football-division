@@ -91,6 +91,7 @@
         if (box.type === "code") return codeBox(box);
         const text = textBox(box.text);
         text.style.textAlign = box.align;
+        text.dataset.ruleTextAlign = box.align;
         return text;
     }
 
@@ -112,7 +113,10 @@
             cell.querySelector(".rule-content").append(face(box));
             grid.append(cell);
         }
-        target.append(grid);
+        const frame = document.createElement("div");
+        frame.className = "rule-canvas-frame";
+        frame.append(grid);
+        target.append(frame);
         window.omexiRuleCanvas.mount(grid, visible);
         target.scrollTo(...scroll);
     }

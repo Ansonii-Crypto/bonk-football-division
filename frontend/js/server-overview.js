@@ -117,6 +117,12 @@
         function setBackground(target, background) {
             target.toggleAttribute("data-custom-background", Boolean(background));
             backgrounds.apply(target, background);
+            if (target === rulesPage) {
+                const grid = background?.pattern === "grid" && Boolean(target.style.backgroundImage);
+                target.toggleAttribute("data-rule-grid-background", grid);
+                target.style.setProperty("--rule-grid-image", grid ? target.style.backgroundImage : "");
+                if (grid) target.style.backgroundImage = "";
+            }
         }
 
         function display(result) {

@@ -295,6 +295,16 @@
     background-image: none;
     background-color: var(--chat-history-background, #f8f2ec);
 }
+/* A chosen grid background follows the rule cells and scrolls with them. */
+.server-rules[data-rule-grid-background] .server-rules-copy {
+    min-height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+.server-rules[data-rule-grid-background] .rule-layout {
+    background-image: var(--rule-grid-image);
+    background-size: var(--rule-pitch) var(--rule-pitch);
+}
 .server-rules-copy.is-empty {
     padding: 30px 8px;
     text-align: center;
@@ -312,15 +322,22 @@
 
 /* The grid bounds are the outside edges of the first and last cells.
    Visual separation belongs inside the cell, outside its message surface. */
+.rule-canvas-frame {
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 480px;
+    min-height: 100%;
+}
 .rule-layout {
+    --rule-pitch: calc(100cqw / var(--rule-columns, 48));
     display: grid;
     direction: ltr;
     position: relative;
     align-content: start;
     grid-template-columns: repeat(var(--rule-columns, 48), minmax(0, 1fr));
-    grid-auto-rows: var(--rule-pitch, 16px);
+    grid-auto-rows: var(--rule-pitch);
     gap: 0;
-    min-width: 480px;
 }
 .rule-cell {
     position: relative;
@@ -347,8 +364,19 @@
     background-color: rgba(var(--message-group-surface-hover-rgb, 255, 246, 237), 1);
     box-shadow: inset 0 0 0 1px rgba(var(--message-group-surface-accent-rgb, 142, 91, 59), .2);
 }
-.rule-content { min-width: 0; }
-.rule-text { padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rule-content {
+    min-width: 0;
+    font: 400 .95rem/1.55 "Segoe UI", system-ui, sans-serif;
+}
+.rule-text {
+    box-sizing: border-box;
+    max-width: calc(var(--rule-span) * var(--rule-reference-pitch) - 4px);
+    padding: 10px 14px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.rule-text[data-rule-text-align="center"] { margin-inline: auto; }
+.rule-text[data-rule-text-align="right"] { margin-inline-start: auto; }
 :is(.server-rules-copy, .rule-preview) .rule-text strong { font-weight: 700; }
 .rule-text code {
     background: #70422612;

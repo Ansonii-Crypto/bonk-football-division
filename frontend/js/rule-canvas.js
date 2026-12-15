@@ -4,6 +4,10 @@
     const observers = new WeakMap();
     const byPosition = (a, b) => a.y - b.y || a.x - b.x;
     const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width;
+    // The previous editor reserved seven rows for a short box on its
+    // full-size canvas. Keep that footprint for already placed messages.
+    const minimumAutoRows = 7;
+    const referenceCellSize = 16;
     const pitch = grid => grid.getBoundingClientRect().width / window.omexiRuleLayout.columns;
 
     // Cell coordinates are the source of truth. Reading them back from pixels
@@ -27,14 +31,14 @@
         const size = pitch(grid);
         if (!size || grid.hasAttribute("data-moving")) return;
         const { columns } = window.omexiRuleLayout;
-        grid.style.setProperty("--rule-pitch", size + "px");
         const items = [];
         let left = 0, top = 0, bottom = 0;
         for (const [index, box] of boxes.entries()) {
             const card = grid.children[index];
             if (card.hidden) continue;
             const body = card.querySelector(".rule-content");
-            const height = box.height ?? Math.max(1, Math.ceil((body.getBoundingClientRect().height + 4) / size));
+            const contentRows = Math.ceil((body.getBoundingClientRect().height + 4) / Math.min(size, referenceCellSize));
+            const height = box.height ?? Math.max(minimumAutoRows, contentRows);
             if (left + box.width > columns) {
                 left = 0;
                 top = bottom;
@@ -93,6 +97,7 @@
     function mount(grid, boxes, priority = -1) {
         release(grid);
         grid.style.setProperty("--rule-columns", window.omexiRuleLayout.columns);
+        grid.style.setProperty("--rule-reference-pitch", referenceCellSize + "px");
         boxes.forEach((box, i) => {
             const card = grid.children[i];
             card.toggleAttribute("data-fixed-height", box.height !== undefined);

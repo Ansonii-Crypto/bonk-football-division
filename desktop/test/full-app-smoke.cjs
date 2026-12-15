@@ -322,7 +322,8 @@ async function run() {
     const box = grid.firstElementChild.getBoundingClientRect();
     return outer.width && Math.abs(box.right - outer.right) < 1 &&
       Math.abs(box.left - outer.left - outer.width / 2) < 1 &&
-      Math.abs(box.top - outer.top - outer.width * 2 / 48) < 1;
+      Math.abs(box.top - outer.top - outer.width * 2 / 48) < 1 &&
+      Math.abs(box.height - outer.width * 7 / 48) < 1;
   })()`);
   assert.ok(await onRight('.rule-grid'), 'move a single box to the right with space above');
   await click('[data-rule-preview]');
@@ -366,7 +367,7 @@ async function run() {
   await closeSettings();
   const published = () => evaluate(`document.querySelector('[data-server-rules-copy]').textContent === ${JSON.stringify(serverRules)}`);
   await until(published, 'updated rules reach open reader');
-  assert.ok(await onRight('[data-server-rules-copy] .rule-layout'), 'member-facing placement matches preview');
+  assert.ok(await onRight('[data-server-rules-copy] .rule-layout'), 'member-facing position and auto height use the same cells as preview');
   await click('[data-server-channel]');
   await until(() => evaluate("!!document.querySelector('[data-server-channel-action=rules]')?.getClientRects().length"), 'channel welcome');
   await click('[data-server-channel-action="rules"]');

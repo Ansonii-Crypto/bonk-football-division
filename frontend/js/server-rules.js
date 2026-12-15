@@ -66,7 +66,7 @@
                     </div>
                 </div>
                 <div class="rules-workspace" tabindex="0" aria-label="Rules canvas">
-                    <div class="rule-grid rule-layout"></div>
+                    <div class="rule-canvas-frame"><div class="rule-grid rule-layout"></div></div>
                     <p class="rule-preview-empty" hidden>No rules have been added yet.</p>
                 </div>
                 <p class="rule-tip"></p>
@@ -112,20 +112,6 @@
             move(index, x, y) { move(index, x, y); focusHere(); },
             resize(index, span, height) { resize(index, span, height); focusHere(); }
         });
-
-        // Older browsers need a fresh measurement when text wraps at a new width.
-        const sizing = CSS.supports("field-sizing: content") ? null : new ResizeObserver(entries => {
-            for (const { target } of entries) {
-                if (target.clientWidth === target.lastRuleWidth) continue;
-                target.lastRuleWidth = target.clientWidth;
-                fit(target);
-            }
-        });
-        function fit(input) {
-            if (!sizing || !input.clientWidth) return;
-            input.style.height = "auto";
-            input.style.height = input.scrollHeight + "px";
-        }
 
         function sync() {
             state = layout.validate(boxes);
@@ -252,9 +238,9 @@
             input.value = box.text;
             input.addEventListener("input", () => {
                 if (input.value === box.text) return;
-                fit(input);
                 remember(box);
                 box.text = input.value;
+                paintFace(box);
                 find("[data-rule-remove]").disabled = boxes.length === 1 && !box.text && !code;
                 changed();
             });
@@ -286,6 +272,7 @@
                 event.target.focus();
             });
             nodes.set(box, card);
+            paintFace(box);
             return card;
         }
 
@@ -301,10 +288,8 @@
                 setSize(box);
                 return card;
             });
-            sizing?.disconnect();
             grid.replaceChildren(...cards);
             paintCanvas();
-            if (sizing) for (const input of grid.querySelectorAll("textarea")) sizing.observe(input);
             select(boxes[index]);
         }
 
@@ -446,23 +431,22 @@
             focus();
         }
 
-        // Edit and preview share the same live grid, pointer handling and undo
-        // history. Only the contents of each box change between the two views.
+        // The same formatted content sets the box height in both modes.
+        // Editing controls sit over it and scroll within the box as needed.
+        function paintFace(box) {
+            const face = format.face(box);
+            const grip = box.type === "code" ? face.firstElementChild : face;
+            grip.dataset.ruleGrip = "";
+            grip.title = "Drag to move";
+            nodes.get(box).querySelector(".rule-face").replaceChildren(face);
+        }
+
         function paintCanvas() {
             let visible = 0;
             for (const box of boxes) {
                 const card = nodes.get(box);
                 card.hidden = previewing && !box.text.trim();
-                const content = card.querySelector(".rule-face");
-                if (card.hidden) continue;
-                visible++;
-                if (previewing) {
-                    const face = format.face(box);
-                    const grip = box.type === "code" ? face.firstElementChild : face;
-                    grip.dataset.ruleGrip = "";
-                    grip.title = "Drag to move";
-                    content.replaceChildren(face);
-                } else content.replaceChildren();
+                if (!card.hidden) visible++;
             }
             find(".rule-preview-empty").hidden = visible > 0;
             find(".rule-tools").hidden = !visible;
@@ -551,6 +535,7 @@
         language.addEventListener("change", () => {
             remember();
             selected.language = language.value;
+            paintFace(selected);
             const name = format.languages[language.value];
             node().querySelector("[data-rule-kind]").textContent = name;
             field().setAttribute("aria-label", name + " box " + (current() + 1));
@@ -570,7 +555,7 @@
                 if (selected.align === align) return;
                 remember();
                 selected.align = field().style.textAlign = align;
-                if (previewing) paintCanvas();
+                paintFace(selected);
                 select(selected);
                 changed();
                 focus();
@@ -604,9 +589,7 @@
             destroy() {
                 revision++;
                 drag.destroy();
-                sizing?.disconnect();
                 geometry.release(grid);
-
             }
         };
     }
