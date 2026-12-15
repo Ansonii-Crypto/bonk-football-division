@@ -279,6 +279,7 @@ test("conversations preserve history and replies while only senders can delete",
         const stranger = await socketFor(t, url, outsider);
         const getOverview = (cookie) => request(overview, { cookie });
         const configure = (cookie, data) => request(overview, { cookie, data, method: "PUT" });
+        const readRules = cookie => request(endpoint + "/rules", { cookie });
         const settings = { visible: ["members", "messages"], background: {
             pattern: "gradient", angle: 233, base: "#CCEEFF", accent: "#001122"
         } };
@@ -294,6 +295,11 @@ test("conversations preserve history and replies while only senders can delete",
         assert.equal((await create(owner, "#invalid")).status, 400);
         assert.equal((await create(owner, "a".repeat(49))).status, 400);
         assert.equal((await getOverview(outsider)).status, 404);
+        assert.equal((await readRules()).status, 401);
+        assert.equal((await readRules(outsider)).status, 404);
+        assert.deepEqual((await readRules(member)).body, { rules: "", background: null });
+        const rules = "Please keep bot commands in their own channel.\nManual review by moderators.";
+        assert.equal((await patch(endpoint + "/moderation", owner, { rules })).status, 200);
         assert.equal((await configure(outsider, settings)).status, 404);
         assert.equal((await configure(member, settings)).status, 403);
         assert.equal((await configure(owner, { ...settings, background: "url(image)" })).status, 400);
@@ -314,9 +320,17 @@ test("conversations preserve history and replies while only senders can delete",
         assert.ok(allStats.created_at > 0);
         assert.deepEqual(allStats, { members: 2, online: 2, channels: 2, messages: 1, created_at: allStats.created_at });
         const changed = await configure(owner, settings);
-        assert.deepEqual(changed.body, { settings, stats: allStats });
+        assert.deepEqual(changed.body, {
+            settings, stats: allStats,
+            personal: { members: 0, online: 0, channels: 0, messages: 0, created_at: allStats.created_at }
+        });
         await waitForMembers("server_overview_changed");
-        assert.deepEqual((await getOverview(member)).body, { settings, stats: { members: 2, messages: 1 } });
+        assert.deepEqual((await getOverview(member)).body, {
+            settings, stats: { members: 2, messages: 1 }, personal: { members: 0, messages: 1 }
+        });
+        for (const viewer of [owner, member]) {
+            assert.deepEqual((await readRules(viewer)).body, { rules, background: settings.background });
+        }
         const target = `${channels}/${channel.id}`;
         const invite = (await post(target + "/invites", owner)).body.invite_code;
         assert.equal((await remove(target, outsider)).status, 404);
@@ -332,8 +346,59 @@ test("conversations preserve history and replies while only senders can delete",
         otherWindow.subscribe(channel.channel_id);
         await otherWindow.waitFor((event, index) => index >= beforeResubscribe && event.type === "error" && event.message === "Forbidden");
         assert.equal((await getOverview(member)).body.stats.messages, 0);
+        assert.equal((await getOverview(member)).body.personal.messages, 0);
         assert.equal((await post(original, member, { body: "Still here" })).status, 200);
         assert.equal((await remove(endpoint, owner)).status, 200);
+    });
+
+    await t.test("personal overview counts current friends and posts in this server and uses the latest join", async (t) => {
+        const host = await register("StatsHost");
+        const viewer = await register("StatsViewer");
+        const peer = await register("StatsPeer");
+        const { server } = (await post("servers", host, { name: "Statistics" })).body;
+        const endpoint = "servers/" + server.id;
+        const overview = async () => (await request(endpoint + "/overview", { cookie: viewer })).body;
+        const join = cookie => post("servers/join", cookie, { invite_code: server.invite_code });
+        const leave = cookie => remove(endpoint + "/membership", cookie);
+        const send = async (cookie, channel) => {
+            const result = await post("channels/" + channel.channel_id + "/messages", cookie, { body: "Hello" });
+            assert.equal(result.status, 200);
+            return result.body.message.id;
+        };
+        // Both directions of a friendship, with one online friend, one offline
+        // friend, and one online non-friend on the same roster.
+        const { code } = (await post("me/friend-code", viewer)).body;
+        for (const friend of [host, peer]) assert.equal((await post("friends/code", friend, { code })).status, 201);
+        await socketFor(t, url, host);
+        for (const cookie of [viewer, peer, member]) assert.equal((await join(cookie)).status, 200);
+        const { channel } = (await post(endpoint + "/channels", host, { name: "More" })).body;
+        await send(viewer, server.channel);
+        await send(viewer, server.channel);
+        await send(host, channel);
+        const last = await send(viewer, channel);
+        const other = (await post("servers", viewer, { name: "Elsewhere" })).body.server;
+        await send(viewer, other.channel);
+        const dm = (await post("channels/dm", viewer, { username: "StatsPeer" })).body.channel;
+        await send(viewer, { channel_id: dm.id });
+
+        const { stats, personal } = await overview();
+        assert.deepEqual(stats, { members: 4, online: 3, channels: 2, messages: 4, created_at: stats.created_at });
+        assert.ok(personal.created_at >= stats.created_at && personal.created_at <= Date.now());
+        assert.deepEqual(personal, { members: 2, online: 1, channels: 2, messages: 3, created_at: personal.created_at });
+        assert.equal((await remove("channels/" + channel.channel_id + "/messages/" + last, viewer)).status, 200);
+        await socketFor(t, url, peer);
+        assert.equal((await overview()).personal.online, 2);
+        assert.equal((await leave(peer)).status, 200);
+        assert.equal((await join(viewer)).status, 200);
+        assert.deepEqual((await overview()).personal, {
+            members: 1, online: 1, channels: 1, messages: 2, created_at: personal.created_at
+        });
+        assert.equal((await leave(viewer)).status, 200);
+        assert.equal((await request(endpoint + "/overview", { cookie: viewer })).status, 404);
+        assert.equal((await request(endpoint + "/rules", { cookie: viewer })).status, 404);
+        assert.equal((await join(viewer)).status, 200);
+        assert.ok((await overview()).personal.created_at > personal.created_at);
+        assert.equal((await remove(endpoint, host)).status, 200);
     });
 
     await t.test("friend request changes notify only the accounts involved", async (t) => {

@@ -193,6 +193,12 @@
     overflow: auto;
 }
 
+.server-overview-stack {
+    width: min(100%, 648px);
+    min-width: 0;
+    margin: auto;
+}
+
 .server-overview-card {
     width: min(100%, 648px);
     margin: auto;
@@ -242,6 +248,53 @@
     font-variant-numeric: tabular-nums;
 }
 
+.server-overview [data-overview-stat][tabindex] {
+    cursor: help;
+    transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+.server-overview [data-overview-stat][tabindex]:focus-visible {
+    outline: 2px solid #a8522f;
+    outline-offset: 2px;
+}
+.server-overview-stats [data-inspected] {
+    background: #f8e6d9;
+    box-shadow: inset 0 0 0 1px #d1916a80;
+}
+.server-overview-identity [data-overview-stat] { width: fit-content; border-radius: 4px; }
+.server-overview-identity [data-inspected] { color: #943d1b; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+.server-stat-bar {
+    display: grid;
+    margin-top: 10px;
+    padding: 12px 15px;
+    background: #fff9f3;
+    color: #804021;
+    font: 600 .875rem/1.45 "Segoe UI", system-ui, sans-serif;
+    text-align: center;
+    border: 1px solid #e6c9b4;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px #4720070f;
+    pointer-events: none;
+    opacity: 0;
+}
+.server-stat-bar:empty { display: none; }
+.server-stat-bar:has(.is-current) { opacity: 1; }
+.server-stat-bar > span { grid-area: 1 / 1; visibility: hidden; overflow-wrap: anywhere; }
+.server-stat-bar > .is-current { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+    .server-stat-bar { transition: opacity 140ms ease, transform 140ms ease; }
+    .server-stat-bar:not(:has(.is-current)) { transform: translateY(-4px); }
+}
+.server-rules-copy:not(:empty) {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid #eddfd4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 400 .95rem/1.65 "Segoe UI", system-ui, sans-serif;
+    user-select: text;
+}
+.server-rules-copy.is-empty, [data-server-rules-status] { color: #766254; }
 .server-overview-empty { margin-top: 20px; padding-top: 18px; border-top: 1px solid #eddfd4; }
 .server-overview-empty h3 { margin: 0 0 6px; font-size: 1rem; }
 .server-overview-empty button { margin-top: 14px; }

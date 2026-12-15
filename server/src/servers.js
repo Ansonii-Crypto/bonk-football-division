@@ -198,24 +198,48 @@ function serverUpdate(serverId, userId, permission, operation) {
 }
 
 async function serverOverview(read, serverId, userId, onlineUserIds) {
+    // Count the viewer's friends and posts independently. Joining either to the
+    // entire roster would multiply rows, and each hover can use this one snapshot.
     const row = await read(`
+        WITH online_users(user_id) AS (
+            SELECT value FROM json_each(?3) UNION ALL SELECT ?2
+        ), friends_of_viewer(user_id) AS (
+            SELECT user_two_id FROM friends WHERE user_one_id = ?2
+            UNION ALL SELECT user_one_id FROM friends WHERE user_two_id = ?2
+        ), friend_counts AS (
+            SELECT COUNT(*) AS personal_members,
+                   COUNT(*) FILTER (WHERE f.user_id IN online_users) AS personal_online
+            FROM friends_of_viewer f
+            WHERE EXISTS (SELECT 1 FROM server_members sm WHERE sm.server_id = ?1 AND sm.user_id = f.user_id)
+        ), server_chats AS MATERIALIZED (
+            SELECT c.id FROM server_channels sc JOIN channels c ON c.server_channel_id = sc.id
+            WHERE sc.server_id = ?1
+        ), viewer_posts AS (
+            SELECT COUNT(*) AS personal_messages, COUNT(DISTINCT channel_id) AS personal_channels
+            FROM messages WHERE user_id = ?2 AND channel_id IN server_chats
+        )
         SELECT servers.owner_user_id, servers.created_at, servers.overview_settings,
+            viewer.joined_at AS personal_created_at,
+            friend_counts.personal_members, friend_counts.personal_online,
+            viewer_posts.personal_messages, viewer_posts.personal_channels,
             (SELECT COUNT(*) FROM server_members WHERE server_id = ?1) AS members,
             (SELECT COUNT(*) FROM server_members WHERE server_id = ?1
-                AND (user_id = ?2 OR user_id IN (SELECT value FROM json_each(?3)))) AS online,
-            (SELECT COUNT(*) FROM server_channels WHERE server_id = ?1) AS channels,
-            (SELECT COUNT(*) FROM server_channels sc
-                JOIN channels c ON c.server_channel_id = sc.id
-                JOIN messages m ON m.channel_id = c.id
-                WHERE sc.server_id = ?1) AS messages
+                AND user_id IN online_users) AS online,
+            (SELECT COUNT(*) FROM server_chats) AS channels,
+            (SELECT COUNT(*) FROM messages WHERE channel_id IN server_chats) AS messages
         FROM servers JOIN server_members viewer ON viewer.server_id = servers.id
+        CROSS JOIN friend_counts CROSS JOIN viewer_posts
         WHERE servers.id = ?1 AND viewer.user_id = ?2
     `, [serverId, userId, JSON.stringify(onlineUserIds())]);
     if (!row) return null;
     const settings = overviewSettings(JSON.parse(row.overview_settings)) || { visible: statNames, background: null };
     // The owner needs all counters to preview changes before saving.
     const fields = row.owner_user_id === userId ? statNames : settings.visible;
-    return { settings, stats: Object.fromEntries(fields.map((field) => [field, row[field]])) };
+    return {
+        settings,
+        stats: Object.fromEntries(fields.map(field => [field, row[field]])),
+        personal: Object.fromEntries(fields.map(field => [field, row["personal_" + field]]))
+    };
 }
 
 function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerProfileImage, isUserOnline, onlineUserIds }) {
@@ -403,6 +427,18 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         return res.json({ ok: true });
     });
 
+    app.get("/api/servers/:id/rules", requireAuth, async (req, res) => {
+        const row = await get(`
+            SELECT s.overview_settings, r.rules FROM servers s
+            JOIN server_members m ON m.server_id = s.id
+            LEFT JOIN server_rules r ON r.server_id = s.id
+            WHERE s.id = ? AND m.user_id = ?
+        `, [req.params.id, req.user.id]);
+        if (!row) return res.status(404).json({ error: "Server not found." });
+        const background = overviewSettings(JSON.parse(row.overview_settings))?.background ?? null;
+        return res.set("Cache-Control", "private, no-store").json({ rules: row.rules ?? "", background });
+    });
+
     app.get("/api/servers/:id/overview", requireAuth, async (req, res) => {
         const overview = await serverOverview(get, req.params.id, req.user.id, onlineUserIds);
         if (!overview) return res.status(404).json({ error: "Server not found." });
@@ -420,7 +456,7 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         });
         if (result.error) return res.status(result.status).json({ error: result.error });
         await notifyServerChange({ type: "server_overview_changed", serverId });
-        return res.json(result);
+        return res.set("Cache-Control", "private, no-store").json(result);
     });
 
     app.post("/api/servers/:serverId/channels/:channelId/invites", requireAuth, async (req, res) => {

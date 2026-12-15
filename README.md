@@ -77,11 +77,11 @@ The saved text uses `<@userID>` for a ping and `<!@userID>` for a silent mention
 
 Owners can switch to **Roles** inside group or server settings. Tabs keep drafts while the panel stays open. A dot marks each section with unsaved edits. Use the save controls in that section, or close settings and choose **Discard & close** to drop all pending edits.
 
-Every member automatically has **Everyone** at priority 0. Its permissions are editable. Its name and priority are permanent. Use **New role** to choose a name and an unused priority from 1 to 255. Higher numbers appear first. Each group and server has its own 256 slots, including Everyone.
+Every member automatically has **Everyone** at priority 0. Its permissions are editable. Its name and priority are permanent. **New role** picks the lowest free priority from 1 to 255, including gaps in unsaved edits. You can change the number, and both role lists immediately sort from highest to lowest. Each group and server has its own 256 slots, including Everyone.
 
 Switch between roles to edit several at once. Dots mark unsaved drafts, including new roles. You can swap priorities as long as they are unique when you finish. **Save changes** applies all drafts together. **Discard all** resets them. **Remove draft** drops only the selected new role. Closing the editor asks before discarding pending edits.
 
-Choose a solid colour or a two-colour gradient with an angle from 0° to 359°. Both colours must be opaque. You can also pick one of 12 icons. Member lists show a badge for the highest-priority role with a colour or icon, falling back to Everyone if it has a style. A badge does not affect permissions.
+Choose a solid colour or a two-colour gradient with an angle from 0° to 359°. Both colours must be opaque. Open **Role icon** to pick one of 12 icons or clear the current one. The closed picker shows your selection. Member lists show a badge for the highest-priority role with a colour or icon, falling back to Everyone if it has a style. A badge does not affect permissions.
 
 | Switch | Effect |
 | --- | --- |
@@ -95,7 +95,7 @@ Roles can control reading, sending, replying, attaching code, pinging members, e
 
 ## Server rules and moderation
 
-Select **Rules** beside **Overview** in the channel list or **Server rules** at the beginning of a channel. The owner can publish up to 4,000 characters of plain text there. The settings gear opens the same panel with the sections your role can access. Each server sets its own rules. No action here affects another server, a group or a direct message.
+Select **Rules** beside **Overview** in the channel list or **Server rules** at the beginning of a channel. Everyone sees the same read-only page. The owner can publish up to 4,000 characters of plain text in **Server settings → Rules**. The page updates when the owner saves. Each server sets its own rules. No action here affects another server, a group or a direct message.
 
 To delegate, go to **Server settings → Roles → Member moderation**. Each of the five permissions starts off. Grant only the ones you want, save the role, then assign it to members. The owner always has access. A moderator needs the relevant permission and a higher role priority than the member they act on. Nobody can moderate the owner.
 
@@ -117,7 +117,9 @@ Warnings and timeout reasons are visible to the recipient and people with access
 
 Owners and members with the corresponding permission can use **+** beside **Text channels** to add a channel. Right-click a channel or open its **…** menu to delete it. Confirming deletion permanently removes its messages and invalidates its invites.
 
-Every server has a permanent **Overview**. It opens when there are no channels left. The server owner can use the settings gear beside the server name to choose which statistics members see and customise the background.
+Every server has a permanent **Overview**. It opens when there are no channels left. The server owner can use the settings gear beside the server name to choose which statistics members see and customise the background shared by Overview and Rules.
+
+Hover, focus or tap a statistic to see your own activity. **Members** counts your friends in this server, and **Online** counts how many of those friends are online. **Messages** counts your remaining messages and **Channels** counts the channels containing at least one of them. The server creation date shows when you most recently joined. Use the refresh button for a new snapshot.
 
 ## Groups and card appearance
 

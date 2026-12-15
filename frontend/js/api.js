@@ -120,6 +120,7 @@ const api = {
     deleteServerChannel: (serverId, channelId) => apiFetch(
         `/api/servers/${encodeURIComponent(serverId)}/channels/${encodeURIComponent(channelId)}`, { method: "DELETE" }
     ),
+    getServerRules: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/rules`, { cache: "no-store" }),
     getServerOverview: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/overview`, { cache: "no-store" }),
     updateServerOverview: (serverId, settings) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/overview`, {
         method: "PUT", body: JSON.stringify(settings)

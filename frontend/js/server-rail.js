@@ -112,6 +112,7 @@
     let channelRevision = 0;
     let channels = [];
     let selectedChannel = null;
+    let selectedInfo = null;
     let channelsCollapsed = false;
     let memberCursor = null;
     let selectedMember = null;
@@ -219,11 +220,14 @@
                     if (server.id !== selectedServer?.id) showServer(server);
                     void overview.openSettings();
                 }),
-                [staff(server) ? "moderation" : "server-rules"]: () => {
+                "server-rules": () => {
                     if (server.id !== selectedServer?.id) showServer(server);
-                    const page = memberActions.some(permits) ? "members" : permits("view_mod_log") ? "log" : "rules";
-                    overview.openSettings(page, trigger);
+                    selectChannel(null, "rules");
                 },
+                moderation: staff(server) && (() => {
+                    if (server.id !== selectedServer?.id) showServer(server);
+                    overview.openSettings(memberActions.some(permits) ? "members" : "log", trigger);
+                }),
                 "copy-server-id": () => window.omexiContextMenu.copy(server.id),
                 [server.is_owner ? "delete-server" : "leave-server"]: () => leaveOrDeleteServer(server, trigger)
             }
@@ -271,18 +275,22 @@
         navigate("server");
     }
 
-    function selectChannel(channel) {
-        const heading = channel ? "#" + channel.name : "Server overview";
+    function selectChannel(channel, info = "overview") {
+        const previousInfo = selectedInfo;
+        selectedInfo = selectedServer && !channel ? info : null;
+        const heading = channel ? "#" + channel.name : selectedInfo === "rules" ? "Server rules" : "Server overview";
         channelHeading.textContent = heading;
         channelHeading.title = heading;
         overviewLink.hidden = !selectedServer;
         syncRulesLink();
-        if (selectedServer && !channel) overviewLink.setAttribute("aria-current", "page");
-        else overviewLink.removeAttribute("aria-current");
+        for (const [name, button] of [["overview", overviewLink], ["rules", rulesLink]]) {
+            if (name === selectedInfo) button.setAttribute("aria-current", "page");
+            else button.removeAttribute("aria-current");
+        }
         for (const button of createButtons) button.hidden = !permits("create_channels");
-        overview.sync(selectedServer, !channel, channels.length);
+        overview.sync(selectedServer, selectedInfo, channels.length);
+        if (previousInfo !== selectedInfo || selectedChannel?.channel_id !== channel?.channel_id) closeMemberProfile();
         if (selectedChannel?.channel_id === channel?.channel_id) return;
-        closeMemberProfile();
         selectedChannel = channel;
         for (const button of channelList.querySelectorAll("[data-server-channel]")) {
             if (button.dataset.serverChannel === String(channel?.id)) button.setAttribute("aria-current", "page");
@@ -354,7 +362,8 @@
             row.append(actions);
             return row;
         }));
-        selectChannel(activeChannel);
+        // The channel list can change under a reader, including on reconnect.
+        selectChannel(activeChannel, selectedInfo || "overview");
         if (focusedId) (channelList.querySelector('[data-server-channel="' + focusedId + '"]') || channelHeading).focus({ preventScroll: true });
     }
 
@@ -553,7 +562,7 @@
         window.omexiProfileSurfaces.paint(memberProfile, "compact_profile", memberSurfaces.get(trigger), { userId: profileId });
         memberProfile.hidden = false;
         window.omexiMemberProfilePosition.attach(memberProfile, trigger,
-            details.querySelector(".dm-thread") || details.querySelector("[data-server-overview]"));
+            details.querySelector(".dm-thread, .server-overview:not([hidden])"));
         memberProfileExpand.focus({ preventScroll: true });
 
         const request = new AbortController();
@@ -670,6 +679,7 @@
         setChannelPaneAvailable(true);
         clearMembers();
         enterWorkspace();
+        if (previousServerId !== server.id) selectedInfo = null;
         if (previousServerId !== server.id || invitedChannel) {
             let entries = previousServerId === server.id ? channels : [server.channel];
             if (invitedChannel && !entries.some((channel) => channel?.id === invitedChannel.id)) {
@@ -842,17 +852,16 @@
         }
     });
     overviewLink.addEventListener("click", () => selectChannel(null));
-    rulesLink.addEventListener("click", () => {
-        if (selectedServer) overview.openSettings("rules", rulesLink);
-    });
+    rulesLink.addEventListener("click", () => selectChannel(null, "rules"));
     window.addEventListener("omexi:server-moderation-changed", ({ detail }) => {
         if (detail.serverId !== selectedServer?.id) return;
         if (detail.personal) void notices.refresh();
+        if (detail.rules && selectedInfo === "rules") void overview.refresh();
         if (detail.roster) {
             closeMemberProfile();
             clearMembers();
             void loadMembers();
-            void overview.refresh();
+            if (selectedInfo === "overview") void overview.refresh();
         }
         overview.refreshModeration(detail.serverId);
     });

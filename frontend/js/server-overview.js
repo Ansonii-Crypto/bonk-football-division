@@ -1,12 +1,71 @@
 (() => {
     "use strict";
 
+    const dateLabel = timestamp => new Date(timestamp).toLocaleDateString([], {
+        day: "numeric", month: "long", year: "numeric"
+    });
+    const personalLabel = {
+        members: n => `You’re friends with ${n.toLocaleString()} ${n === 1 ? "member" : "members"}.`,
+        online: n => n === 1 ? "1 of your friends is online." : `${n.toLocaleString()} of your friends are online.`,
+        channels: n => `You’ve posted in ${n.toLocaleString()} ${n === 1 ? "channel" : "channels"}.`,
+        messages: n => `You’ve sent ${n.toLocaleString()} ${n === 1 ? "message" : "messages"}.`,
+        created_at: timestamp => `You joined on ${dateLabel(timestamp)}.`
+    };
+
+    // Each line occupies the same grid cell. Even a wrapped date at small widths
+    // cannot shift the card away from the pointer as the line appears.
+    function connectStats(content, bar, personal) {
+        bar.replaceChildren();
+        let current;
+        function show(stat, line) {
+            current?.removeAttribute("data-inspected");
+            bar.querySelector(".is-current")?.classList.remove("is-current");
+            current = stat;
+            stat?.setAttribute("data-inspected", "");
+            line?.classList.add("is-current");
+        }
+        for (const stat of content.querySelectorAll("[data-overview-stat]")) {
+            const key = stat.dataset.overviewStat;
+            if (!Number.isFinite(personal?.[key])) continue;
+            const line = document.createElement("span");
+            line.id = "server-personal-" + key;
+            line.textContent = personalLabel[key](personal[key]);
+            bar.append(line);
+            stat.tabIndex = 0;
+            stat.setAttribute("aria-describedby", line.id);
+            stat.addEventListener("focus", () => show(stat, line));
+            stat.addEventListener("pointerenter", () => show(stat, line));
+            stat.addEventListener("pointerleave", event => {
+                if (event.pointerType === "touch" || current !== stat) return;
+                const focused = content.querySelector("[data-overview-stat]:focus-visible");
+                if (focused) show(focused, document.getElementById(focused.getAttribute("aria-describedby")));
+                else show();
+            });
+            stat.addEventListener("blur", () => { if (current === stat) show(); });
+            stat.addEventListener("click", () => {
+                stat.focus({ preventScroll: true });
+                show(stat, line);
+            });
+            stat.addEventListener("keydown", event => {
+                if (event.key === "Escape") show();
+                else if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    show(stat, line);
+                }
+            });
+        }
+    }
+
     function mount({ workspace, paintIcon }) {
         const api = window.omexiApi;
         const backgrounds = window.omexiGroupChatBackground;
         const template = document.getElementById("server-overview-content");
         const page = workspace.querySelector("[data-server-overview]");
         const status = page.querySelector("[data-server-overview-status]");
+        const statBar = page.querySelector("[data-server-stat-bar]");
+        const rulesPage = workspace.querySelector("[data-server-rules]");
+        const rulesCopy = rulesPage.querySelector("[data-server-rules-copy]");
+        const rulesStatus = rulesPage.querySelector("[data-server-rules-status]");
         const content = page.querySelector("[data-server-overview-content]");
         const refreshButton = workspace.querySelector("[data-server-overview-refresh]");
         const empty = page.querySelector("[data-server-overview-empty]");
@@ -46,7 +105,7 @@
                     const date = new Date(value);
                     const time = element.querySelector("time");
                     time.dateTime = date.toISOString();
-                    time.textContent = date.toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" });
+                    time.textContent = dateLabel(value);
                 } else {
                     element.querySelector("dd").textContent = value.toLocaleString();
                 }
@@ -54,23 +113,41 @@
             target.replaceChildren(card);
         }
 
+        function setBackground(target, background) {
+            target.toggleAttribute("data-custom-background", Boolean(background));
+            backgrounds.apply(target, background);
+        }
+
         function display(result) {
             paint(content, result);
-            page.toggleAttribute("data-custom-background", Boolean(result.settings.background));
-            backgrounds.apply(page, result.settings.background);
+            connectStats(content, statBar, result.personal);
+            setBackground(page, result.settings.background);
             status.textContent = "";
         }
 
+        function displayRules(result) {
+            rulesCopy.textContent = result.rules || "The owner hasn’t published any rules yet.";
+            rulesCopy.classList.toggle("is-empty", !result.rules);
+            setBackground(rulesPage, result.background);
+            rulesStatus.textContent = "";
+        }
+
         async function refresh() {
-            if (page.hidden || !server) return;
+            if (!server || (page.hidden && rulesPage.hidden)) return;
+            const reading = !rulesPage.hidden;
+            const message = reading ? rulesStatus : status;
             const revision = ++pageRevision;
             refreshButton.disabled = true;
-            if (!content.firstChild) status.textContent = "Loading statistics…";
+            if (reading ? !rulesCopy.textContent : !content.firstChild) {
+                message.textContent = reading ? "Loading rules…" : "Loading statistics…";
+            }
             try {
-                const result = await api.getServerOverview(server.id);
-                if (revision === pageRevision) display(result);
+                const result = await (reading ? api.getServerRules(server.id) : api.getServerOverview(server.id));
+                if (revision !== pageRevision) return;
+                if (reading) displayRules(result);
+                else display(result);
             } catch (error) {
-                if (revision === pageRevision) status.textContent = error.message || "Could not load statistics. Try refreshing.";
+                if (revision === pageRevision) message.textContent = error.message || "Could not load this page. Try refreshing.";
             } finally {
                 if (revision === pageRevision) refreshButton.disabled = false;
             }
@@ -112,9 +189,9 @@
         }
 
         function syncTabs() {
-            const sections = window.omexiServerModeration.pages(server);
+            const sections = window.omexiServerModeration.pages(server).filter(id => server.is_owner || id !== "rules");
             if (server.is_owner) sections.unshift("overview", "roles");
-            const name = server.is_owner ? "Server settings" : sections.length > 1 ? "Server moderation" : "Server rules";
+            const name = server.is_owner ? "Server settings" : "Server moderation";
             title.textContent = name;
             closeButton.setAttribute("aria-label", "Close " + name.toLowerCase());
             tabs.showTabs(sections);
@@ -123,41 +200,56 @@
 
         function openSettings(id = "overview", trigger = document.activeElement, userId) {
             if (!server || dialog.open) return;
-            opener = trigger;
             const sections = syncTabs();
-            tabs.select(sections.includes(id) ? id : "rules", userId);
+            if (!sections.length) return;
+            opener = trigger;
+            tabs.select(sections.includes(id) ? id : sections[0], userId);
             dialog.showModal();
             dialog.querySelector('[role="tab"][aria-selected="true"]:not([hidden])')?.focus({ preventScroll: true });
         }
 
         function refreshModeration(serverId) {
             if (!dialog.open || server?.id !== serverId) return;
-            if (!syncTabs().includes(activeTab)) tabs.select("rules");
+            const sections = syncTabs();
+            if (!sections.length) closeSettings();
+            else if (!sections.includes(activeTab)) tabs.select(sections[0]);
             else void moderation?.refresh();
         }
 
-        // Overview is a permanent page. It has no channel ID, chat history or invite.
-        function sync(next, active, count) {
+        // Both permanent pages use the chat area without subscribing to a channel.
+        function sync(next, section, count) {
             const changed = next?.id !== server?.id;
-            const show = Boolean(next && active);
-            const opened = show && (changed || page.hidden);
+            const active = section === "rules" ? rulesPage : section === "overview" ? page : null;
+            const opened = active && (changed || active.hidden);
             if (changed) {
                 if (dialog.open) closeSettings();
                 content.replaceChildren();
-                page.removeAttribute("data-custom-background");
-                backgrounds.apply(page, null);
+                statBar.replaceChildren();
+                rulesCopy.textContent = rulesStatus.textContent = status.textContent = "";
+                setBackground(page, null);
+                setBackground(rulesPage, null);
             }
             server = next;
-            page.hidden = refreshButton.hidden = !show;
+            page.hidden = active !== page;
+            rulesPage.hidden = active !== rulesPage;
+            refreshButton.hidden = !active;
             empty.hidden = count > 0;
-            if (!show) {
+            if (!active) {
                 pageRevision++;
                 return;
             }
-            empty.querySelector("[data-server-empty-copy]").textContent = server.is_owner || server.permissions?.create_channels
-                ? "Create a channel to start a conversation with your members."
-                : "New channels will appear in the sidebar when they’re created.";
-            if (opened) page.scrollTop = 0;
+            refreshButton.title = section === "rules" ? "Refresh rules" : "Refresh statistics";
+            refreshButton.setAttribute("aria-label", refreshButton.title);
+            if (opened) active.scrollTop = 0;
+            if (active === rulesPage) {
+                if (!opened) return;
+                paintIcon(rulesPage.querySelector("[data-rules-icon]"), server.name, server.icon_url);
+                rulesPage.querySelector("[data-rules-name]").textContent = server.name;
+            } else {
+                empty.querySelector("[data-server-empty-copy]").textContent = server.is_owner || server.permissions?.create_channels
+                    ? "Create a channel to start a conversation with your members."
+                    : "New channels will appear in the sidebar when they’re created.";
+            }
             void refresh();
         }
 
@@ -232,9 +324,12 @@
             try {
                 const result = await api.updateServerOverview(server.id, settings);
                 if (revision !== formRevision) return;
-                pageRevision++;
-                refreshButton.disabled = false;
-                display(result);
+                if (!page.hidden) {
+                    pageRevision++;
+                    refreshButton.disabled = false;
+                    display(result);
+                }
+                if (!rulesPage.hidden) setBackground(rulesPage, result.settings.background);
                 lock(false);
                 draft = result;
                 resetOverview();

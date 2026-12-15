@@ -111,16 +111,30 @@
 }
 
 .chat-code-editor-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
 }
 
 .chat-code-editor-heading h2 { margin: 0; color: #523e33; font: 650 14px "Segoe UI", system-ui, sans-serif; }
-.chat-code-editor-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.chat-code-language { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; color: #644d3e; font-size: 12px; }
+.chat-code-editor-tools {
+    container: code-tools / inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: flex-end;
+    gap: 6px;
+}
+.chat-code-language {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    color: #644d3e;
+    font-size: 12px;
+}
 .chat-code-language select {
     width: auto;
     max-width: min(116px, 100%);
@@ -174,6 +188,20 @@
     stroke: currentColor;
     stroke-width: 1.25;
     stroke-linecap: round;
+}
+
+/* Give the language picker a separate row before width and position split. */
+@container code-tools (max-width: 250px) {
+    .chat-code-language { flex-basis: 100%; }
+}
+
+@container code-tools (max-width: 140px) {
+    .chat-code-editor .chat-code-width-button { min-width: 42px; padding-inline: 3px; }
+    .chat-code-position button { width: 24px; }
+}
+
+@container composer (max-width: 180px) {
+    .chat-code-editor { left: 4px; width: calc(100% - 8px); padding-inline: 6px; }
 }
 
 .dm-input .chat-code-editor textarea {

@@ -365,6 +365,7 @@ test("empty servers survive startup and can receive a new first channel", { time
     const current = (await restarted.request(overview, { cookie: owner })).body;
     assert.deepEqual(current.settings, settings);
     assert.equal(current.stats.channels, 0);
+    assert.deepEqual(current.personal, { members: 0, online: 0, channels: 0, messages: 0, created_at: current.stats.created_at });
     assert.equal(current.stats.messages, 0);
     const create = (name) => restarted.request(endpoint, { cookie: owner, data: { name } });
     const attempts = await Promise.all([create(" New  Room "), create("new-room")]);
@@ -378,7 +379,7 @@ test("empty servers survive startup and can receive a new first channel", { time
     const join = (invite_code) => restarted.request("servers/join", { cookie: guest, data: { invite_code } });
     assert.equal((await join(server.invite_code)).status, 404);
     assert.deepEqual((await join(next.invite_code)).body.channel, next.channel);
-    assert.deepEqual((await restarted.request(overview, { cookie: guest })).body, { settings, stats: {} });
+    assert.deepEqual((await restarted.request(overview, { cookie: guest })).body, { settings, stats: {}, personal: {} });
 });
 
 test("server members may leave and rejoin, and owners may delete servers and their invites", { timeout: 30000 }, async (t) => {

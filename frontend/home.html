@@ -18,7 +18,7 @@
         </script>
         <link rel="stylesheet" href="css/main.css?v=9" />
         <link rel="stylesheet" href="css/chat-formatting.css?v=7" />
-        <link rel="stylesheet" href="css/chat-attachments.css?v=12" />
+        <link rel="stylesheet" href="css/chat-attachments.css?v=13" />
         <link rel="stylesheet" href="css/context-menu.css?v=3" />
         <link rel="stylesheet" href="css/group-cards.css?v=5" />
         <link rel="stylesheet" href="css/group-chat.css?v=8" />
@@ -31,12 +31,12 @@
         <link rel="stylesheet" href="css/account-security.css?v=1" />
         <link rel="stylesheet" href="css/colour-picker.css?v=2" />
         <link rel="stylesheet" href="css/server-rail.css?v=8" />
-        <link rel="stylesheet" href="css/server-chat.css?v=8" />
+        <link rel="stylesheet" href="css/server-chat.css?v=9" />
         <link rel="stylesheet" href="css/server-moderation.css?v=2" />
         <link rel="stylesheet" href="css/dm-settings.css?v=1" />
         <link rel="stylesheet" href="css/actions.css?v=1" />
         <link rel="stylesheet" href="css/mentions.css?v=1" />
-        <link rel="stylesheet" href="css/roles.css?v=3" />
+        <link rel="stylesheet" href="css/roles.css?v=4" />
         <link rel="stylesheet" href="css/chat-access.css?v=2" />
     </head>
     <body class="home-body" data-auth-pending>
@@ -1511,7 +1511,7 @@
                                     </header>
                                     <nav class="server-shortcuts" aria-label="Server information">
                                         <button type="button" data-server-overview-open aria-controls="server-overview" hidden>Overview</button>
-                                        <button type="button" data-server-rules-open aria-controls="server-settings-dialog" aria-haspopup="dialog" hidden>Rules</button>
+                                        <button type="button" data-server-rules-open aria-controls="server-rules" hidden>Rules</button>
                                     </nav>
                                     <div class="server-channels-heading">
                                         <h2 id="server-channels-title">Text channels</h2>
@@ -1592,16 +1592,32 @@
                                     <section class="server-notices" data-server-notices aria-live="polite" aria-label="Server notices" hidden></section>
                                     <div class="dm-chat server-chat" data-server-chat-host hidden></div>
                                     <section id="server-overview" class="server-overview" data-server-overview aria-label="Server overview" tabindex="0" hidden>
-                                        <div class="server-overview-card">
-                                            <div data-server-overview-content></div>
-                                            <p role="status" class="server-dialog-note" data-server-overview-status></p>
-                                            <div class="server-overview-empty" data-server-overview-empty hidden>
-                                                <h3>No text channels yet</h3>
-                                                <p class="server-dialog-note" data-server-empty-copy></p>
-                                                <button class="server-dialog-action server-dialog-action--primary" type="button"
-                                                    data-server-channel-create aria-haspopup="dialog" aria-controls="server-create-channel-dialog" hidden>Create channel</button>
+                                        <div class="server-overview-stack">
+                                            <div class="server-overview-card">
+                                                <div data-server-overview-content></div>
+                                                <p role="status" class="server-dialog-note" data-server-overview-status></p>
+                                                <div class="server-overview-empty" data-server-overview-empty hidden>
+                                                    <h3>No text channels yet</h3>
+                                                    <p class="server-dialog-note" data-server-empty-copy></p>
+                                                    <button class="server-dialog-action server-dialog-action--primary" type="button"
+                                                        data-server-channel-create aria-haspopup="dialog" aria-controls="server-create-channel-dialog" hidden>Create channel</button>
+                                                </div>
                                             </div>
+                                            <div class="server-stat-bar" data-server-stat-bar></div>
                                         </div>
+                                    </section>
+                                    <section id="server-rules" class="server-overview server-rules" data-server-rules aria-label="Server rules" tabindex="0" hidden>
+                                        <article class="server-overview-card">
+                                            <div class="server-overview-identity">
+                                                <span class="server-workspace-icon" data-rules-icon aria-hidden="true"></span>
+                                                <div>
+                                                    <h3 data-rules-name></h3>
+                                                    <p class="server-dialog-note">Server rules</p>
+                                                </div>
+                                            </div>
+                                            <div class="server-rules-copy" data-server-rules-copy dir="auto"></div>
+                                            <p role="status" class="server-dialog-note" data-server-rules-status></p>
+                                        </article>
                                     </section>
                                 </section>
                             </div>
@@ -1845,7 +1861,7 @@
         <script src="/vendor/prism.js?v=1.30.0" data-manual></script>
         <script src="/js/chat-attachments.js?v=9"></script>
         <script src="/js/mentions.js?v=2"></script>
-        <script src="/js/roles.js?v=4"></script>
+        <script src="/js/roles.js?v=5"></script>
         <script src="/js/group-cards.js?v=3"></script>
         <script src="/js/group-memberships.js?v=2"></script>
         <script src="/js/colour-picker.js?v=2"></script>
@@ -1861,11 +1877,11 @@
         <script src="/js/user-settings.js?v=11"></script>
         <script src="/js/chat-avatar.js?v=4"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
-        <script src="/js/api.js?v=18" defer></script>
-        <script src="/js/server-overview.js?v=3" defer></script>
+        <script src="/js/api.js?v=19" defer></script>
+        <script src="/js/server-overview.js?v=4" defer></script>
         <script src="/js/server-moderation.js?v=2" defer></script>
         <script src="/js/server-notices.js?v=1" defer></script>
-        <script src="/js/server-rail.js?v=14" defer></script>
+        <script src="/js/server-rail.js?v=15" defer></script>
         <script src="../js/main.js?v=12" defer></script>
         <script>
     const setHomeCount = (name, count) => {

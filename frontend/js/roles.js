@@ -51,6 +51,7 @@
         return 0.299 * r + 0.587 * g + 0.114 * b > 150;
     }
     const validAngle = value => Number.isInteger(value) && value >= 0 && value < 360;
+    const validPriority = value => Number.isInteger(value) && value >= 1 && value <= 255;
     const defaultAppearance = { icon: null, color: null, endColor: null, angle: 90 };
     let gradientId = 0;
     let editorId = 0;
@@ -123,13 +124,19 @@
                     </div>
                 </div>
             </div>
-            <h4 id="${prefix}-icons-title">Role icon</h4>
-            <div class="roles-icons" role="group" aria-labelledby="${prefix}-icons-title">
-                <button type="button" data-role-icon="" aria-label="No icon" title="No icon">${icon("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M5.6 5.6l12.8 12.8")}</button>
-                ${Object.entries(roleIcons).map(([key, path]) => {
-                    const label = key[0].toUpperCase() + key.slice(1);
-                    return `<button type="button" data-role-icon="${key}" aria-label="${label}" title="${label}">${icon(path)}</button>`;
-                }).join("")}
+            <div class="roles-icon-picker">
+                <button type="button" data-role-icon-toggle aria-expanded="false" aria-controls="${prefix}-icons">
+                    <span id="${prefix}-icons-title">Role icon</span>
+                    <span data-role-icon-current></span>
+                    ${icon("m6 9 6 6 6-6")}
+                </button>
+                <div class="roles-icons" data-role-icons id="${prefix}-icons" role="group" aria-labelledby="${prefix}-icons-title" hidden>
+                    <button type="button" data-role-icon="" aria-label="No icon" title="No icon">${icon("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M5.6 5.6l12.8 12.8")}</button>
+                    ${Object.entries(roleIcons).map(([key, path]) => {
+                        const label = key[0].toUpperCase() + key.slice(1);
+                        return `<button type="button" data-role-icon="${key}" aria-label="${label}" title="${label}">${icon(path)}</button>`;
+                    }).join("")}
+                </div>
             </div>
         </section>`;
     }
@@ -278,7 +285,10 @@
         const endColor = find("[data-role-end-color]");
         const angle = find("[data-role-angle]");
         const modes = [...editor.querySelectorAll("[data-role-colour-mode]")];
-        const icons = [...editor.querySelectorAll("[data-role-icon]")];
+        const iconToggle = find("[data-role-icon-toggle]");
+        const currentIcon = find("[data-role-icon-current]");
+        const iconPanel = find("[data-role-icons]");
+        const icons = [...iconPanel.querySelectorAll("[data-role-icon]")];
         const membersButton = find("[data-role-members]");
         const removeDraft = find("[data-role-remove-draft]");
         const remove = find("[data-role-delete]");
@@ -301,6 +311,20 @@
         const view = role => drafts.get(role) || role;
         const keyOf = role => String(role.id || role.localKey);
         const labelOf = role => view(role).name.trim() || "New role";
+        function priorityOf(role) {
+            const number = view(role).priority;
+            if (role === everyone) return 0;
+            return validPriority(number) ? number : null;
+        }
+
+        function firstFreePriority() {
+            const used = new Set(roles.map(priorityOf));
+            for (let number = 1; number <= 255; number++) {
+                if (!used.has(number)) return number;
+            }
+            return null;
+        }
+
         let draftNumber = 0;
         let busy = false;
         let destroyed = false;
@@ -343,7 +367,7 @@
         function updateRow(role, item, option) {
             const data = view(role);
             const label = labelOf(role);
-            const number = data.priority ?? "–";
+            const number = priorityOf(role) ?? "–";
             const modified = drafts.has(role);
             option.textContent = number + " · " + label + (modified ? " •" : "");
             if (!item) return;
@@ -355,8 +379,15 @@
             decorate(name, data.appearance);
         }
 
+        function orderedRoles() {
+            // Keep incomplete priorities below numbered roles, with Everyone always last.
+            const rows = roles.filter(role => role !== everyone);
+            rows.sort((a, b) => (priorityOf(b) ?? 0) - (priorityOf(a) ?? 0));
+            rows.push(everyone);
+            return rows;
+        }
+
         function updateList() {
-            const rows = [...roles].sort((a, b) => view(b).priority - view(a).priority);
             const query = filter.value.trim().toLowerCase();
             find(".roles-count span").textContent = roles.length + " / 256";
             create.disabled = roles.length >= 256;
@@ -364,10 +395,10 @@
             filter.hidden = roles.length < 9;
             list.replaceChildren();
             select.replaceChildren();
-            for (const role of rows) {
+            for (const role of orderedRoles()) {
                 const option = new Option("", keyOf(role), false, role === selected);
                 select.add(option);
-                if (query && !labelOf(role).toLowerCase().includes(query) && !String(view(role).priority).startsWith(query)) {
+                if (query && !labelOf(role).toLowerCase().includes(query) && !String(priorityOf(role) ?? "").startsWith(query)) {
                     updateRow(role, null, option);
                     continue;
                 }
@@ -391,6 +422,24 @@
             else (list.querySelector("[aria-current]") || list.firstElementChild).tabIndex = 0;
         }
 
+        function updateSelection(priorityChanged) {
+            // A priority edit can add or remove a search result. Otherwise move
+            // only the edited row and option, keeping the other badges intact.
+            if (priorityChanged && filter.value.trim()) return updateList();
+            const item = list.querySelector("[aria-current]");
+            const option = select.selectedOptions[0];
+            updateRow(selected, item, option);
+            if (!priorityChanged) return;
+            const index = orderedRoles().indexOf(selected);
+            if (index === option.index) return;
+            item.remove();
+            list.insertBefore(item, list.children[index] || null);
+            option.remove();
+            select.add(option, index);
+            option.selected = true;
+            item.scrollIntoView({ block: "nearest" });
+        }
+
         function readForm() {
             return {
                 name: roleName.value,
@@ -408,11 +457,29 @@
             };
         }
 
+        function setIcon(key) {
+            const choice = icons.find(button => button.dataset.roleIcon === key) || icons[0];
+            roleIcon = choice.dataset.roleIcon || null;
+            icons.forEach(button => button.setAttribute("aria-pressed", String(button === choice)));
+            currentIcon.dataset.roleIconCurrent = choice.dataset.roleIcon;
+            currentIcon.replaceChildren(choice.querySelector("svg").cloneNode(true), choice.title);
+        }
+
+        function showIcons(open) {
+            iconPanel.hidden = !open;
+            iconToggle.setAttribute("aria-expanded", String(open));
+            if (open) {
+                const choice = iconPanel.querySelector('[aria-pressed="true"]');
+                icons.forEach(button => button.tabIndex = button === choice ? 0 : -1);
+                choice.focus({ preventScroll: true });
+                iconPanel.scrollIntoView({ block: "nearest" });
+            }
+        }
+
         function showAppearance(draft) {
             const look = draft.appearance;
             const gradient = mode === "gradient";
             modes.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.roleColourMode === mode)));
-            icons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.roleIcon === (look.icon || ""))));
             find(".roles-stops").hidden = mode === "default";
             color.labels[0].textContent = gradient ? "Start colour" : "Hex colour";
             endColor.closest(".roles-colour-field").hidden = !gradient;
@@ -433,7 +500,7 @@
             const { name, priority: number, appearance: look } = view(role);
             if (!name.trim()) return [roleName, "Enter a role name."];
             if (role !== everyone && /^everyone$/i.test(name.trim())) return [roleName, "Everyone is reserved."];
-            if (!Number.isInteger(number) || number > 255 || number < (role === everyone ? 0 : 1)) {
+            if (role !== everyone && !validPriority(number)) {
                 return [priority, "Choose a whole priority from 1 to 255."];
             }
             if (priorities.get(number) > 1) return [priority, "Priority " + number + " is shared. Give each role a unique priority."];
@@ -452,7 +519,7 @@
             discard.textContent = drafts.size > 1 ? "Discard all" : "Discard";
             const priorities = new Map();
             for (const role of roles) {
-                const number = view(role).priority;
+                const number = priorityOf(role);
                 priorities.set(number, 1 + (priorities.get(number) || 0));
             }
             const problem = validation(selected, priorities);
@@ -473,6 +540,7 @@
         function updateForm() {
             error.textContent = "";
             const draft = readForm();
+            const priorityChanged = view(selected).priority !== draft.priority;
             const basic = selected === everyone;
             const original = selected.appearance || defaultAppearance;
             const changed = !selected.id || draft.name.trim() !== selected.name || draft.priority !== selected.priority ||
@@ -481,7 +549,7 @@
             if (changed) drafts.set(selected, draft);
             else drafts.delete(selected);
             showAppearance(draft);
-            updateRow(selected, list.querySelector("[aria-current]"), select.selectedOptions[0]);
+            updateSelection(priorityChanged);
             updateSaveBar();
             membersButton.disabled = changed;
             membersButton.title = changed ? "Save this role before managing members" : "View role members";
@@ -507,6 +575,7 @@
         function edit(role) {
             clearTimeout(timer);
             queryVersion++;
+            showIcons(false);
             selected = role;
             const data = view(role);
             const basic = role === everyone;
@@ -515,7 +584,7 @@
             roleName.value = data.name;
             priority.value = data.priority ?? "";
             const look = data.appearance || defaultAppearance;
-            roleIcon = look.icon;
+            setIcon(look.icon);
             mode = look.endColor !== null ? "gradient" : look.color !== null ? "solid" : "default";
             color.value = look.color ?? "#AA4824";
             endColor.value = look.endColor ?? "#8444A9";
@@ -640,9 +709,8 @@
         });
         create.addEventListener("click", () => {
             if (roles.length >= 256) return;
-            const used = new Set(roles.map(role => view(role).priority));
-            let next = 1;
-            while (used.has(next)) next++;
+            const next = firstFreePriority();
+            if (next === null) return;
             const role = { localKey: "draft-" + ++draftNumber, name: "", priority: next, permissions: {}, appearance: defaultAppearance };
             roles.push(role);
             edit(role);
@@ -659,9 +727,35 @@
             mode = button.dataset.roleColourMode;
             updateForm();
         }));
+        iconToggle.addEventListener("click", () => showIcons(iconPanel.hidden));
+        find(".roles-icon-picker").addEventListener("keydown", event => {
+            if (iconPanel.hidden) return;
+            if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                showIcons(false);
+                iconToggle.focus();
+                return;
+            }
+            const index = icons.indexOf(event.target);
+            if (index < 0) return;
+            const next = {
+                ArrowLeft: index - 1, ArrowUp: index - 1,
+                ArrowRight: index + 1, ArrowDown: index + 1,
+                Home: 0, End: icons.length - 1
+            }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            const target = icons[(next + icons.length) % icons.length];
+            event.target.tabIndex = -1;
+            target.tabIndex = 0;
+            target.focus();
+        });
         icons.forEach(button => button.addEventListener("click", () => {
-            roleIcon = button.dataset.roleIcon || null;
+            setIcon(button.dataset.roleIcon);
             updateForm();
+            showIcons(false);
+            iconToggle.focus();
         }));
         for (const input of [color, endColor]) {
             const swatch = input.previousElementSibling;
@@ -720,7 +814,7 @@
                 ownerId = result.owner_id;
                 loading.hidden = true;
                 body.hidden = false;
-                edit(everyone);
+                edit(roles[0]);
             } catch (reason) {
                 if (destroyed) return;
                 body.hidden = true;

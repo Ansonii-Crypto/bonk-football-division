@@ -248,7 +248,44 @@
 .roles-stops div:has(> input:focus-visible) { outline: 2px solid #b45b36; outline-offset: 1px; }
 .roles-stops :is(.roles-colour-field, .roles-angle) > div:has(input[aria-invalid=true]) { border-color: #b63e3e; }
 .roles-angle svg { flex: 0 0 16px; color: var(--role-accent); }
-.roles-icons { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 6px; }
+.roles-icon-picker {
+    margin-top: 12px;
+    border: 1px solid var(--role-line);
+    border-radius: 9px;
+    background: #f8f5f0;
+}
+.roles-editor [data-role-icon-toggle] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 37px;
+    padding: 8px 11px;
+    border: none;
+    border-radius: 8px;
+    color: #574d46;
+    background: white;
+    font-weight: 600;
+    font-size: 12px;
+}
+.roles-editor [data-role-icon-toggle]:hover { background: #fffaf5; }
+.roles-editor [data-role-icon-toggle] > svg { width: 16px; height: 16px; }
+.roles-editor [data-role-icon-toggle][aria-expanded=true] > svg { transform: rotate(180deg); }
+.roles-editor [data-role-icon-current] {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--role-accent);
+    margin-left: auto;
+}
+.roles-editor [data-role-icon-current=""] { color: var(--role-muted); }
+.roles-icons {
+    display: grid;
+    grid-template-columns: repeat(13, minmax(0, 1fr));
+    gap: 6px;
+    border-top: 1px solid var(--role-line);
+    padding: 8px;
+}
 .roles-editor .roles-icons button {
     display: grid;
     place-items: center;

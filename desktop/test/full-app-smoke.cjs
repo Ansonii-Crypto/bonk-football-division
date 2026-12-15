@@ -296,6 +296,14 @@ async function run() {
   console.log('PASS: server, channel and history menus follow their targets independently of pointer coordinates');
   await checkComposer('server');
   await click('[data-server-rules-open]');
+  const readingRules = () => evaluate(`!document.getElementById("server-rules").hidden &&
+    document.querySelector("[data-server-rules-open]").getAttribute("aria-current") === "page" &&
+    document.querySelector(".server-chat").hidden && document.getElementById("server-overview").hidden &&
+    !document.getElementById("server-settings-dialog").open`);
+  await until(readingRules, 'owner sees the same rules page as a member');
+  await until(() => evaluate("document.querySelector('[data-server-rules-copy]').classList.contains('is-empty')"), 'empty rules');
+  await click('[data-server-settings]');
+  await click('[data-server-settings-tab="rules"]');
   await until(() => evaluate("!!document.querySelector('[data-mod-rules]')?.getClientRects().length"), 'server rule editor');
   const serverRules = '1. Ask before sharing spoilers.\n2. Credit artists.';
   await evaluate(`(() => {
@@ -321,10 +329,14 @@ async function run() {
   await settingsTab('members');
   await until(() => evaluate("!!document.querySelector('[data-mod-member]')?.disabled"), 'owner protected from moderation');
   await closeSettings();
+  const published = () => evaluate(`document.querySelector('[data-server-rules-copy]').textContent === ${JSON.stringify(serverRules)}`);
+  await until(published, 'updated rules reach open reader');
+  await click('[data-server-channel]');
+  await until(() => evaluate("!!document.querySelector('[data-server-channel-action=rules]')?.getClientRects().length"), 'channel welcome');
   await click('[data-server-channel-action="rules"]');
-  await until(() => evaluate(`document.querySelector('[data-mod-rules]')?.value === ${JSON.stringify(serverRules)}`), 'channel link shows persisted rules');
-  await closeSettings();
-  console.log('PASS: server rules persist and owner is protected in the moderation panel');
+  await until(readingRules, 'channel link opens the read-only page');
+  await until(published, 'channel link shows persisted rules');
+  console.log('PASS: shared Rules page, separate editing in settings, live updates and protected owner');
   const createChannel = async (name, expected, trigger = '[data-server-channel-create]') => {
     await click(trigger);
     await evaluate(`(() => {
@@ -347,6 +359,14 @@ async function run() {
   await click('[data-server-overview-open]');
   const channelCount = '#server-overview [data-overview-stat="channels"] dd';
   await until(() => evaluate(`document.querySelector(${JSON.stringify(channelCount)})?.textContent === '2'`), 'server statistics');
+  assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#server-overview [data-overview-stat]'), tile => {
+    tile.focus();
+    return [tile.dataset.overviewStat, document.querySelector('[data-server-stat-bar] .is-current')?.textContent];
+  })`), [
+    ['created_at', await evaluate(`'You joined on ' + new Date().toLocaleDateString([], {day:'numeric', month:'long', year:'numeric'}) + '.'`)],
+    ['members', 'You’re friends with 0 members.'], ['online', '0 of your friends are online.'],
+    ['channels', 'You’ve posted in 0 channels.'], ['messages', 'You’ve sent 0 messages.']
+  ], 'each statistic reveals a personal detail with keyboard focus');
   await click('[data-server-settings]');
   await until(() => evaluate("!document.querySelector('[data-server-settings-panel]').hidden"), 'loading overview settings');
   const openRoles = async () => {
@@ -367,16 +387,28 @@ async function run() {
   await click('[data-role-create]');
   await setRoleField('name', 'Developers');
   await click('[data-role-colour-mode="gradient"]');
+  assert.equal(await evaluate("document.querySelector('[data-role-icons]').hidden"), true);
+  await click('[data-role-icon-toggle]');
+  assert.equal(await evaluate("document.querySelector('[data-role-icons]').hidden"), false);
   await click('[data-role-icon="code"]');
+  assert.ok(await evaluate(`document.querySelector('[data-role-icons]').hidden &&
+    document.querySelector('[data-role-icon-current]').dataset.roleIconCurrent === 'code'`), 'closed picker shows selected icon');
   await setRoleField('color', '#6A39AE');
   await setRoleField('end-color', '#316EA2');
   await setRoleField('angle', '135');
+  await setRoleField('priority', 12);
   await click('[data-role-create]');
+  assert.equal(await evaluate("document.querySelector('[data-role-priority]').value"), '1', 'new role fills the lowest unsaved gap');
   await setRoleField('name', 'Helpers');
+  const roleRows = () => evaluate("Array.from(document.querySelectorAll('.roles-list strong bdi'), n => n.textContent)");
+  assert.deepEqual(await roleRows(), ['Developers', 'Helpers', 'Everyone']);
+  await setRoleField('priority', 13);
+  assert.deepEqual(await roleRows(), ['Helpers', 'Developers', 'Everyone'], 'priority edits reorder drafts immediately');
   await settingsTab('overview');
   await openRoles();
   assert.ok(await evaluate(`document.querySelectorAll("dialog[open]").length === 1 &&
     document.querySelector('#server-settings-dialog [data-role-name]').value === 'Helpers'`), 'one settings panel retains role drafts');
+  await click('[data-role-icon-toggle]');
   await click('[data-role-icon="heart"]');
   await click('.roles-list button:last-child');
   assert.equal(await evaluate("document.querySelectorAll('.roles-list [data-modified]').length"), 2);
@@ -844,8 +876,12 @@ async function run() {
   await setCodeDraft(code);
   assert.ok(await evaluate(`(() => {
     const editor = document.querySelector('[data-chat-code-editor]');
-    return editor.scrollWidth <= editor.clientWidth + 1;
-  })()`), 'the editor controls fit without a horizontal scrollbar');
+    const percent = editor.querySelector('[data-chat-code-width]').getBoundingClientRect();
+    const align = editor.querySelector('[data-chat-code-position=right]').parentElement.getBoundingClientRect();
+    const input = editor.querySelector('[data-chat-code-input]').getBoundingClientRect();
+    return editor.scrollWidth <= editor.clientWidth + 1 && Math.abs(align.right - input.right) < 1 &&
+      percent.right <= align.left && align.left - percent.right < 12 && Math.abs(align.y - percent.y) < 2;
+  })()`), 'alignment and percentage stay together on the right edge of the code editor');
   assert.ok(Math.abs((await composerHeight()) - initialComposerHeight) <= 1, 'editing more lines of code does not enlarge the composer');
   const widthsSeen = await evaluate(`(() => {
     const width = document.querySelector('[data-chat-code-width]');
