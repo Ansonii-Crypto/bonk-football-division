@@ -1,5 +1,5 @@
-// Published rules remain plain text in storage. Fences put code on its own
-// lines so owners can edit the original source and insert more than one block.
+// Read older plain-text rules and generate fenced code for legacy readers.
+// The layout editor and member view share the same formatting functions.
 (() => {
     "use strict";
 
@@ -59,34 +59,67 @@
     }
 
     const escapeText = value => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-    function render(target, source, empty = "The owner hasn’t published any rules yet.") {
+    const emptyRules = "The owner hasn’t published any rules yet.";
+
+    function textBox(text) {
+        const paragraph = document.createElement("div");
+        paragraph.className = "rule-text";
+        // Use the chat formatter with escaping, without resolving pings.
+        paragraph.innerHTML = window.omexiChatFormatting.render(text, escapeText);
+        return paragraph;
+    }
+
+    function codeBox({ text, language }) {
+        const section = document.createElement("section");
+        section.className = "rule-code";
+        const label = document.createElement("div");
+        language = normalize(language);
+        label.textContent = languages[language];
+        section.append(label);
+        section.insertAdjacentHTML("beforeend", window.omexiChatAttachments.codeMarkup({ text, language }, escapeText));
+        return section;
+    }
+
+    function renderBlocks(target, blocks, empty = emptyRules) {
+        const visible = blocks.filter(block => typeof block?.text === "string" && block.text.trim());
+        target.classList.toggle("is-empty", !visible.length);
+        if (!visible.length) {
+            target.textContent = empty;
+            return;
+        }
+        const layout = document.createElement("div");
+        layout.className = "rule-layout";
+        for (const block of visible) {
+            const item = block.type === "code" ? codeBox(block) : textBox(block.text);
+            const width = Number.isInteger(block.width) && block.width >= 3 && block.width <= 12 ? block.width : 12;
+            if (block.type === "text") {
+                item.style.textAlign = ["center", "right"].includes(block.align) ? block.align : "left";
+                if (visible.length === 1 && width === 12) {
+                    target.replaceChildren(item);
+                    return;
+                }
+            }
+            item.style.setProperty("--rule-span", width);
+            layout.append(item);
+        }
+        target.replaceChildren(layout);
+    }
+
+    function render(target, source, empty = emptyRules) {
         target.replaceChildren();
         target.classList.toggle("is-empty", !source.trim());
         if (!source.trim()) {
             target.textContent = empty;
             return;
         }
-        const text = part => {
-            if (!part) return;
-            const paragraph = document.createElement("div");
-            paragraph.className = "rule-text";
-            // Use the chat formatter with escaping, without resolving pings.
-            paragraph.innerHTML = window.omexiChatFormatting.render(part, escapeText);
-            target.append(paragraph);
-        };
         let cursor = 0;
         for (const block of parse(source).blocks) {
-            text(source.slice(cursor, block.start).replace(/\n$/, ""));
-            const section = document.createElement("section");
-            section.className = "rule-code";
-            const label = document.createElement("div");
-            label.textContent = languages[block.language];
-            section.append(label);
-            section.insertAdjacentHTML("beforeend", window.omexiChatAttachments.codeMarkup(block, escapeText));
-            target.append(section);
+            const before = source.slice(cursor, block.start).replace(/\n$/, "");
+            if (before) target.append(textBox(before));
+            target.append(codeBox(block));
             cursor = block.end + 1;
         }
-        text(source.slice(cursor));
+        if (cursor < source.length) target.append(textBox(source.slice(cursor)));
     }
-    window.omexiRuleFormat = Object.freeze({ ...model, render });
+    window.omexiRuleFormat = Object.freeze({ ...model, render, renderBlocks });
 })();

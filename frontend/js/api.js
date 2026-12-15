@@ -140,8 +140,8 @@ const api = {
         { cache: "no-store" }
     ),
     getModeration: id => apiFetch(moderationPath(id), { cache: "no-store" }),
-    updateServerRules: (id, rules) => apiFetch(moderationPath(id), {
-        method: "PATCH", body: JSON.stringify({ rules })
+    updateServerRules: (id, blocks) => apiFetch(moderationPath(id), {
+        method: "PATCH", body: JSON.stringify({ blocks })
     }),
     moderateMember: (id, action) => apiFetch(moderationPath(id) + "/actions", {
         method: "POST", body: JSON.stringify(action)

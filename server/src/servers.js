@@ -2,7 +2,7 @@ const { allocateInviteCode, shortInvitePattern } = require("./inviteCodes");
 const { all, get, run, withWriteTransaction, migrateServerChatChannels } = require("./db");
 const { requireAuth } = require("./auth");
 const { roleGrantsSql, displayRoleSql, effectivePermissions, permissionsFor } = require("./roles");
-const { initModeration, prioritySql, issuerFields, canReverse, readServerChatIds } = require("./moderation");
+const { initModeration, prioritySql, issuerFields, canReverse, readServerChatIds, publishedRules } = require("./moderation");
 const { readInlineImage, readProfileSurfaces, validateGroupChatBackground } = require("./validate");
 
 const defaultChannelName = "general";
@@ -511,14 +511,14 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
 
     app.get("/api/servers/:id/rules", requireAuth, async (req, res) => {
         const row = await get(`
-            SELECT s.overview_settings, r.rules FROM servers s
+            SELECT s.overview_settings, r.rules, r.blocks_json FROM servers s
             JOIN server_members m ON m.server_id = s.id
             LEFT JOIN server_rules r ON r.server_id = s.id
             WHERE s.id = ? AND m.user_id = ?
         `, [req.params.id, req.user.id]);
         if (!row) return res.status(404).json({ error: "Server not found." });
         const background = overviewSettings(JSON.parse(row.overview_settings))?.background ?? null;
-        return res.set("Cache-Control", "private, no-store").json({ rules: row.rules ?? "", background });
+        return res.set("Cache-Control", "private, no-store").json({ ...publishedRules(row), background });
     });
 
     app.get("/api/servers/:id/overview", requireAuth, async (req, res) => {

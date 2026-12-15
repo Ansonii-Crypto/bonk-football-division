@@ -126,7 +126,8 @@
         }
 
         function displayRules(result) {
-            window.omexiRuleFormat.render(rulesCopy, result.rules);
+            if (Array.isArray(result.blocks)) window.omexiRuleFormat.renderBlocks(rulesCopy, result.blocks);
+            else window.omexiRuleFormat.render(rulesCopy, result.rules);
             setBackground(rulesPage, result.background);
             rulesStatus.textContent = "";
         }

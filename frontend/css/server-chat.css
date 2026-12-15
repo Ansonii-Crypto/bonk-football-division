@@ -289,12 +289,80 @@
     margin-top: 22px;
     padding-top: 20px;
     border-top: 1px solid #eddfd4;
-    white-space: pre-wrap;
+}
+
+/* Keep the editor preview and the published rules on the same layout. */
+.server-rules-copy, .rule-preview {
+    container: rule-document / inline-size;
+    min-width: 0;
     overflow-wrap: anywhere;
+    color: #382d27;
     font: 400 .95rem/1.65 "Segoe UI", system-ui, sans-serif;
+    tab-size: 4;
     user-select: text;
 }
-.server-rules-copy.is-empty, [data-server-rules-status] { color: #766254; }
+:is(.server-rules-copy, .rule-preview).is-empty, [data-server-rules-status] { color: #766254; }
+
+.rule-layout {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 12px;
+}
+.rule-layout > :is(.rule-text, .rule-code) {
+    min-width: 0;
+    margin: 0;
+    grid-column: span var(--rule-span);
+}
+@container rule-document (width < 400px) {
+    .rule-layout { grid-template-columns: minmax(0, 1fr); }
+    .rule-layout > :is(.rule-text, .rule-code) { grid-column: 1 / -1; }
+}
+
+.rule-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+:is(.server-rules-copy, .rule-preview) .rule-text strong { font-weight: 700; }
+.rule-text code {
+    background: #70422612;
+    color: #763e27;
+    border-radius: 4px;
+    padding: .08em .28em;
+    font: .93em Consolas, monospace;
+}
+.rule-layout > .rule-text, .rule-code {
+    border: 1px solid #ebdccf;
+    border-radius: 11px;
+    background: #fff9f3;
+    box-shadow: 0 2px 5px #6c3d2008;
+}
+.rule-layout > .rule-text { padding: clamp(10px, 2.6cqi, 16px); }
+
+/* Consecutive legacy paragraphs and examples have no grid gap. */
+:is(.server-rules-copy, .rule-preview) > .rule-code + *,
+:is(.server-rules-copy, .rule-preview) > * + .rule-code { margin-top: 12px; }
+.rule-code {
+    overflow: hidden;
+    min-width: 0;
+    direction: ltr;
+    background: #fbf6f0;
+}
+.rule-code > div {
+    background: #f6ede4;
+    padding: 6px 12px;
+    color: #80533d;
+    font: 600 11px/1.5 "Segoe UI", system-ui, sans-serif;
+}
+.rule-code .chat-code-block {
+    margin: 0;
+    width: 100%;
+    max-height: min(42vh, 360px);
+    padding: 12px;
+    font-size: 13px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: auto;
+    overscroll-behavior-inline: contain;
+}
+
 .server-overview-empty { margin-top: 20px; padding-top: 18px; border-top: 1px solid #eddfd4; }
 .server-overview-empty h3 { margin: 0 0 6px; font-size: 1rem; }
 .server-overview-empty button { margin-top: 14px; }

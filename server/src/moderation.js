@@ -2,6 +2,7 @@ const { all, get, withWriteTransaction } = require("./db");
 const { requireAuth } = require("./auth");
 const { permissionsFor } = require("./roles");
 const ruleFormat = require("../../frontend/js/rule-format");
+const ruleLayout = require("../../frontend/js/rule-layout");
 
 const actions = {
     warn: "warn_members",
@@ -19,13 +20,18 @@ const missing = { status: 404, error: "Server not found." };
 const forbidden = { status: 403, error: "You don’t have permission to do that in this server." };
 
 async function initModeration() {
-    await withWriteTransaction(async (write) => {
+    await withWriteTransaction(async (write, read) => {
         await write(`
             CREATE TABLE IF NOT EXISTS server_rules (
                 server_id INTEGER PRIMARY KEY REFERENCES servers(id) ON DELETE CASCADE,
-                rules TEXT NOT NULL
+                rules TEXT NOT NULL,
+                blocks_json TEXT CHECK (blocks_json IS NULL OR json_valid(blocks_json))
             )
         `);
+        // Keep historical text untouched until the owner publishes a layout.
+        if (!await read("SELECT 1 FROM pragma_table_info('server_rules') WHERE name = 'blocks_json'")) {
+            await write("ALTER TABLE server_rules ADD COLUMN blocks_json TEXT CHECK (blocks_json IS NULL OR json_valid(blocks_json))");
+        }
         // Snapshot handles and priority so a later rename or role edit cannot rewrite the event.
         await write(`
             CREATE TABLE IF NOT EXISTS server_moderation_log (
@@ -102,9 +108,15 @@ async function readServerChatIds(read, serverId) {
     return JSON.parse(row.ids);
 }
 
+function publishedRules(row) {
+    const result = { rules: row?.rules ?? "" };
+    if (row?.blocks_json != null) result.blocks = JSON.parse(row.blocks_json);
+    return result;
+}
+
 async function summary({ serverId, actor, permissions }) {
     const [rules, timeout, warnings] = await Promise.all([
-        get("SELECT rules FROM server_rules WHERE server_id = ?", [serverId]),
+        get("SELECT rules, blocks_json FROM server_rules WHERE server_id = ?", [serverId]),
         get(`SELECT t.until, history.reason FROM server_timeouts t
              JOIN server_moderation_log history ON history.id = t.log_id
              WHERE t.server_id = ? AND t.user_id = ? AND t.until > ?`, [serverId, actor.id, Date.now()]),
@@ -113,7 +125,7 @@ async function summary({ serverId, actor, permissions }) {
              ORDER BY id LIMIT ?`, [serverId, actor.id, pageSize])
     ]);
     return {
-        rules: rules?.rules || "", priority: actor.priority, permissions, is_owner: Boolean(actor.is_owner),
+        ...publishedRules(rules), priority: actor.priority, permissions, is_owner: Boolean(actor.is_owner),
         timeout_until: timeout?.until ?? null, timeout_reason: timeout?.reason || "", server_time: Date.now(), warnings
     };
 }
@@ -151,14 +163,24 @@ function record({ write, serverId, actor }, action, target, reason = "", until =
 async function saveRules(context) {
     const { actor, serverId, body, write } = context;
     if (!actor.is_owner) return forbidden;
-    if (!isText(body?.rules, ruleFormat.maxLength)) return { status: 400, error: "Invalid or oversized server rules." };
-    const rules = body.rules.replace(/\r\n?/g, "\n").trim();
-    const { issue } = ruleFormat.parse(rules);
-    if (issue) return { status: 400, error: issue };
-    await write(`INSERT INTO server_rules(server_id, rules) VALUES (?, ?)
-        ON CONFLICT(server_id) DO UPDATE SET rules = excluded.rules`, [serverId, rules]);
+    let result;
+    if (body && Object.hasOwn(body, "blocks")) {
+        if (Object.hasOwn(body, "rules")) return { status: 400, error: "Send either rule boxes or plain rules." };
+        const { blocks, rules, issue } = ruleLayout.validate(body.blocks);
+        if (issue) return { status: 400, error: issue };
+        result = { blocks, rules };
+    } else {
+        if (!isText(body?.rules, ruleFormat.maxLength)) return { status: 400, error: "Invalid or oversized server rules." };
+        const rules = body.rules.replace(/\r\n?/g, "\n").trim();
+        const { issue } = ruleFormat.parse(rules);
+        if (issue) return { status: 400, error: issue };
+        result = { rules };
+    }
+    await write(`INSERT INTO server_rules(server_id, rules, blocks_json) VALUES (?, ?, ?)
+        ON CONFLICT(server_id) DO UPDATE SET rules = excluded.rules, blocks_json = excluded.blocks_json`,
+        [serverId, result.rules, result.blocks ? JSON.stringify(result.blocks) : null]);
     await record(context, "rules");
-    return { rules, notice: { serverId, action: "rules" } };
+    return { ...result, notice: { serverId, action: "rules" } };
 }
 
 async function acknowledge({ write, serverId, actor, body }) {
@@ -254,4 +276,4 @@ function mountModerationRoutes(app, { notifyServerRemoval, notifyModerationChang
     app.get(path + "/bans", requireAuth, route(context => listActions(context, true)));
 }
 
-module.exports = { initModeration, mountModerationRoutes, prioritySql, issuerFields, canReverse, readServerChatIds };
+module.exports = { initModeration, mountModerationRoutes, prioritySql, issuerFields, canReverse, readServerChatIds, publishedRules };

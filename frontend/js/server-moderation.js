@@ -125,7 +125,6 @@
         const rules = find(".mod-rules");
         const reader = find("[data-mod-reader]");
         const ruleEditor = window.omexiServerRules.mount(find(".mod-rule-editor"), server.id);
-        const editor = ruleEditor.field;
         const directory = find(".mod-directory");
         const detail = find(".mod-detail");
         const items = find(".mod-items");
@@ -151,7 +150,7 @@
         let pendingRefresh = false;
         const permits = permission => info.is_owner || info.permissions[permission];
         const eligible = member => !member.is_owner && (info.is_owner || info.priority > member.priority);
-        const dirty = () => Boolean(info?.is_owner && info.rules !== editor.value);
+        const dirty = () => Boolean(info?.is_owner && ruleEditor.dirty());
         const busy = () => saving || Boolean(confirmBox);
 
         function syncDraft() {
@@ -416,9 +415,12 @@
                 const keep = dirty() && result.is_owner;
                 if (!info || error.textContent) message();
                 info = result;
-                if (!keep) editor.value = info.is_owner ? info.rules : "";
+                if (info.is_owner) ruleEditor.load(info, keep);
                 reader.hidden = info.is_owner;
-                if (!info.is_owner) window.omexiRuleFormat.render(reader, info.rules);
+                if (!info.is_owner) {
+                    if (info.blocks) window.omexiRuleFormat.renderBlocks(reader, info.blocks);
+                    else window.omexiRuleFormat.render(reader, info.rules);
+                }
                 find(".mod-rule-editor").hidden = !info.is_owner;
                 const notice = rules.querySelector(".mod-notice");
                 notice.hidden = !activeTimeout(info);
@@ -532,16 +534,18 @@
             loading++;
             message();
             try {
-                const result = await api.updateServerRules(server.id, editor.value);
+                const result = await api.updateServerRules(server.id, ruleEditor.value());
                 if (destroyed) return;
-                info.rules = editor.value = result.rules;
+                info.rules = result.rules;
+                info.blocks = result.blocks;
+                ruleEditor.load(info);
                 syncDraft();
                 message("Server rules saved.");
             } catch (reason) {
                 message(reason.message || "Could not save the rules. Please try again.", true);
             } finally {
                 saving = panel.inert = false;
-                if (!destroyed && !container.hidden && !editor.hidden) editor.focus();
+                if (!destroyed && !container.hidden && page === "rules") ruleEditor.focus();
             }
         }
 
@@ -568,12 +572,11 @@
         }
 
         retry.addEventListener("click", refresh);
-        editor.addEventListener("input", () => { message(); syncDraft(); });
+        find(".mod-rule-editor").addEventListener("rule-change", () => { message(); syncDraft(); });
         find("[data-mod-save]").addEventListener("click", saveRules);
         find("[data-mod-discard]").addEventListener("click", () => {
-            editor.value = info.rules;
-            ruleEditor.reset();
-            editor.focus();
+            ruleEditor.load(info);
+            ruleEditor.focus();
             message();
             syncDraft();
         });

@@ -99,12 +99,10 @@
     scrollbar-width: thin;
 }
 .mod-rules, .mod-detail { padding: 20px var(--mod-pad); }
-.mod-rule-editor { height: 100%; display: flex; flex-direction: column; }
-.mod-rule-editor label, .mod-directory h3 { font-size: 16px; font-weight: 650; }
+.mod-directory h3 { font-size: 16px; font-weight: 650; }
 .mod-rule-editor p, .mod-directory-head p { margin-top: 3px; }
-.mod-rule-editor textarea { flex: 1; min-height: 115px; resize: none; margin: 15px 0 6px; }
 .mod-rule-editor small { text-align: right; font-variant-numeric: tabular-nums; }
-[data-mod-reader] { font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-mod-reader] { container: rule-document / inline-size; font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mod-panel .mod-notice {
     padding: 11px 14px;
     border-radius: 8px;

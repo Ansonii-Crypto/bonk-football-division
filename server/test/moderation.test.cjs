@@ -145,6 +145,47 @@ test("server moderation is local to each server and governed by its owner", { ti
         assert.equal(rows.find(person => person.id === member.id).priority, 0);
     });
 
+    await t.test("only owners can publish, replace and clear a layout, including through legacy clients", async () => {
+        const page = root + "/rules";
+        const heading = { type: "text", text: "**Getting started**", width: 3, align: "center" };
+        const example = { type: "code", text: "  <p>Hi!</p>\n", width: 9, language: "html" };
+        const note = { type: "text", text: "Be kind.", width: 12, align: "right" };
+        const blocks = [heading, example, note];
+        const rules = heading.text + "\n```html\n" + example.text + "\n```\n" + note.text;
+        await api(null, mod, "PATCH", { blocks }, 401);
+        await api(outsider, mod, "PATCH", { blocks }, 404);
+        await api(moderator, mod, "PATCH", { blocks }, 403);
+        await api(member, mod, "PATCH", { blocks }, 403);
+        const saved = await api(owner, mod, "PATCH", { blocks: [...blocks, { ...heading, text: " " }] });
+        assert.deepEqual(saved, { rules, blocks });
+        assert.deepEqual(await api(member, page), { rules, blocks, background: null });
+        assert.deepEqual((await api(owner, mod)).blocks, blocks);
+        assert.deepEqual((await api(member, mod)).blocks, blocks);
+        assert.equal((await api(member, elsewhere)).blocks, undefined);
+        await api(outsider, page, "GET", undefined, 404);
+
+        const before = (await api(owner, mod + "/log")).entries;
+        for (const invalid of [null, {}, [null], [heading, {}], [{ ...heading, width: 2 }], [{ ...heading, width: 13 }],
+            [{ ...heading, width: 4.5 }], [{ ...heading, width: "6" }], [{ ...heading, align: "justify" }],
+            [{ ...heading, id: "draft" }], [{ ...heading, type: "embed" }], [{ ...heading, text: "bad\0text" }],
+            [{ ...heading, text: 42 }], [{ ...example, language: "constructor" }], [{ ...example, language: "js" }],
+            [{ ...example, text: "x".repeat(8001) }], [{ ...heading, text: "x".repeat(4001) }]]) {
+            await api(owner, mod, "PATCH", { blocks: invalid }, 400);
+        }
+        await api(owner, mod, "PATCH", { rules: "conflict", blocks }, 400);
+        assert.deepEqual(await api(member, page), { rules, blocks, background: null });
+        assert.deepEqual((await api(owner, mod + "/log")).entries, before);
+
+        assert.deepEqual(await api(owner, mod, "PATCH", { blocks: [] }), { rules: "", blocks: [] });
+        assert.deepEqual(await api(member, page), { rules: "", blocks: [], background: null });
+        assert.deepEqual((await api(member, mod)).blocks, []);
+        await api(owner, mod, "PATCH", { blocks });
+        const legacy = { rules: "Text only" };
+        assert.deepEqual(await api(owner, mod, "PATCH", legacy), legacy);
+        assert.deepEqual(await api(member, page), { ...legacy, background: null });
+        assert.equal((await api(member, mod)).blocks, undefined);
+    });
+
     await t.test("delegates need both a grant and higher priority, and the owner is protected", async () => {
         const before = (await api(owner, mod + "/log")).entries;
         for (const target of [owner, moderator, peer, senior]) {

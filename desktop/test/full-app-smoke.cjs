@@ -366,10 +366,33 @@ async function run() {
   await evaluate("document.querySelector('[data-mod-rules]').setSelectionRange(9999, 9999)");
   await click('[data-rule-import]');
   await click('[data-rule-source="draft"]');
+  await click('[data-rule-add-text]');
+  await evaluate(`(() => {
+    const field = document.querySelector('[data-rule-box][data-selected] textarea');
+    field.value = 'Community guidelines';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await click('[data-rule-align="center"]');
+  await click('[data-rule-up]');
+  await click('[data-rule-up]');
+  await click('[data-rule-columns="2"]');
+  const boxSpans = () => evaluate(`Array.from(document.querySelectorAll('[data-rule-box]'),
+    box => Number(box.style.getPropertyValue('--rule-span')))`);
+  assert.deepEqual(await boxSpans(), [6, 6, 12], 'last row fills the remaining width');
+  await evaluate(`document.querySelector('[data-rule-resize]').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`);
+  assert.deepEqual(await boxSpans(), [5, 6, 12], 'resize one box independently');
+  await click('[data-rule-remove]');
+  assert.deepEqual(await boxSpans(), [6, 12]);
+  await click('[data-rule-undo]');
+  await click('[data-rule-undo]');
+  assert.deepEqual(await boxSpans(), [6, 6, 12], 'undo restores the removed box and its width');
   await click('[data-rule-preview]');
   const checkRules = selector => evaluate(`(() => {
     const root = document.querySelector(${JSON.stringify(selector)});
-    return root?.querySelector('strong')?.textContent === 'Ask' &&
+    const first = root?.querySelector('.rule-layout > :first-child');
+    return first?.textContent === 'Community guidelines' && first.style.textAlign === 'center' &&
+      first.style.getPropertyValue('--rule-span') === '6' && root.querySelector('strong')?.textContent === 'Ask' &&
       root.querySelector('pre code')?.textContent === ${JSON.stringify(draftSample)} && !root.querySelector('img');
   })()`);
   assert.ok(await checkRules('[data-rule-preview-body]'), 'preview escapes code and formats the prose');
@@ -379,7 +402,16 @@ async function run() {
   assert.ok(await evaluate("document.querySelector('[data-chat-code-draft]').getClientRects().length > 0"), 'draft remains attached in chat');
   await click('[data-server-rules-open]');
   await until(() => checkRules('[data-server-rules-copy]'), 'published rules match preview');
-  console.log('PASS: formatting and draft import into server rules preserve the chat draft and render safely');
+  await click('[data-server-settings]');
+  await settingsTab('rules');
+  await until(() => evaluate("!!document.querySelector('[data-rule-code]')?.getClientRects().length"), 'saved code box reopens');
+  assert.deepEqual(await boxSpans(), [6, 6, 12], 'layout survives reopening');
+  await click('[data-rule-columns="1"]');
+  assert.deepEqual(await boxSpans(), [12, 12, 12]);
+  await click('[data-mod-discard]');
+  assert.deepEqual(await boxSpans(), [6, 6, 12], 'discard restores the published layout');
+  await closeSettings();
+  console.log('PASS: arrange, resize, reorder, undo, preview, publish and discard server rule boxes with formatted text and a chat draft');
   const createChannel = async (name, expected, trigger = '[data-server-channel-create]') => {
     await click(trigger);
     await evaluate(`(() => {
