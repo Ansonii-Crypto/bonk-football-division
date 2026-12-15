@@ -16,6 +16,7 @@ const { requireAuth, requirePageAuth, requireRecentAuth } = require("./auth");
 const { initServers, mountServerRoutes } = require("./servers");
 const { mountFriendCodeRoutes } = require("./friendCodes");
 const { allocateInviteCode, normalizeGroupInvite } = require("./inviteCodes");
+const { mountMentionRoutes, resolveMentions } = require("./mentions");
 const { validateGroupChatBackground, readGroupChatBackground } = require("./validate");
 const { validateProfileSurfaces, readProfileSurfaces } = require("./validate");
 const { profileImageTypes, isValidProfileImage, maxImageBytes, readInlineImage } = require("./validate");
@@ -97,7 +98,10 @@ app.use(
 );
 
 app.use(sessionMiddleware);
-mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserOnline: (userId) => isUserOnline(userId) });
+mountServerRoutes(app, {
+    notifyServerRemoval, notifyServerChange, peerProfileImage, onlineUserIds,
+    isUserOnline: (userId) => isUserOnline(userId)
+});
 
 const regenerateSession = (req) =>
     new Promise((resolve, reject) => {
@@ -445,6 +449,7 @@ const channelMembershipSql = `
 `;
 const getChannelMembership = (userId, channelId) => get(channelMembershipSql, [channelId, userId]);
 const isChannelMember = async (userId, channelId) => Boolean(await getChannelMembership(userId, channelId));
+mountMentionRoutes(app, isChannelMember);
 
 const channelRooms = new Map();
 const activeSocketUsers = new Map();
@@ -506,6 +511,28 @@ function notifyServerRemoval({ serverId, userIds, channelIds }) {
             if (revokedRooms.has(channelId)) removeFromRoom(channelId, client);
         }
         if (client.readyState === 1) client.send(notice);
+    }
+}
+
+function onlineUserIds() {
+    return Array.from(activeSocketUsers.keys(), Number);
+}
+
+async function notifyServerChange(event, deletedRoomId) {
+    if (deletedRoomId) {
+        // Recheck any pending subscription and release every socket in the deleted chat.
+        serverMembershipRevision += 1;
+        for (const client of channelRooms.get(String(deletedRoomId)) || []) removeFromRoom(deletedRoomId, client);
+    }
+    if (!activeSocketUsers.size) return;
+    const members = await all(`
+        SELECT user_id FROM server_members
+        WHERE server_id = ? AND user_id IN (SELECT value FROM json_each(?))
+    `, [event.serverId, JSON.stringify(onlineUserIds())]);
+    const affected = new Set(members.map((member) => member.user_id));
+    const notice = JSON.stringify(event);
+    for (const client of wss.clients) {
+        if (client.readyState === 1 && affected.has(client.userId)) client.send(notice);
     }
 }
 
@@ -1530,6 +1557,7 @@ app.get("/api/channels/:id/messages", requireAuth, async (req, res) => {
     const hasOlder = messages.length > limit;
     if (hasOlder) messages.pop();
     const entries = await serializeChatEntries(messages.reverse(), (ids) => loadChannelReplyTargets(channelId, ids));
+    await resolveMentions(channelId, entries);
     return res.json({
         has_older: hasOlder,
         messages: entries.map(({ avatar_revision, avatar_type, avatar_crop_json, ...message }) => ({
@@ -1609,6 +1637,7 @@ app.post("/api/channels/:id/messages", requireAuth, async (req, res) => {
         body,
         created_at: createdAt
     }], (ids) => loadChannelReplyTargets(channelId, ids));
+    await resolveMentions(channelId, [message]);
 
     const opened = await all(`
         UPDATE dm_participants SET sidebar_state = 'open'
@@ -1656,6 +1685,8 @@ app.patch("/api/channels/:id/messages/:messageId", requireAuth, async (req, res)
     }
 
     const message = { id: messageId, channel_id: channelId, body, code_block: attachment.codeBlock, updated_at: updated.updated_at };
+    if (saved.body?.includes("@")) message.mentions = [];
+    await resolveMentions(channelId, [message]);
     broadcastToRoom(channelId, { type: "message_edited", message });
     return res.json({ message });
 });

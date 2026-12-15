@@ -10,20 +10,21 @@
         <link rel="stylesheet" href="css/main.css?v=9" />
         <link rel="stylesheet" href="css/chat-formatting.css?v=5" />
         <link rel="stylesheet" href="css/chat-attachments.css?v=11" />
-        <link rel="stylesheet" href="css/context-menu.css?v=2" />
+        <link rel="stylesheet" href="css/context-menu.css?v=3" />
         <link rel="stylesheet" href="css/group-cards.css?v=5" />
         <link rel="stylesheet" href="css/group-chat.css?v=7" />
-        <link rel="stylesheet" href="css/profile-surfaces.css?v=1" />
-        <link rel="stylesheet" href="css/friend-code.css?v=1" />
+        <link rel="stylesheet" href="css/profile-surfaces.css?v=2" />
+        <link rel="stylesheet" href="css/friend-code.css?v=2" />
         <link rel="stylesheet" href="css/chat-panels.css?v=5" />
         <link rel="stylesheet" href="css/dm-sidebar.css?v=2" />
         <link rel="stylesheet" href="css/group-editor.css?v=6" />
         <link rel="stylesheet" href="css/user-settings.css?v=11" />
         <link rel="stylesheet" href="css/colour-picker.css?v=2" />
         <link rel="stylesheet" href="css/server-rail.css?v=8" />
-        <link rel="stylesheet" href="css/server-chat.css?v=5" />
+        <link rel="stylesheet" href="css/server-chat.css?v=6" />
         <link rel="stylesheet" href="css/dm-settings.css?v=1" />
         <link rel="stylesheet" href="css/actions.css?v=1" />
+        <link rel="stylesheet" href="css/mentions.css?v=1" />
     </head>
     <body class="home-body" data-auth-pending>
         <div class="page home">
@@ -893,32 +894,59 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <section class="profile-surface-settings" data-profile-surface-settings aria-labelledby="profile-surface-title">
-                                        <h3 class="user-settings-title" id="profile-surface-title">Profile backgrounds</h3>
-                                        <div class="profile-surface-select">
-                                            <label class="user-settings-label" for="profile-surface-select">Profile surface</label>
-                                            <select class="user-settings-input" id="profile-surface-select" data-profile-surface-select>
-                                                <option value="nameplate">Your nameplate</option>
-                                                <option value="full_profile">Full profile</option>
-                                                <option value="compact_profile">Compact profile</option>
-                                                <option value="member_row">Group and server member name</option>
-                                                <option value="notes_profile">Saved Notes profile</option>
-                                                <option value="dm_profile">Profile others see in DMs</option>
-                                            </select>
+                                    <section class="mention-settings" data-mention-settings aria-labelledby="mention-highlight-label">
+                                        <div class="mention-settings-row">
+                                            <label id="mention-highlight-label" for="mention-highlight-toggle" class="user-settings-label">Highlight messages that ping me</label>
+                                            <input id="mention-highlight-toggle" type="checkbox" role="switch" />
                                         </div>
-                                        <div class="profile-surface-preview" data-profile-surface-preview aria-label="Profile background preview">
-                                            <div class="profile-surface-preview-banner" aria-hidden="true"></div>
-                                            <div class="profile-surface-preview-body">
-                                                <div class="profile-surface-preview-identity">
-                                                    <span class="profile-surface-preview-avatar" data-account-avatar aria-hidden="true"></span>
-                                                    <div>
-                                                        <p data-profile-surface-preview-name></p>
-                                                        <p data-profile-surface-preview-status></p>
-                                                    </div>
-                                                </div>
+                                        <p class="user-settings-copy">Only you see this background. Silent mentions always use the ordinary message background.</p>
+                                        <div class="mention-settings-row">
+                                            <div class="mention-example" data-mention-example aria-label="Highlight preview">
+                                                <span class="mention-token is-for-me">@you</span> Are you joining us?
+                                            </div>
+                                            <div class="user-settings-color-control">
+                                                <button class="omexi-colour-swatch" type="button" aria-label="Choose mention highlight colour" data-mention-colour></button>
+                                                <input class="user-settings-input user-settings-color-code" type="text" maxlength="7" aria-label="Mention highlight hex colour" data-mention-hex autocomplete="off" spellcheck="false" />
                                             </div>
                                         </div>
-                                        <div data-profile-surface-controls></div>
+                                    </section>
+                                    <section class="profile-surface-settings" data-profile-surface-settings aria-labelledby="profile-surface-title">
+                                        <div class="user-settings-header">
+                                            <h3 class="user-settings-title" id="profile-surface-title">Profile backgrounds</h3>
+                                            <p class="user-settings-copy">Choose where to apply a pattern. Each area keeps its own colours.</p>
+                                        </div>
+                                        <div class="profile-surface-workspace">
+                                            <div class="profile-surface-select">
+                                                <label for="profile-surface-select">Area</label>
+                                                <select id="profile-surface-select" data-profile-surface-select>
+                                                    <option value="nameplate" data-help="Your status and settings panel under DMs and server channels.">Nameplate</option>
+                                                    <option value="full_profile" data-help="The expanded profile people see when selecting you in chat.">Full profile</option>
+                                                    <option value="compact_profile" data-help="The profile that opens beside a group or server member list.">Compact profile</option>
+                                                    <option value="member_row" data-help="Your name in group and server member lists.">Member name</option>
+                                                    <option value="notes_profile" data-help="The profile beside your private notes. Only you see it.">Saved Notes</option>
+                                                    <option value="dm_profile" data-help="The profile other people see beside their conversation with you.">DM profile</option>
+                                                </select>
+                                            </div>
+                                            <div class="profile-surface-editor">
+                                                <div class="profile-surface-example">
+                                                    <div class="profile-surface-preview" data-profile-surface-preview aria-label="Profile background preview">
+                                                        <div class="profile-surface-preview-banner" aria-hidden="true"></div>
+                                                        <div class="profile-surface-preview-body">
+                                                            <div class="profile-surface-preview-identity">
+                                                                <span class="profile-surface-preview-avatar" data-account-avatar aria-hidden="true"></span>
+                                                                <div>
+                                                                    <p data-profile-surface-preview-name></p>
+                                                                    <p data-profile-surface-preview-status></p>
+                                                                </div>
+                                                                <img src="/images/user-gear.svg" alt="" class="profile-surface-preview-gear" />
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <p class="user-settings-copy" data-profile-surface-help aria-live="polite"></p>
+                                                </div>
+                                                <div data-profile-surface-controls></div>
+                                            </div>
+                                        </div>
                                     </section>
                                     <div class="user-settings-actions">
                                         <button class="user-settings-save" type="button" data-user-settings-save>Save changes</button>
@@ -957,7 +985,12 @@
                                         <h4 class="user-settings-label" id="friend-code-block-title">Blocked from using your code</h4>
                                         <p class="user-settings-copy">Search people from your conversations, requests and shared spaces, or enter a user ID. This only affects your code. People can still send ordinary friend requests.</p>
                                         <form class="friend-code-row" data-friend-code-block-form>
-                                            <input class="user-settings-input" type="search" aria-label="Search by name, handle or user ID" placeholder="Search by name, handle or user ID" data-friend-code-search autocomplete="off" maxlength="64" disabled />
+                                            <div class="friend-code-search">
+                                                <input class="user-settings-input" type="search" aria-label="Search by name, handle or user ID" placeholder="Search by name, handle or user ID" data-friend-code-search autocomplete="off" maxlength="64" disabled />
+                                                <button type="button" class="friend-code-clear" data-friend-code-clear aria-label="Clear search" title="Clear search" hidden>
+                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                                                </button>
+                                            </div>
                                             <button type="submit" class="user-settings-media-button" data-friend-code-block-id hidden>Block ID</button>
                                         </form>
                                         <div class="friend-code-list" data-friend-code-results aria-live="polite"></div>
@@ -1375,8 +1408,22 @@
                                             <h1 id="server-workspace-title">New server</h1>
                                             <p class="server-dialog-note" data-server-role></p>
                                         </div>
+                                        <button type="button" class="server-channel-tool" data-server-settings
+                                            aria-label="Server settings" title="Server settings" aria-haspopup="dialog" aria-controls="server-settings-dialog" hidden>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chat-settings-icon" /></svg>
+                                        </button>
                                     </header>
-                                    <h2 id="server-channels-title">Text channels</h2>
+                                    <button type="button" class="server-overview-link" data-server-overview-open aria-controls="server-overview" hidden>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M9 15v-4m5 4V5m5 10V8" /></svg>
+                                        Overview
+                                    </button>
+                                    <div class="server-channels-heading">
+                                        <h2 id="server-channels-title">Text channels</h2>
+                                        <button type="button" class="server-channel-tool" data-server-channel-create
+                                            aria-label="Create channel" title="Create channel" aria-haspopup="dialog" aria-controls="server-create-channel-dialog" hidden>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+                                        </button>
+                                    </div>
                                     <p class="server-dialog-note" data-server-no-channels>No channels yet.</p>
                                     <div class="server-channel-list" data-server-channel-list></div>
                                 </div>
@@ -1392,6 +1439,10 @@
                                         </svg>
                                     </button>
                                     <h2 data-server-space-channel tabindex="-1">Server setup</h2>
+                                    <button class="dm-pane-toggle" type="button" data-server-overview-refresh
+                                        title="Refresh statistics" aria-label="Refresh statistics" hidden>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8.2 8.2 0 1 0 0 4m0-10v6h-6" /></svg>
+                                    </button>
                                     <button class="dm-pane-toggle" type="button" data-server-member-toggle
                                         aria-controls="server-member-pane" aria-expanded="true" aria-label="Hide member list" title="Hide member list" hidden>
                                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1443,6 +1494,18 @@
                                 </form>
                                 <section class="server-space-info" data-server-space-info hidden>
                                     <div class="dm-chat server-chat" data-server-chat-host hidden></div>
+                                    <section id="server-overview" class="server-overview" data-server-overview aria-label="Server overview" tabindex="0" hidden>
+                                        <div class="server-overview-card">
+                                            <div data-server-overview-content></div>
+                                            <p role="status" class="server-dialog-note" data-server-overview-status></p>
+                                            <div class="server-overview-empty" data-server-overview-empty hidden>
+                                                <h3>No text channels yet</h3>
+                                                <p class="server-dialog-note" data-server-empty-copy></p>
+                                                <button class="server-dialog-action server-dialog-action--primary" type="button"
+                                                    data-server-channel-create aria-haspopup="dialog" aria-controls="server-create-channel-dialog" hidden>Create channel</button>
+                                            </div>
+                                        </div>
+                                    </section>
                                 </section>
                             </div>
                             <aside class="server-member-pane" id="server-member-pane" data-server-member-pane aria-labelledby="server-members-title" hidden>
@@ -1488,6 +1551,79 @@
             </div>
         </div>
 
+        <template id="server-overview-content">
+            <div class="server-overview-identity">
+                <span class="server-workspace-icon" data-overview-icon aria-hidden="true"></span>
+                <div>
+                    <h3 data-overview-name></h3>
+                    <p class="server-dialog-note" data-overview-stat="created_at">Created <time></time></p>
+                </div>
+            </div>
+            <dl class="server-overview-stats">
+                <div data-overview-stat="members">
+                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m0-15a3.5 3.5 0 0 1 0 6m2 3a5 5 0 0 1 4 5v1"/></svg>Members</dt>
+                    <dd></dd>
+                </div>
+                <div data-overview-stat="online">
+                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /></svg>Online</dt>
+                    <dd></dd>
+                </div>
+                <div data-overview-stat="channels">
+                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h16M3 16h16M10 3 6 21M18 3l-4 18"/></svg>Channels</dt>
+                    <dd></dd>
+                </div>
+                <div data-overview-stat="messages">
+                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-6 3v-3a3 3 0 0 1-2-3V7a3 3 0 0 1 3-3Zm2 5h8m-8 4h5"/></svg>Messages</dt>
+                    <dd></dd>
+                </div>
+            </dl>
+        </template>
+        <dialog class="server-dialog server-settings-dialog" id="server-settings-dialog" aria-labelledby="server-settings-title">
+            <div class="server-dialog-header">
+                <h2 id="server-settings-title">Server settings</h2>
+                <button class="server-dialog-close" type="button" data-server-settings-close aria-label="Close server settings">&times;</button>
+            </div>
+            <form data-server-overview-form>
+                <p class="server-dialog-note" data-server-settings-status role="status"></p>
+                <div data-server-settings-panel hidden>
+                    <h3>Server overview</h3>
+                    <p class="server-dialog-note">Choose what members see on this server’s Overview page.</p>
+                    <div class="server-overview-preview" aria-label="Overview preview">
+                        <div class="server-overview-card" data-server-overview-content></div>
+                    </div>
+                    <fieldset class="server-overview-options">
+                        <legend>Visible statistics</legend>
+                        <label><input type="checkbox" name="show" value="members" />Members</label>
+                        <label><input type="checkbox" name="show" value="online" />Online</label>
+                        <label><input type="checkbox" name="show" value="channels" />Channels</label>
+                        <label><input type="checkbox" name="show" value="messages" />Messages</label>
+                        <label><input type="checkbox" name="show" value="created_at" />Creation date</label>
+                    </fieldset>
+                    <div data-server-overview-background></div>
+                </div>
+                <p class="server-dialog-status" role="alert" data-server-settings-error hidden></p>
+                <div class="server-dialog-footer">
+                    <button class="server-dialog-action" type="button" data-server-settings-close>Cancel</button>
+                    <button class="server-dialog-action server-dialog-action--primary" type="submit" disabled>Save changes</button>
+                </div>
+            </form>
+        </dialog>
+        <dialog class="server-dialog" id="server-create-channel-dialog" aria-labelledby="server-create-channel-title">
+            <div class="server-dialog-header">
+                <h2 id="server-create-channel-title">Create channel</h2>
+            </div>
+            <form class="server-dialog-panel">
+                <label for="server-channel-name">Channel name</label>
+                <input id="server-channel-name" name="channel" maxlength="48" placeholder="introductions"
+                    autocapitalize="none" autocomplete="off" aria-describedby="server-channel-name-hint" required autofocus />
+                <p class="server-dialog-note" id="server-channel-name-hint">Spaces become hyphens. Everyone in the server can join the conversation.</p>
+                <p class="server-dialog-status" role="alert" data-server-channel-error hidden></p>
+                <div class="server-dialog-footer">
+                    <button class="server-dialog-action" type="button" data-server-channel-cancel>Cancel</button>
+                    <button class="server-dialog-action server-dialog-action--primary" type="submit">Create channel</button>
+                </div>
+            </form>
+        </dialog>
         <template id="server-channel-invite-button">
             <button class="server-channel-invite" type="button" data-server-invite-open
                 aria-haspopup="dialog" aria-controls="server-invite-dialog">
@@ -1594,24 +1730,26 @@
         <script src="/js/context-menu.js?v=1"></script>
         <script src="/js/group-layout-model.js?v=1"></script>
         <script src="/js/group-card-templates.js?v=1"></script>
-        <script src="/js/chat-formatting.js?v=1"></script>
+        <script src="/js/chat-formatting.js?v=2"></script>
         <script src="/vendor/prism.js?v=1.30.0" data-manual></script>
-        <script src="/js/chat-attachments.js?v=8"></script>
+        <script src="/js/chat-attachments.js?v=9"></script>
+        <script src="/js/mentions.js?v=1"></script>
         <script src="/js/group-cards.js?v=2"></script>
         <script src="/js/group-memberships.js?v=2"></script>
         <script src="/js/colour-picker.js?v=2"></script>
         <script src="/js/group-chat-background.js?v=4"></script>
         <script src="/js/invites.js?v=1"></script>
         <script src="/js/dm-settings.js?v=1"></script>
-        <script src="/js/profile-surfaces.js?v=1"></script>
-        <script src="/js/friend-code.js?v=1"></script>
+        <script src="/js/profile-surfaces.js?v=2"></script>
+        <script src="/js/friend-code.js?v=2"></script>
         <script src="/js/group-editor.js?v=4"></script>
         <script src="/js/profile-crop.js?v=3"></script>
         <script src="/js/user-settings.js?v=9"></script>
         <script src="/js/chat-avatar.js?v=3"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
-        <script src="/js/api.js?v=14" defer></script>
-        <script src="/js/server-rail.js?v=9" defer></script>
+        <script src="/js/api.js?v=15" defer></script>
+        <script src="/js/server-overview.js?v=1" defer></script>
+        <script src="/js/server-rail.js?v=10" defer></script>
         <script src="../js/main.js?v=11" defer></script>
         <script>
     const setHomeCount = (name, count) => {
@@ -1830,6 +1968,9 @@
         let composerReplies = [];
         const closeChatFormatting = window.omexiChatFormatting.mount(dmInput, dmInputField);
         const chatAttachments = window.omexiChatAttachments.mount(dmInput, dmInputField);
+        const mentions = window.omexiMentions.mount({
+            api, thread: chatThread, composer: dmInputField, channel: () => currentChannelId
+        });
         const userActionsRoot = document.querySelector(".dm-user-actions");
         const dmAccountControlsHost = userActionsRoot.parentElement;
         const serverAccountControlsHost = document.querySelector("[data-server-account-controls]");
@@ -2508,6 +2649,7 @@
         };
 
         const resetDmInput = () => {
+            mentions.close();
             closeChatFormatting();
             clearComposerReplies();
             chatAttachments.reset();
@@ -4615,6 +4757,7 @@
             closeQuickStatusPanel();
             syncSelfIdentityUi();
             profileBackgroundEditor.open(myName, myStatusText);
+            mentions.openSettings();
             userSettingsPatternDraft = messageGroupPattern;
             copyCurrentMessageGroupSurfaceColorsToDraft();
             syncUserSettingsPatternUi();
@@ -4675,11 +4818,18 @@
                 return nextSurfaceColors[key] !== currentSurfaceColors[key];
             });
             const profileSurfaceChanges = profileBackgroundEditor.getUpdates();
+            const highlight = mentions.getChanges();
+            if (!highlight) {
+                setUserSettingsTab("appearance");
+                showToast("Enter a valid mention highlight colour.", "error");
+                return;
+            }
             if (!profileSurfaceChanges) {
                 setUserSettingsTab("appearance");
                 showToast("Check the profile background colour and angle before saving.", "error");
                 return;
             }
+            Object.assign(profileSurfaceChanges, highlight);
             const profileSurfacesChanged = Object.keys(profileSurfaceChanges).length > 0;
 
             if ((handleChanged || patternChanged || surfaceColorsChanged || profileSurfacesChanged) && !api) {
@@ -4737,6 +4887,7 @@
                 try {
                     const result = await api.updateProfileSurfaces(profileSurfaceChanges);
                     window.omexiProfileSurfaces.setOwn(myUserId, result.user.profile_surfaces);
+                    mentions.apply(result.user.profile_surfaces?.mention_highlight);
                 } catch (error) {
                     showToast(`Profile background update failed${error?.message ? `: ${error.message}` : "."}`, "error");
                     return;
@@ -4772,6 +4923,7 @@
             }
             userSettingsSaving = true;
             profileBackgroundEditor.setLocked(true);
+            mentions.setLocked(true);
             window.omexiUserSettings?.setMediaLocked(true);
             userSettingsSaveButtons.forEach((button) => { button.disabled = true; });
             let saved = false;
@@ -4781,6 +4933,7 @@
             } finally {
                 userSettingsSaving = false;
                 profileBackgroundEditor.setLocked(false);
+                mentions.setLocked(false);
                 window.omexiUserSettings?.setMediaLocked(false);
                 userSettingsSaveButtons.forEach((button) => { button.disabled = false; });
             }
@@ -7797,7 +7950,8 @@
         const messageStorageId = (message) => message.noteId ?? message.id;
         const replyExcerpt = (body) => String(body || "").replace(/\s+/g, " ").trim().slice(0, 160);
         const replyAuthor = (message) => message.display_name || message.username || "User";
-        const replyBody = (message) => message.body || (window.omexiChatAttachments.isCodeBlock(message.code_block) ? "Code block" : "");
+        const replyBody = (message) => window.omexiMentions.excerpt(message.body, message.mentions) ||
+            (window.omexiChatAttachments.isCodeBlock(message.code_block) ? "Code block" : "");
 
         const setComposerReplies = (replies) => {
             composerReplies = replies;
@@ -8216,7 +8370,7 @@
                 }
                 const uid = getMessageUid(message);
                 current.messages.push({
-                    body: message.body, codeBlock: message.code_block, createdAt, uid,
+                    body: message.body, codeBlock: message.code_block, mentions: message.mentions, createdAt, uid,
                     replies: getReplyReferences(message, messagesByUid)
                 });
             });
@@ -8227,13 +8381,13 @@
                 const items = group.messages.map((message, index) => {
                     const isEditing = message.uid === messageEditor?.uid;
                     const hasCode = window.omexiChatAttachments.isCodeBlock(message.codeBlock);
+                    const renderer = window.omexiMentions.renderer(message.mentions, myUserId, escapeHtml);
                     const messageContent = isEditing ? '<div data-edit-placeholder></div>'
-                        : window.omexiChatAttachments.render(message.codeBlock,
-                            `<p class="dm-text">${window.omexiChatFormatting.render(message.body, escapeHtml)}</p>`,
-                            Boolean(message.body), escapeHtml, message.body);
+                        : window.omexiChatAttachments.render(message.codeBlock, message.body, escapeHtml, renderer.render);
                     const hasReplies = message.replies.length > 0;
                     const lineClasses = [
                         "dm-message-line",
+                        renderer.pinged ? "is-ping" : "",
                         index === 0 ? "is-first" : "",
                         isEditing ? "is-editing" : "",
                         hasCode ? "has-code" : "",
@@ -8337,6 +8491,7 @@
         let messageContextOpen = false;
         const messageMenu = window.omexiContextMenu.create("message-actions", [
             { reply: "Reply", "view-profile": "View profile", "direct-message": "Direct message",
+              mention: "Mention", "silent-mention": "Mention silently",
               "jump-latest": "Jump to latest", "write-message": "Write a message", invite: "Invite people" },
             { "copy-text": "Copy text", "copy-id": "Copy message ID", "copy-author-id": "Copy author ID",
               "copy-handle": "Copy handle", "copy-user-id": "Copy user ID", "copy-channel-id": "Copy channel ID",
@@ -8389,11 +8544,15 @@
             const opener = trigger.closest(".dm-message-avatar")?.closest(".dm-message-group")?.querySelector(".dm-name-trigger") || trigger;
             const username = identity.username || identity.public_username;
             const id = identity.userId || identity.user_id || identity.id;
+            const canMention = currentChannelId && id && dmInputField.getClientRects().length &&
+                trigger.closest(".dm-thread, .groups-member");
             messageMenu.open({
                 label: "User actions", anchor, trigger: opener,
                 actions: {
                     "view-profile": () => openProfileModal(identity, opener),
                     "direct-message": canMessagePerson(identity) && (() => messagePerson(identity)),
+                    mention: canMention && (() => mentions.insert(id, false)),
+                    "silent-mention": canMention && (() => mentions.insert(id, true)),
                     "copy-handle": username && (() => copyMenuValue(formatHandle(username, identity.discriminator))),
                     "copy-user-id": id && (() => copyMenuValue(id))
                 }
@@ -8826,6 +8985,7 @@
                     return;
                 }
                 socketReconnectAttempt = 0;
+                window.dispatchEvent(new Event("omexi:socket-open"));
                 void loadFriendRequestState();
                 friendCode.sync();
                 void loadDmConversations();
@@ -8870,6 +9030,10 @@
                     void loadFriendRequestState();
                 } else if (payload?.type === "friend_code_changed") {
                     friendCode.sync();
+                } else if (payload?.type === "server_channels_changed" || payload?.type === "server_overview_changed") {
+                    const name = payload.type === "server_channels_changed"
+                        ? "omexi:server-channels-changed" : "omexi:server-overview-changed";
+                    window.dispatchEvent(new CustomEvent(name, { detail: payload }));
                 } else if (payload?.type === "server_membership_changed") {
                     window.dispatchEvent(new CustomEvent("omexi:server-membership-changed", {
                         detail: { serverId: payload.serverId }
@@ -9400,6 +9564,7 @@
                     .then((result) => {
                         myUserId = result?.user?.id || null;
                         window.omexiProfileSurfaces.setOwn(myUserId, result?.user?.profile_surfaces);
+                        mentions.apply(result?.user?.profile_surfaces?.mention_highlight);
                         myUsername = result?.user?.username || myUsername;
                         myName = result?.user?.display_name || result?.user?.username || "You";
                         myDiscriminator = result?.user?.discriminator || myDiscriminator;

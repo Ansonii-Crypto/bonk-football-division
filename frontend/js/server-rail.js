@@ -27,6 +27,16 @@
     const noChannels = workspace.querySelector("[data-server-no-channels]");
     const channelHeading = workspace.querySelector("[data-server-space-channel]");
     const channelInviteButton = document.getElementById("server-channel-invite-button");
+    const inviteDialog = document.getElementById("server-invite-dialog");
+    const overviewLink = workspace.querySelector("[data-server-overview-open]");
+    const settings = workspace.querySelector("[data-server-settings]");
+    const createButtons = workspace.querySelectorAll("[data-server-channel-create]");
+    const createDialog = document.getElementById("server-create-channel-dialog");
+    const createForm = createDialog.querySelector("form");
+    const createCancel = createForm.querySelector("[data-server-channel-cancel]");
+    const createSubmit = createForm.querySelector('[type="submit"]');
+    const createError = createForm.querySelector("[data-server-channel-error]");
+    const overview = window.omexiServerOverview.mount({ workspace, paintIcon });
     const members = workspace.querySelector("[data-server-member-pane]");
     const workspaceGrid = members.closest(".server-workspace-grid");
     const memberToggle = workspace.querySelector("[data-server-member-toggle]");
@@ -49,9 +59,9 @@
         }
     }, { root: memberList, rootMargin: "80px 0px" });
     const serverMenu = window.omexiContextMenu.create("server-actions", [
-        { "open-server": "Open server", "open-channel": "Open channel", invite: "Invite people" },
+        { "open-server": "Open server", "open-channel": "Open channel", invite: "Invite people", "server-settings": "Server settings" },
         { "copy-server-id": "Copy server ID", "copy-channel-name": "Copy channel name", "copy-channel-id": "Copy channel ID" },
-        { "leave-server": "Leave server", "delete-server": "Delete server" }
+        { "delete-channel": "Delete channel", "leave-server": "Leave server", "delete-server": "Delete server" }
     ]);
     const deleteDialog = document.getElementById("server-delete-dialog");
     const deleteForm = deleteDialog.querySelector("form");
@@ -74,6 +84,7 @@
     let selectedMember = null;
     let memberMediaRequest = null;
     let deleteTarget;
+    let inviteChannelId;
     const removingServers = new Set();
 
     function initials(name) {
@@ -171,6 +182,10 @@
             label: "Server actions", anchor: trigger,
             actions: {
                 "open-server": server.id !== selectedServer?.id && (() => showServer(server)),
+                "server-settings": server.is_owner && (() => {
+                    if (server.id !== selectedServer?.id) showServer(server);
+                    void overview.openSettings();
+                }),
                 "copy-server-id": () => window.omexiContextMenu.copy(server.id),
                 [server.is_owner ? "delete-server" : "leave-server"]: () => leaveOrDeleteServer(server, trigger)
             }
@@ -179,8 +194,9 @@
 
     function openChannelActions(event) {
         const row = event.target.closest(".server-channel-row");
-        const trigger = row?.querySelector("[data-server-channel]");
-        const channel = channels.find((entry) => String(entry.id) === trigger?.dataset.serverChannel);
+        const button = row?.querySelector("[data-server-channel]");
+        const trigger = event.target.closest("[data-server-channel-actions]") || button;
+        const channel = channels.find((entry) => String(entry.id) === button?.dataset.serverChannel);
         if (!channel || !selectedServer) return;
         event.preventDefault();
         serverMenu.open({
@@ -189,7 +205,8 @@
                 "open-channel": channel.id !== selectedChannel?.id && (() => selectChannel(channel)),
                 invite: selectedServer.is_owner && (() => openChannelInvite(channel)),
                 "copy-channel-name": () => window.omexiContextMenu.copy(channel.name),
-                "copy-channel-id": () => window.omexiContextMenu.copy(channel.id)
+                "copy-channel-id": () => window.omexiContextMenu.copy(channel.id),
+                "delete-channel": selectedServer.is_owner && (() => confirmDelete(selectedServer, trigger, channel))
             }
         });
     }
@@ -217,10 +234,17 @@
     }
 
     function selectChannel(channel) {
-        const heading = channel ? "#" + channel.name : "Text channels";
+        const heading = channel ? "#" + channel.name : "Server overview";
         channelHeading.textContent = heading;
         channelHeading.title = heading;
+        overviewLink.hidden = !selectedServer;
+        if (selectedServer && !channel) overviewLink.setAttribute("aria-current", "page");
+        else overviewLink.removeAttribute("aria-current");
+        settings.hidden = !selectedServer?.is_owner;
+        for (const button of createButtons) button.hidden = !selectedServer?.is_owner;
+        overview.sync(selectedServer, !channel, channels.length);
         if (selectedChannel?.channel_id === channel?.channel_id) return;
+        closeMemberProfile();
         selectedChannel = channel;
         for (const button of channelList.querySelectorAll("[data-server-channel]")) {
             if (button.dataset.serverChannel === String(channel?.id)) button.setAttribute("aria-current", "page");
@@ -245,7 +269,17 @@
     function showChannels(entries, preferredChannel = selectedChannel) {
         channels = entries.filter((channel) => Number.isSafeInteger(channel?.channel_id));
         noChannels.hidden = channels.length > 0;
-        const activeChannel = channels.find((channel) => channel.channel_id === preferredChannel?.channel_id) || channels[0] || null;
+        const activeChannel = preferredChannel
+            ? channels.find((channel) => channel.channel_id === preferredChannel.channel_id) || channels[0] || null
+            : null;
+        // The server list only carries its first channel. Never reopen a stale one.
+        if (selectedServer) {
+            selectedServer.channel = channels[0] ?? null;
+            const stored = servers.get(String(selectedServer.id));
+            if (stored) stored.channel = selectedServer.channel;
+        }
+        const focusedId = channelList.contains(document.activeElement)
+            ? document.activeElement.closest(".server-channel-row")?.querySelector("[data-server-channel]")?.dataset.serverChannel : null;
         channelList.replaceChildren(...channels.map((channel) => {
             const row = document.createElement("div");
             row.className = "server-channel-row";
@@ -253,6 +287,7 @@
             button.type = "button";
             button.className = "server-channel";
             button.dataset.serverChannel = channel.id;
+            button.title = "#" + channel.name;
             button.setAttribute("aria-keyshortcuts", "Shift+F10");
             if (channel === activeChannel) button.setAttribute("aria-current", "page");
             const marker = document.createElement("span");
@@ -270,9 +305,19 @@
                 invite.setAttribute("aria-label", invite.title);
                 row.append(invite);
             }
+            const actions = document.createElement("button");
+            actions.type = "button";
+            actions.className = "server-channel-tool";
+            actions.dataset.serverChannelActions = "";
+            actions.title = "Options for #" + channel.name;
+            actions.setAttribute("aria-label", actions.title);
+            actions.setAttribute("aria-haspopup", "menu");
+            actions.textContent = "⋯";
+            row.append(actions);
             return row;
         }));
         selectChannel(activeChannel);
+        if (focusedId) (channelList.querySelector('[data-server-channel="' + focusedId + '"]') || channelHeading).focus({ preventScroll: true });
     }
 
     async function loadChannels(serverId) {
@@ -291,6 +336,7 @@
     function openChannelInvite(channel) {
         if (!selectedServer?.is_owner) return;
         const serverId = selectedServer.id;
+        inviteChannelId = channel.id;
         return window.omexiInvites.share("#" + channel.name, async () => {
             const result = await api.getServerChannelInvite(serverId, channel.id);
             return result.invite_code;
@@ -463,7 +509,8 @@
         status.hidden = !profileStatus;
         window.omexiProfileSurfaces.paint(memberProfile, "compact_profile", memberSurfaces.get(trigger), { userId: profileId });
         memberProfile.hidden = false;
-        window.omexiMemberProfilePosition.attach(memberProfile, trigger, details.querySelector(".dm-thread"));
+        window.omexiMemberProfilePosition.attach(memberProfile, trigger,
+            details.querySelector(".dm-thread") || details.querySelector("[data-server-overview]"));
         memberProfileExpand.focus({ preventScroll: true });
 
         const request = new AbortController();
@@ -552,7 +599,7 @@
             if (invitedChannel && !entries.some((channel) => channel?.id === invitedChannel.id)) {
                 entries = [...entries, invitedChannel];
             }
-            showChannels(entries, invitedChannel ?? selectedChannel);
+            showChannels(entries, invitedChannel ?? server.channel);
         }
         void loadChannels(server.id);
         renderRails();
@@ -595,15 +642,19 @@
     }
     window.omexiContextMenu.bind(channelList, openChannelActions);
 
+    function confirmDelete(server, trigger, channel = null) {
+        deleteTarget = { server, trigger, channel };
+        deleteDialog.querySelector("#server-delete-title").textContent = channel ? "Delete channel?" : "Delete server?";
+        deleteDialog.querySelector("#server-delete-description").textContent = channel
+            ? "#" + channel.name + " and all its messages will be permanently deleted. Its invite code will expire."
+            : server.name + " and its channel history will be permanently deleted. Its invite codes will expire.";
+        deleteSubmit.textContent = channel ? "Delete channel" : "Delete server";
+        deleteError.hidden = true;
+        deleteDialog.showModal();
+    }
+
     async function leaveOrDeleteServer(server, trigger) {
-        if (server.is_owner) {
-            deleteTarget = { server, trigger };
-            deleteDialog.querySelector("#server-delete-description").textContent =
-                server.name + " and its channel history will be permanently deleted. Its invite codes will expire.";
-            deleteError.hidden = true;
-            deleteDialog.showModal();
-            return;
-        }
+        if (server.is_owner) return confirmDelete(server, trigger);
         try {
             await removeServer(server);
         } catch (error) {
@@ -617,7 +668,11 @@
         if (deleteSubmit.disabled) event.preventDefault();
     });
     deleteDialog.addEventListener("close", () => {
-        focusServerRail(deleteTarget?.trigger);
+        if (deleteTarget?.channel) {
+            if (selectedServer?.id === deleteTarget.server.id) {
+                (deleteTarget.trigger.isConnected ? deleteTarget.trigger : channelHeading).focus({ preventScroll: true });
+            }
+        } else focusServerRail(deleteTarget?.trigger);
         deleteTarget = null;
     });
     deleteForm.addEventListener("submit", async (event) => {
@@ -626,14 +681,97 @@
         deleteCancel.disabled = deleteSubmit.disabled = true;
         deleteError.hidden = true;
         try {
-            await removeServer(deleteTarget.server);
+            const { server, channel } = deleteTarget;
+            if (channel) {
+                await api.deleteServerChannel(server.id, channel.id);
+                channelsChanged({ serverId: server.id, deletedChannelId: channel.id });
+            } else {
+                await removeServer(server);
+            }
             deleteDialog.close();
         } catch (error) {
-            deleteError.textContent = error.message || "Could not delete the server.";
+            deleteError.textContent = error.message || "Could not complete the deletion.";
             deleteError.hidden = false;
         } finally {
             deleteCancel.disabled = deleteSubmit.disabled = false;
         }
+    });
+
+    function channelsChanged({ serverId, deletedChannelId }) {
+        if (serverId !== selectedServer?.id) {
+            void refreshServers();
+            return;
+        }
+        if (deletedChannelId) {
+            if (inviteDialog.open && inviteChannelId === deletedChannelId) inviteDialog.close();
+            if (deleteTarget?.channel?.id === deletedChannelId && !deleteSubmit.disabled) deleteDialog.close();
+            const index = channels.findIndex((channel) => channel.id === deletedChannelId);
+            if (index !== -1) {
+                const remaining = channels.filter((channel) => channel.id !== deletedChannelId);
+                const next = selectedChannel?.id === deletedChannelId ? remaining[index] ?? remaining.at(-1) : selectedChannel;
+                showChannels(remaining, next);
+            }
+        }
+        void loadChannels(serverId);
+    }
+
+    function normalizeChannelName(value) {
+        const name = value.trim().toLowerCase().replace(/\s+/g, "-");
+        return /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(name) ? name : "";
+    }
+
+    const invalidChannelName = "Use letters, numbers, spaces or hyphens in the channel name.";
+    for (const button of createButtons) {
+        button.addEventListener("click", () => {
+            if (!selectedServer?.is_owner || createDialog.open) return;
+            createForm.reset();
+            createError.hidden = true;
+            createDialog.showModal();
+        });
+    }
+    createCancel.addEventListener("click", () => createDialog.close());
+    createDialog.addEventListener("cancel", (event) => {
+        if (createSubmit.disabled) event.preventDefault();
+    });
+    createForm.elements.channel.addEventListener("input", () => { createError.hidden = true; });
+    createForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!selectedServer?.is_owner || createSubmit.disabled) return;
+        const serverId = selectedServer.id;
+        const input = createForm.elements.channel;
+        const name = normalizeChannelName(input.value);
+        if (!name) {
+            createError.textContent = invalidChannelName;
+            createError.hidden = false;
+            input.focus();
+            return;
+        }
+        createError.hidden = true;
+        createCancel.disabled = createSubmit.disabled = input.disabled = true;
+        try {
+            const { channel } = await api.createServerChannel(serverId, name);
+            if (selectedServer?.id !== serverId) return;
+            createDialog.close();
+            // A socket event can arrive before the HTTP response.
+            const entries = channels.some((item) => item.id === channel.id) ? channels : [...channels, channel];
+            showChannels(entries, channel);
+            channelHeading.focus({ preventScroll: true });
+            void loadChannels(serverId);
+        } catch (error) {
+            createError.textContent = error.message || "Could not create the channel.";
+            createError.hidden = false;
+        } finally {
+            createCancel.disabled = createSubmit.disabled = input.disabled = false;
+            if (createDialog.open) input.focus();
+        }
+    });
+    overviewLink.addEventListener("click", () => selectChannel(null));
+    inviteDialog.addEventListener("close", () => { inviteChannelId = null; });
+    window.addEventListener("omexi:server-channels-changed", (event) => channelsChanged(event.detail));
+    window.addEventListener("omexi:socket-open", () => {
+        if (selectedServer) void loadChannels(selectedServer.id);
+        void overview.refresh();
+        void refreshServers();
     });
     nameField.addEventListener("input", () => { if (draft) renderDraftIcon(); });
     channelChoice.forEach((input) => input.addEventListener("change", updateCustomChannel));
@@ -684,10 +822,9 @@
             showStep(draft.step + 1);
             return;
         }
-        const channel = channelChoice.value === "custom"
-            ? channelField.value.trim().toLowerCase().replace(/\s+/g, "-") : "general";
-        if (!/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(channel)) {
-            showSetupError("Use letters, numbers, spaces or hyphens in the channel name.");
+        const channel = channelChoice.value === "custom" ? normalizeChannelName(channelField.value) : "general";
+        if (!channel) {
+            showSetupError(invalidChannelName);
             channelField.focus();
             return;
         }
@@ -711,6 +848,7 @@
     });
 
     channelList.addEventListener("click", (event) => {
+        if (event.target.closest("[data-server-channel-actions]")) return openChannelActions(event);
         const button = event.target.closest("[data-server-channel], [data-server-invite-open]");
         if (!button) return;
         const inviteId = button.dataset.serverInviteOpen;
@@ -762,6 +900,8 @@
         if (event.detail.view === "server") return;
         lastView = event.detail.view;
         if (!draft && !selectedServer) return;
+        if (createDialog.open) createDialog.close();
+        if (deleteTarget?.channel && deleteDialog.open) deleteDialog.close();
         resetDraft();
         selectedServer = null;
         memberRevision += 1;

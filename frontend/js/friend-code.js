@@ -55,6 +55,7 @@
         const field = (name) => panel.querySelector("[data-friend-code-" + name + "]");
         const value = field("value");
         const search = field("search");
+        const clearSearch = field("clear");
         const results = field("results");
         const state = field("state");
         const feedback = field("feedback");
@@ -108,6 +109,7 @@
         function filterPeople() {
             clearTimeout(searchTimer);
             searchRequest?.abort();
+            clearSearch.hidden = !search.value;
             const query = search.value.trim();
             results.replaceChildren();
             const matches = blocked.filter((user) => !query || String(user.id) === query ||
@@ -203,6 +205,17 @@
             else { value.select(); status("Copy the selected code manually.", true); }
         });
         search.addEventListener("input", () => { status(""); filterPeople(); });
+        clearSearch.addEventListener("click", () => {
+            search.value = "";
+            search.dispatchEvent(new Event("input", { bubbles: true }));
+            search.focus();
+        });
+        search.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape" || event.isComposing || !search.value || search.readOnly) return;
+            event.preventDefault();
+            event.stopPropagation();
+            clearSearch.click();
+        });
         field("block-form").addEventListener("submit", (event) => {
             event.preventDefault();
             if (!field("block-id").hidden) changeBlock(search.value.trim(), true);

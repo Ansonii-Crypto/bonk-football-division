@@ -322,6 +322,66 @@ test("server setup migrates existing memberships and finalizes once with its fir
     assert.equal(joined.body.server.invite_code, undefined);
     const members = await request(`servers/${server.id}/members`, { cookie: guest });
     assert.deepEqual(members.body.members.map((member) => member.username), ["legacy-owner", "server-setup-guest"]);
+
+    // A legacy server-wide invite must not silently follow a deleted first channel.
+    const legacyChannels = `servers/${migrated[0].id}/channels`;
+    const another = await request(legacyChannels, { cookie, data: { name: "News" } });
+    assert.equal(another.status, 201);
+    const removeFirst = await request(`${legacyChannels}/${migrated[0].channel.id}`, { cookie, method: "DELETE" });
+    assert.equal(removeFirst.status, 200);
+    assert.equal((await request("servers/join", { cookie: guest, data: { invite_code: legacyInvite } })).status, 404);
+    const nextInvite = (await request("servers", { cookie })).body.servers[0].invite_code;
+    assert.deepEqual((await request("servers/join", { cookie: guest, data: { invite_code: nextInvite } })).body.channel,
+        another.body.channel);
+});
+
+test("empty servers survive startup and can receive a new first channel", { timeout: 30000 }, async (t) => {
+    const { directory, request } = await startFixture(t);
+    const username = "empty-owner";
+    const cookie = await register(request, username);
+    const data = { name: "Empty", creation_key: "12345678-1234-1234-1234-123456789abc" };
+    const { server } = (await request("servers", { cookie, data })).body;
+    const endpoint = `servers/${server.id}/channels`;
+    const overview = `servers/${server.id}/overview`;
+    const settings = { visible: [], background: { pattern: "dots", base: "#FFFFFF", accent: "#115588" } };
+    assert.equal((await request(overview, { cookie, method: "PUT", data: settings })).status, 200);
+    assert.equal((await request(`${endpoint}/${server.channel.id}`, { method: "DELETE", cookie })).status, 200);
+    const retry = await request("servers", { cookie, data });
+    assert.equal(retry.status, 200);
+    assert.equal(retry.body.server.channel, null);
+    assert.equal(retry.body.server.invite_code, undefined);
+
+    const restarted = await startFixture(t, async (copyDirectory) => {
+        const db = new sqlite.Database(path.join(directory, "omexi.db"));
+        try {
+            await new Promise((resolve, reject) => db.run("VACUUM INTO ?", [path.join(copyDirectory, "omexi.db")],
+                (error) => error ? reject(error) : resolve()));
+        } finally {
+            await new Promise((resolve) => db.close(resolve));
+        }
+    });
+    const login = await restarted.request("login", { data: { username, password: "test-password" } });
+    const owner = login.cookie;
+    const list = () => restarted.request("servers", { cookie: owner }).then(({ body }) => body.servers[0]);
+    assert.deepEqual(await list(), retry.body.server);
+    assert.deepEqual((await restarted.request(endpoint, { cookie: owner })).body.channels, []);
+    const current = (await restarted.request(overview, { cookie: owner })).body;
+    assert.deepEqual(current.settings, settings);
+    assert.equal(current.stats.channels, 0);
+    assert.equal(current.stats.messages, 0);
+    const create = (name) => restarted.request(endpoint, { cookie: owner, data: { name } });
+    const attempts = await Promise.all([create(" New  Room "), create("new-room")]);
+    assert.deepEqual(attempts.map(({ status }) => status).sort(), [201, 409]);
+    const next = await list();
+    assert.equal(next.channel.name, "new-room");
+    assert.notEqual(next.channel.id, server.channel.id);
+    assert.notEqual(next.channel.channel_id, server.channel.channel_id);
+    assert.notEqual(next.invite_code, server.invite_code);
+    const guest = await register(restarted.request, "empty-guest");
+    const join = (invite_code) => restarted.request("servers/join", { cookie: guest, data: { invite_code } });
+    assert.equal((await join(server.invite_code)).status, 404);
+    assert.deepEqual((await join(next.invite_code)).body.channel, next.channel);
+    assert.deepEqual((await restarted.request(overview, { cookie: guest })).body, { settings, stats: {} });
 });
 
 test("server members may leave and rejoin, and owners may delete servers and their invites", { timeout: 30000 }, async (t) => {

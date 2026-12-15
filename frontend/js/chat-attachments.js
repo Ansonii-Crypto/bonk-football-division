@@ -619,25 +619,28 @@
         return offset === body.length ? parts : null;
     }
 
-    function render(block, messageMarkup, hasText, escapeHtml, body) {
-        if (!isCodeBlock(block)) return messageMarkup;
+    function render(block, body, escapeHtml, renderText) {
+        const paragraph = () => `<p class="dm-text">${renderText(body)}</p>`;
+        if (!isCodeBlock(block)) return paragraph();
         const position = codePosition(block);
         const fullWidth = block.width === 100;
         const code = codeMarkup(block, escapeHtml);
         const captions = readCaptionParts(body, block.caption_lengths, position, fullWidth);
         const classes = ["chat-code-message", `position-${position}`];
         if (fullWidth) classes.push("is-full-width");
-        if (hasText) classes.push("has-text");
-        let content = (hasText ? messageMarkup : "") + code;
+        if (body) classes.push("has-text");
+        let content;
 
         if (captions) {
             classes.push("has-caption-regions");
             const renderCaption = (text, region) => text
-                ? `<p class="dm-text chat-code-caption-${region}">${window.omexiChatFormatting.render(text, escapeHtml)}</p>`
+                ? `<p class="dm-text chat-code-caption-${region}">${renderText(text)}</p>`
                 : "";
             const [above, left, right, below] = captions;
             content = renderCaption(above, "above") + renderCaption(left, "left") + code +
                 renderCaption(right, "right") + renderCaption(below, "below");
+        } else {
+            content = (body ? paragraph() : "") + code;
         }
 
         return `<div class="${classes.join(" ")}" style="--chat-code-width:${block.width}%">${content}</div>`;

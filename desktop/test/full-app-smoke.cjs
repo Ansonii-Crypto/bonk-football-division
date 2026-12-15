@@ -269,6 +269,52 @@ async function run() {
   await click('#message-actions [data-action="write-message"]');
   assert.ok(await evaluate(`document.activeElement.matches('.server-chat .dm-input textarea')`), 'history action focuses the channel composer');
   console.log('PASS: server, channel and history menus follow their targets independently of pointer coordinates');
+  const createChannel = async (name, expected, trigger = '[data-server-channel-create]') => {
+    await click(trigger);
+    await evaluate(`(() => {
+      const input = document.querySelector('#server-channel-name');
+      input.value = ${JSON.stringify(name)};
+      input.form.requestSubmit();
+    })()`);
+    await until(() => evaluate(`document.querySelector('[data-server-space-channel]').textContent === ${JSON.stringify(expected)} &&
+      Boolean(document.querySelector('.server-chat .dm-input'))`), 'opening ' + expected);
+  };
+  const deleteCurrentChannel = async (remaining) => {
+    await click('.server-channel-row:has([aria-current]) [data-server-channel-actions]');
+    await click('#server-actions [data-action="delete-channel"]');
+    assert.equal(await evaluate("document.querySelector('#server-delete-title').textContent"), 'Delete channel?');
+    await click('#server-delete-dialog [type="submit"]');
+    await until(() => evaluate(`!document.querySelector('#server-delete-dialog').open &&
+      document.querySelectorAll('[data-server-channel]').length === ${remaining}`), 'deleting the selected channel');
+  };
+  await createChannel('Team News', '#team-news');
+  await click('[data-server-overview-open]');
+  const channelCount = '#server-overview [data-overview-stat="channels"] dd';
+  await until(() => evaluate(`document.querySelector(${JSON.stringify(channelCount)})?.textContent === '2'`), 'server statistics');
+  await click('[data-server-settings]');
+  await until(() => evaluate("!document.querySelector('[data-server-settings-panel]').hidden"), 'loading overview settings');
+  await click('[data-server-overview-form] input[value="messages"]');
+  await evaluate(`(() => {
+    const field = document.querySelector('#server-overview-pattern');
+    field.value = 'gradient';
+    field.dispatchEvent(new Event('change'));
+  })()`);
+  await click('[data-server-overview-form] [type="submit"]');
+  await until(() => evaluate(`(() => {
+    const page = document.getElementById('server-overview');
+    return !document.querySelector('#server-settings-dialog').open &&
+      !page.querySelector('[data-overview-stat="messages"]') &&
+      page.style.backgroundImage.startsWith('linear-gradient') && getComputedStyle(page).backgroundSize === 'auto';
+  })()`), 'custom overview statistics and full-width background');
+  await click('[data-server-channel]');
+  await deleteCurrentChannel(1);
+  await deleteCurrentChannel(0);
+  await until(() => evaluate(`!document.getElementById('server-overview').hidden &&
+    !document.querySelector('[data-server-overview-empty]').hidden &&
+    !document.querySelector('.server-chat .dm-input') &&
+    document.querySelector(${JSON.stringify(channelCount)})?.textContent === '0'`), 'the overview replaces the last channel');
+  await createChannel('Welcome', '#welcome', '[data-server-overview-empty] [data-server-channel-create]');
+  console.log('PASS: owner channel management, permanent server overview, custom settings and empty server recovery');
   const waitForProfileImages = () => until(() => evaluate(`Boolean(
     document.querySelector('[data-user-media-upload="avatar"]:enabled')
   )`), 'profile image controls');

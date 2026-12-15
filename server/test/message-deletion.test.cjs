@@ -274,6 +274,71 @@ test("conversations preserve history and replies while only senders can delete",
         assert.deepEqual(deletedRows, { channels: 0, messages: 0 });
     });
 
+    await t.test("channel and overview changes are owner-only and reach all connected server members", async (t) => {
+        const server = (await post("servers", owner, { name: "Live channels" })).body.server;
+        const endpoint = `servers/${server.id}`;
+        const channels = endpoint + "/channels";
+        const overview = endpoint + "/overview";
+        const stranger = await socketFor(t, url, outsider);
+        const getOverview = (cookie) => request(overview, { cookie });
+        const configure = (cookie, data) => request(overview, { cookie, data, method: "PUT" });
+        const settings = { visible: ["members", "messages"], background: {
+            pattern: "gradient", angle: 233, base: "#CCEEFF", accent: "#001122"
+        } };
+        const create = (cookie, name) => post(channels, cookie, { name });
+        const waitForMembers = async (type, matches = () => true) => {
+            const isEvent = (event) => event.type === type && event.serverId === server.id && matches(event);
+            await Promise.all([senderWindow, otherWindow].map((client) => client.waitFor(isEvent)));
+            assert.equal(stranger.events.some(isEvent), false);
+        };
+        assert.equal((await post("servers/join", member, { invite_code: server.invite_code })).status, 200);
+        assert.equal((await create(outsider, "Room")).status, 404);
+        assert.equal((await create(member, "Room")).status, 403);
+        assert.equal((await create(owner, "#invalid")).status, 400);
+        assert.equal((await create(owner, "a".repeat(49))).status, 400);
+        assert.equal((await getOverview(outsider)).status, 404);
+        assert.equal((await configure(outsider, settings)).status, 404);
+        assert.equal((await configure(member, settings)).status, 403);
+        assert.equal((await configure(owner, { ...settings, background: "url(image)" })).status, 400);
+        assert.equal((await configure(owner, { ...settings, visible: ["token"] })).status, 400);
+        assert.equal((await configure(owner, { ...settings, visible: ["members", "members"] })).status, 400);
+        const result = await create(owner, "New room");
+        assert.equal(result.status, 201);
+        const channel = result.body.channel;
+        await waitForMembers("server_channels_changed", (event) => event.createdChannelId === channel.id);
+        assert.deepEqual((await request(channels, { cookie: member })).body.channels, [server.channel, channel]);
+        const messages = `channels/${channel.channel_id}/messages`;
+        otherWindow.subscribe(channel.channel_id);
+        await otherWindow.waitFor((event) => event.type === "subscribed" && event.channelId === channel.channel_id);
+        assert.equal((await post(messages, member, { body: "Only here" })).status, 200);
+        const original = `channels/${server.channel.channel_id}/messages`;
+        assert.deepEqual((await request(original, { cookie: member })).body.messages, []);
+        const allStats = (await getOverview(member)).body.stats;
+        assert.ok(allStats.created_at > 0);
+        assert.deepEqual(allStats, { members: 2, online: 2, channels: 2, messages: 1, created_at: allStats.created_at });
+        const changed = await configure(owner, settings);
+        assert.deepEqual(changed.body, { settings, stats: allStats });
+        await waitForMembers("server_overview_changed");
+        assert.deepEqual((await getOverview(member)).body, { settings, stats: { members: 2, messages: 1 } });
+        const target = `${channels}/${channel.id}`;
+        const invite = (await post(target + "/invites", owner)).body.invite_code;
+        assert.equal((await remove(target, outsider)).status, 404);
+        assert.equal((await remove(target, member)).status, 403);
+        assert.equal((await remove(channels + "/overview", owner)).status, 404);
+        assert.equal((await remove(target, owner)).status, 200);
+        await waitForMembers("server_channels_changed", (event) => event.deletedChannelId === channel.id);
+        assert.equal((await remove(target, owner)).status, 404);
+        assert.equal((await post("servers/join", outsider, { invite_code: invite })).status, 404);
+        assert.equal((await request(messages, { cookie: member })).status, 403);
+        assert.equal((await post(messages, owner, { body: "Gone" })).status, 403);
+        const beforeResubscribe = otherWindow.events.length;
+        otherWindow.subscribe(channel.channel_id);
+        await otherWindow.waitFor((event, index) => index >= beforeResubscribe && event.type === "error" && event.message === "Forbidden");
+        assert.equal((await getOverview(member)).body.stats.messages, 0);
+        assert.equal((await post(original, member, { body: "Still here" })).status, 200);
+        assert.equal((await remove(endpoint, owner)).status, 200);
+    });
+
     await t.test("friend request changes notify only the accounts involved", async (t) => {
         const senderName = "friend-sender";
         const recipientName = "friend-recipient";
@@ -853,6 +918,46 @@ test("conversations preserve history and replies while only senders can delete",
         assert.equal(storedNote.text, nextNote.text);
         assert.equal(storedNote.updated_at, updatedNote.body.note.updated_at);
         assert.equal(storedNote.created_at, note.body.note.created_at);
+    });
+
+    await t.test("mentions resolve only channel participants and survive edits, history and live delivery", async () => {
+        const profile = async (cookie) => (await request("me", { cookie })).body.user;
+        const recipient = await profile(member);
+        const unrelated = await profile(outsider);
+        const { server } = (await post("servers", owner, { name: "Mentions" })).body;
+        await post("servers/join", member, { invite_code: server.invite_code });
+        for (const id of [dmId, groupId, server.channel.channel_id]) {
+            const search = `channels/${id}/mentions`;
+            const endpoint = `channels/${id}/messages`;
+            assert.equal((await request(search, { cookie: outsider })).status, 403);
+            assert.equal((await request(search)).status, 401);
+            const result = await request(search + "?q=" + encodeURIComponent(recipient.username.toUpperCase()), { cookie: owner });
+            assert.deepEqual(result.body.people.map(person => person.id), [recipient.id]);
+            const raw = `<@${recipient.id}> <!@${recipient.id}> <@${unrelated.id}>`;
+            const sent = await post(endpoint, owner, { body: raw });
+            const message = sent.body.message;
+            assert.equal(message.body, raw);
+            assert.deepEqual(message.mentions, result.body.people);
+            if (id === groupId) {
+                const live = await otherWindow.waitFor(e => e.type === "message" && e.message.id === message.id);
+                assert.deepEqual(live.message.mentions, result.body.people);
+            }
+            const edited = await patch(endpoint + "/" + message.id, owner, { body: `<!@${recipient.id}>` });
+            assert.deepEqual(edited.body.message.mentions, result.body.people);
+            const history = await request(endpoint + "?limit=1", { cookie: member });
+            assert.deepEqual(history.body.messages[0].mentions, result.body.people);
+            const cleared = await patch(endpoint + "/" + message.id, owner, { body: "No more tags" });
+            assert.deepEqual(cleared.body.message.mentions, []);
+        }
+        const highlight = { pattern: "solid", base: "#DDCCFF", accent: "#DDCCFF" };
+        const change = (value) => request("me/profile-surfaces", { cookie: member, method: "PUT",
+            data: { profile_surfaces: { mention_highlight: value } } });
+        assert.equal((await change(highlight)).status, 200);
+        assert.deepEqual((await profile(member)).profile_surfaces.mention_highlight, highlight);
+        const roster = (await request(`groups/${groupResult.body.group.id}/members`, { cookie: owner })).body.members;
+        assert.equal(roster.find(person => person.id === recipient.id).profile_surfaces.mention_highlight, undefined);
+        assert.equal((await change(null)).status, 200);
+        assert.equal((await profile(member)).profile_surfaces.mention_highlight, undefined);
     });
 
     await t.test("up to four replies persist in selection order and survive deletion of an original", async () => {

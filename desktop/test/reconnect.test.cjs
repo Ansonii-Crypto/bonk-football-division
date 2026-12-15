@@ -17,6 +17,7 @@ function createHarness(html) {
   const sockets = [];
   const timers = new Map();
   const events = new Map();
+  const notifications = [];
   const requests = [];
   const friendRefreshes = [];
   const codeRefreshes = [];
@@ -54,6 +55,7 @@ function createHarness(html) {
     })
   };
   const window = {
+    dispatchEvent(event) { notifications.push(event); },
     WebSocket: MockSocket,
     location: { protocol: 'https:', host: 'omexi.test' },
     addEventListener: (name, listener) => {
@@ -92,7 +94,7 @@ function createHarness(html) {
     { sync: () => codeRefreshes.push(true) }, math);
 
   return {
-    control, sockets, timers, requests, friendRefreshes, codeRefreshes, dmRefreshes, navigator,
+    control, sockets, timers, requests, friendRefreshes, codeRefreshes, dmRefreshes, navigator, notifications,
     event: (name) => { for (const listener of events.get(name) || []) listener(); },
     runTimer: () => {
       assert.equal(timers.size, 1);
@@ -126,6 +128,24 @@ test('home.html: friend and DM state refresh on (re)connection and on their even
   assert.equal(harness.friendRefreshes.length, 3);
   assert.equal(harness.codeRefreshes.length, 3);
   assert.equal(harness.dmRefreshes.length, 3);
+});
+
+test('channel and overview changes reach the server view, including after reconnect', () => {
+  const harness = createHarness(fs.readFileSync(path.join(root, 'frontend', 'home.html'), 'utf8'));
+  harness.control.setChannel(null);
+  harness.control.connectSocket();
+  const socket = harness.sockets[0];
+  socket.emit('open');
+  for (const type of ['server_channels_changed', 'server_overview_changed']) {
+    socket.emit('message', { data: JSON.stringify({ type, serverId: 12 }) });
+  }
+  socket.emit('close');
+  harness.runTimer();
+  harness.sockets[1].emit('open');
+  assert.deepEqual(harness.notifications.map(event => [event.type, event.detail?.serverId]), [
+    ['omexi:socket-open', undefined], ['omexi:server-channels-changed', 12],
+    ['omexi:server-overview-changed', 12], ['omexi:socket-open', undefined]
+  ]);
 });
 
 for (const file of ['home.html', 'dm.html']) {

@@ -1,11 +1,25 @@
 const { allocateInviteCode, shortInvitePattern } = require("./inviteCodes");
 const { all, get, run, withWriteTransaction, migrateServerChatChannels } = require("./db");
 const { requireAuth } = require("./auth");
-const { readInlineImage, readProfileSurfaces } = require("./validate");
+const { readInlineImage, readProfileSurfaces, validateGroupChatBackground } = require("./validate");
 
 const defaultChannelName = "general";
 const membersPageSize = 40;
 const legacyInvitePattern = /^[A-Fa-f0-9]{32}$/;
+const statNames = ["members", "online", "channels", "messages", "created_at"];
+
+function channelName(raw) {
+    const name = typeof raw === "string" ? raw.trim().toLowerCase().replace(/\s+/g, "-") : "";
+    return name.length <= 48 && /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(name) ? name : null;
+}
+
+function overviewSettings(input) {
+    const visible = input?.visible;
+    if (!Array.isArray(visible) || visible.length > statNames.length ||
+        visible.some((name) => !statNames.includes(name)) || new Set(visible).size !== visible.length) return null;
+    const background = validateGroupChatBackground(input.background);
+    return background === undefined ? null : { visible, background };
+}
 
 const initServers = async () => {
     await run(`
@@ -16,7 +30,8 @@ const initServers = async () => {
             invite_code TEXT NOT NULL UNIQUE,
             created_at INTEGER NOT NULL,
             icon BLOB,
-            creation_key TEXT
+            creation_key TEXT,
+            overview_settings TEXT
         );
     `);
     await run(`
@@ -32,16 +47,26 @@ const initServers = async () => {
     const columns = await all("PRAGMA table_info(servers)");
     if (!columns.some((column) => column.name === "icon")) await run("ALTER TABLE servers ADD COLUMN icon BLOB");
     if (!columns.some((column) => column.name === "creation_key")) await run("ALTER TABLE servers ADD COLUMN creation_key TEXT");
+    if (!columns.some((column) => column.name === "overview_settings")) await run("ALTER TABLE servers ADD COLUMN overview_settings TEXT");
     await run("CREATE UNIQUE INDEX IF NOT EXISTS idx_servers_creation_key ON servers(owner_user_id, creation_key);");
-    await run(`
-        CREATE TABLE IF NOT EXISTS server_channels (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            server_id INTEGER NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
-            name TEXT NOT NULL,
-            created_at INTEGER NOT NULL,
-            UNIQUE(server_id, name)
-        );
-    `);
+    // Only servers predating the channels table need a default channel.
+    // An owner may deliberately leave a modern server empty across restarts.
+    await withWriteTransaction(async (write, read) => {
+        if (await read("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'server_channels'")) return;
+        await write(`
+            CREATE TABLE server_channels (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                server_id INTEGER NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                UNIQUE(server_id, name)
+            );
+        `);
+        await write(`
+            INSERT INTO server_channels (server_id, name, created_at)
+            SELECT id, ?, created_at FROM servers
+        `, [defaultChannelName]);
+    });
     await run(`
         CREATE TABLE IF NOT EXISTS server_channel_invites (
             server_channel_id INTEGER PRIMARY KEY REFERENCES server_channels(id) ON DELETE CASCADE,
@@ -58,11 +83,6 @@ const initServers = async () => {
             VALUES (NEW.id, NEW.owner_user_id, NEW.created_at);
         END;
     `);
-    await run(`
-        INSERT OR IGNORE INTO server_channels (server_id, name, created_at)
-        SELECT id, ?, created_at FROM servers
-        WHERE NOT EXISTS (SELECT 1 FROM server_channels WHERE server_id = servers.id);
-    `, [defaultChannelName]);
     await migrateServerChatChannels();
     await run(`
         INSERT INTO channels (type, created_at, server_channel_id)
@@ -87,6 +107,31 @@ function saveChannelInvite(write, channelId, code) {
     return write("INSERT INTO server_channel_invites (server_channel_id, code) VALUES (?, ?)", [channelId, code]);
 }
 
+async function createTextChannel(write, read, serverId, name, createdAt, code) {
+    const { lastID: id } = await write("INSERT INTO server_channels (server_id, name, created_at) VALUES (?, ?, ?)",
+        [serverId, name, createdAt]);
+    const { lastID: channel_id } = await write("INSERT INTO channels (type, created_at, server_channel_id) VALUES ('server', ?, ?)",
+        [createdAt, id]);
+    await saveChannelInvite(write, id, code || await allocateInviteCode(read));
+    return { id, name, channel_id };
+}
+
+// The owner-facing compatibility invite follows the first text channel.
+// Its legacy NOT NULL UNIQUE column needs a non-redeemable value when empty.
+async function syncFirstInvite(write, read, serverId) {
+    const first = await read(`
+        SELECT channel.id, invite.code FROM server_channels channel
+        LEFT JOIN server_channel_invites invite ON invite.server_channel_id = channel.id
+        WHERE channel.server_id = ? ORDER BY channel.id LIMIT 1
+    `, [serverId]);
+    let code = first?.code;
+    if (first && !code) {
+        code = await allocateInviteCode(read);
+        await saveChannelInvite(write, first.id, code);
+    }
+    await write("UPDATE servers SET invite_code = ? WHERE id = ?", [code || "empty:" + serverId, serverId]);
+}
+
 function findInvitedChannel(read, code) {
     if (shortInvitePattern.test(code)) {
         return read(`
@@ -100,7 +145,7 @@ function findInvitedChannel(read, code) {
     return read(`
         SELECT servers.id AS server_id, channel.id, channel.name, chat.id AS channel_id
         FROM servers ${firstChannel}
-        WHERE servers.invite_code = ?;
+        WHERE servers.invite_code = ? AND chat.id IS NOT NULL;
     `, [code.toLowerCase()]);
 }
 
@@ -110,9 +155,9 @@ function toServer(row, userId) {
         id: row.id,
         name: row.name,
         icon_url: row.has_icon ? "/api/servers/" + row.id + "/icon" : "",
-        channel: { id: row.server_channel_id, name: row.channel_name, channel_id: row.channel_id },
+        channel: row.server_channel_id ? { id: row.server_channel_id, name: row.channel_name, channel_id: row.channel_id } : null,
         is_owner: isOwner,
-        ...(isOwner && { invite_code: row.invite_code })
+        ...(isOwner && row.server_channel_id && { invite_code: row.invite_code })
     };
 }
 
@@ -145,7 +190,37 @@ async function readServerChatIds(read, serverId) {
     return JSON.parse(row.ids);
 }
 
-function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserOnline }) {
+function ownerUpdate(serverId, userId, operation) {
+    return withWriteTransaction(async (write, read) => {
+        const member = await readServerMembership(read, serverId, userId);
+        if (!member?.member_id) return { status: 404, error: "Server not found." };
+        if (member.owner_user_id !== userId) return { status: 403, error: "Only the server owner can make this change." };
+        return operation(write, read);
+    });
+}
+
+async function serverOverview(read, serverId, userId, onlineUserIds) {
+    const row = await read(`
+        SELECT servers.owner_user_id, servers.created_at, servers.overview_settings,
+            (SELECT COUNT(*) FROM server_members WHERE server_id = ?1) AS members,
+            (SELECT COUNT(*) FROM server_members WHERE server_id = ?1
+                AND (user_id = ?2 OR user_id IN (SELECT value FROM json_each(?3)))) AS online,
+            (SELECT COUNT(*) FROM server_channels WHERE server_id = ?1) AS channels,
+            (SELECT COUNT(*) FROM server_channels sc
+                JOIN channels c ON c.server_channel_id = sc.id
+                JOIN messages m ON m.channel_id = c.id
+                WHERE sc.server_id = ?1) AS messages
+        FROM servers JOIN server_members viewer ON viewer.server_id = servers.id
+        WHERE servers.id = ?1 AND viewer.user_id = ?2
+    `, [serverId, userId, JSON.stringify(onlineUserIds())]);
+    if (!row) return null;
+    const settings = overviewSettings(JSON.parse(row.overview_settings)) || { visible: statNames, background: null };
+    // The owner needs all counters to preview changes before saving.
+    const fields = row.owner_user_id === userId ? statNames : settings.visible;
+    return { settings, stats: Object.fromEntries(fields.map((field) => [field, row[field]])) };
+}
+
+function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerProfileImage, isUserOnline, onlineUserIds }) {
     app.get("/api/servers", requireAuth, async (req, res) => {
         const servers = await all(`
             SELECT ${serverFields}
@@ -163,9 +238,8 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserO
         if (!name || name.length > 64) {
             return res.status(400).json({ error: "Enter a server name between 1 and 64 characters." });
         }
-        const rawChannel = req.body?.channel_name ?? defaultChannelName;
-        const channel = typeof rawChannel === "string" ? rawChannel.trim().toLowerCase().replace(/\s+/g, "-") : "";
-        if (channel.length > 48 || !/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(channel)) {
+        const channel = channelName(req.body?.channel_name ?? defaultChannelName);
+        if (!channel) {
             return res.status(400).json({ error: "Use letters, numbers, spaces or hyphens in the channel name." });
         }
         const icon = readIcon(req.body?.icon);
@@ -183,11 +257,7 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserO
                 ON CONFLICT(owner_user_id, creation_key) DO NOTHING;
             `, [name, req.user.id, inviteCode, createdAt, icon, creationKey]);
             if (server.changes) {
-                const { lastID } = await write("INSERT INTO server_channels (server_id, name, created_at) VALUES (?, ?, ?)",
-                    [server.lastID, channel, createdAt]);
-                await write("INSERT INTO channels (type, created_at, server_channel_id) VALUES ('server', ?, ?)",
-                    [createdAt, lastID]);
-                await saveChannelInvite(write, lastID, inviteCode);
+                await createTextChannel(write, read, server.lastID, channel, createdAt, inviteCode);
             }
             const row = await read(`
                 SELECT ${serverFields} FROM servers ${firstChannel}
@@ -278,13 +348,75 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserO
         const channels = await all(`
             SELECT server_channels.id, server_channels.name, channels.id AS channel_id
             FROM server_members
-            JOIN server_channels ON server_channels.server_id = server_members.server_id
-            JOIN channels ON channels.server_channel_id = server_channels.id
+            LEFT JOIN server_channels ON server_channels.server_id = server_members.server_id
+            LEFT JOIN channels ON channels.server_channel_id = server_channels.id
             WHERE server_members.server_id = ? AND server_members.user_id = ?
             ORDER BY server_channels.id
         `, [req.params.id, req.user.id]);
         if (!channels.length) return res.status(404).json({ error: "Server not found." });
-        return res.json({ channels });
+        return res.json({ channels: channels.filter((channel) => channel.channel_id !== null) });
+    });
+
+    app.post("/api/servers/:id/channels", requireAuth, async (req, res) => {
+        const serverId = Number(req.params.id);
+        if (!Number.isSafeInteger(serverId) || serverId < 1) return res.status(404).json({ error: "Server not found." });
+        const name = channelName(req.body?.name);
+        if (!name) return res.status(400).json({ error: "Use up to 48 letters, numbers, spaces or hyphens in the channel name." });
+        const result = await ownerUpdate(serverId, req.user.id, async (write, read) => {
+            if (await read("SELECT 1 FROM server_channels WHERE server_id = ? AND name = ?", [serverId, name])) {
+                return { status: 409, error: "A channel with that name already exists." };
+            }
+            const empty = !await read("SELECT 1 FROM server_channels WHERE server_id = ? LIMIT 1", [serverId]);
+            const channel = await createTextChannel(write, read, serverId, name, Date.now());
+            if (empty) await syncFirstInvite(write, read, serverId);
+            return { channel };
+        });
+        if (result.error) return res.status(result.status).json({ error: result.error });
+        await notifyServerChange({ type: "server_channels_changed", serverId, createdChannelId: result.channel.id });
+        return res.status(201).json(result);
+    });
+
+    app.delete("/api/servers/:id/channels/:channelId", requireAuth, async (req, res) => {
+        const serverId = Number(req.params.id);
+        const channelId = Number(req.params.channelId);
+        if (!Number.isSafeInteger(serverId) || serverId < 1 || !Number.isSafeInteger(channelId) || channelId < 1) {
+            return res.status(404).json({ error: "Channel not found." });
+        }
+        const result = await ownerUpdate(serverId, req.user.id, async (write, read) => {
+            const row = await read(`
+                SELECT chat.id, channel.id = (SELECT MIN(id) FROM server_channels WHERE server_id = ?1) AS is_first
+                FROM server_channels channel JOIN channels chat ON chat.server_channel_id = channel.id
+                WHERE channel.server_id = ?1 AND channel.id = ?2
+            `, [serverId, channelId]);
+            if (!row) return { status: 404, error: "Channel not found." };
+            // Foreign keys remove this channel's invite, chat and messages together.
+            await write("DELETE FROM server_channels WHERE id = ? AND server_id = ?", [channelId, serverId]);
+            if (row.is_first) await syncFirstInvite(write, read, serverId);
+            return { chatId: row.id };
+        });
+        if (result.error) return res.status(result.status).json({ error: result.error });
+        await notifyServerChange({ type: "server_channels_changed", serverId, deletedChannelId: channelId }, result.chatId);
+        return res.json({ ok: true });
+    });
+
+    app.get("/api/servers/:id/overview", requireAuth, async (req, res) => {
+        const overview = await serverOverview(get, req.params.id, req.user.id, onlineUserIds);
+        if (!overview) return res.status(404).json({ error: "Server not found." });
+        return res.set("Cache-Control", "private, no-store").json(overview);
+    });
+
+    app.put("/api/servers/:id/overview", requireAuth, async (req, res) => {
+        const serverId = Number(req.params.id);
+        if (!Number.isSafeInteger(serverId) || serverId < 1) return res.status(404).json({ error: "Server not found." });
+        const settings = overviewSettings(req.body);
+        if (!settings) return res.status(400).json({ error: "Check the selected statistics and background." });
+        const result = await ownerUpdate(serverId, req.user.id, async (write, read) => {
+            await write("UPDATE servers SET overview_settings = ? WHERE id = ?", [JSON.stringify(settings), serverId]);
+            return serverOverview(read, serverId, req.user.id, onlineUserIds);
+        });
+        if (result.error) return res.status(result.status).json({ error: result.error });
+        await notifyServerChange({ type: "server_overview_changed", serverId });
+        return res.json(result);
     });
 
     app.post("/api/servers/:serverId/channels/:channelId/invites", requireAuth, async (req, res) => {

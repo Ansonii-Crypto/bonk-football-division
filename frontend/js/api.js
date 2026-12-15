@@ -91,6 +91,16 @@ const api = {
     leaveServer: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/membership`, { method: "DELETE" }),
     deleteServer: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}`, { method: "DELETE" }),
     getServerChannels: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/channels`, { cache: "no-store" }),
+    createServerChannel: (serverId, name) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/channels`, {
+        method: "POST", body: JSON.stringify({ name })
+    }),
+    deleteServerChannel: (serverId, channelId) => apiFetch(
+        `/api/servers/${encodeURIComponent(serverId)}/channels/${encodeURIComponent(channelId)}`, { method: "DELETE" }
+    ),
+    getServerOverview: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/overview`, { cache: "no-store" }),
+    updateServerOverview: (serverId, settings) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/overview`, {
+        method: "PUT", body: JSON.stringify(settings)
+    }),
     getServerChannelInvite: (serverId, channelId) => apiFetch(
         `/api/servers/${encodeURIComponent(serverId)}/channels/${encodeURIComponent(channelId)}/invites`,
         { method: "POST" }
@@ -108,6 +118,9 @@ const api = {
         apiFetch(`/api/groups/${groupId}`, { method: "PATCH", body: JSON.stringify(payload) }),
     getGroupMembers: (groupId) => apiFetch(`/api/groups/${groupId}/members`),
     getChannelMessages: (channelId) => apiFetch(`/api/channels/${channelId}/messages`),
+    getMentionPeople: (channelId, term, signal) => apiFetch(
+        `/api/channels/${channelId}/mentions?q=${encodeURIComponent(term)}`, { signal, cache: "no-store" }
+    ),
     sendChannelMessage: (channelId, payload) =>
         apiFetch(`/api/channels/${channelId}/messages`, { method: "POST", body: JSON.stringify(payload) }),
     editChannelMessage: (channelId, messageId, payload) =>

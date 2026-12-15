@@ -59,6 +59,18 @@ Choose **Invite** from a group card or chat. Server owners can invite people fro
 
 Right-click a server, channel or person for actions beside that item. Right-click an empty part of a chat for conversation actions, including **Jump to latest**. A message has its own menu. Keyboard users can open a focused item's menu with **Shift+F10**, move with the arrow keys, and close it with **Esc**.
 
+## Mentions
+
+Type `@` to find someone in the conversation. Use the arrow keys and Enter or Tab to select a name. Start with `!@` or choose **Silent** to link a profile without pinging anyone. You can also right-click a member or message author to insert either kind of mention.
+
+The saved text uses `<@userID>` for a ping and `<!@userID>` for a silent mention. Both open the person's profile. Code stays literal. Pings are visual. To add a background to messages that ping you, turn on **User settings → Appearance → Highlight messages that ping me** and choose a colour. This setting starts off and only affects your own view.
+
+## Server channels and Overview
+
+Server owners can use **+** beside **Text channels** to add a channel. Right-click a channel or open its **…** menu to delete it. Confirming deletion permanently removes its messages and invalidates its invites.
+
+Every server has a permanent **Overview**. It opens when there are no channels left. The server owner can use the settings gear beside the server name to choose which statistics members see and customise the background.
+
 ## Groups and card appearance
 
 Group cards show their details and **Open group**, **Invite**, and **Favorite** actions directly. Group owners also see **Settings**. Favorites are saved for the current account on this device and appear only in **Favorites**. A group description appears below the artwork with the other group details. A group can have up to 50 members, including its owner. Each account can belong to at most 20 groups across creation and joining. Existing memberships are kept if an account or group was already over its limit.

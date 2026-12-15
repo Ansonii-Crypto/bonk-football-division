@@ -44,6 +44,32 @@
 }
 .friend-code-row { justify-content: space-between; }
 .friend-code-row .user-settings-input { flex: 1 1 205px; }
+.friend-code-search { position: relative; flex: 1 1 205px; min-width: 0; }
+.user-settings-redesigned .friend-code-search input {
+    appearance: none;
+    box-sizing: border-box;
+    width: 100%;
+    padding-inline-end: 40px;
+}
+.friend-code-search input::-webkit-search-cancel-button { display: none; }
+.friend-code-clear {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 6px;
+    margin-block: auto;
+    padding: 0;
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 7px;
+    background: #f8f1ea;
+    color: #78503b;
+    cursor: pointer;
+}
+.friend-code-clear svg { width: 16px; height: 16px; }
+.friend-code-clear:hover { background: #f4dfd0; color: #8d4427; }
 .friend-code-state {
     border-radius: 12px;
     padding: 4px 10px;

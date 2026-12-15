@@ -32,11 +32,11 @@
     outline-offset: -2px;
 }
 
-.dm-message-action-panel .dm-message-action:is([data-action="delete"], [data-action="delete-server"], [data-action="leave-server"]) {
+.dm-message-action-panel .dm-message-action:is([data-action="delete"], [data-action="delete-server"], [data-action="delete-channel"], [data-action="leave-server"]) {
     color: #ae392d;
 }
 
-.dm-message-action-panel .dm-message-action:is([data-action="delete"], [data-action="delete-server"], [data-action="leave-server"]):is(:hover, :focus-visible) {
+.dm-message-action-panel .dm-message-action:is([data-action="delete"], [data-action="delete-server"], [data-action="delete-channel"], [data-action="leave-server"]):is(:hover, :focus-visible) {
     background: #fbe5df;
 }
 

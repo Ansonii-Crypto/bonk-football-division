@@ -1,0 +1,119 @@
+.mention-settings {
+    display: grid;
+    gap: 10px;
+    padding-block: 20px;
+    border-top: 1px solid var(--account-line);
+}
+.mention-settings-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+}
+.mention-settings-row > label { cursor: pointer; }
+.mention-settings [role=switch] {
+    appearance: none;
+    margin: 0;
+    width: 38px;
+    height: 22px;
+    padding: 3px;
+    border: none;
+    background: #c6bcb3;
+    border-radius: 14px;
+    cursor: pointer;
+}
+.mention-settings [role=switch]::after {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fffdfa;
+    box-shadow: 0 1px 3px #55352440;
+    transition: transform 140ms ease;
+}
+.mention-settings [role=switch]:checked { background: #a54e2e; }
+.mention-settings [role=switch]:checked::after { transform: translateX(16px); }
+.mention-settings [role=switch]:focus-visible { outline: 2px solid #a54e2e; outline-offset: 3px; }
+.mention-settings [data-mention-hex][aria-invalid=true] { border-color: #b2392f; }
+.mention-settings .user-settings-color-control { max-width: 145px; }
+.mention-example {
+    flex: 1 1 245px;
+    padding: 11px 14px;
+    border-radius: 8px;
+    background: #f8f5ef;
+    font-size: 13px;
+    color: #564a40;
+}
+.mention-example[data-mention-highlight],
+.dm-thread[data-mention-highlight] .dm-message-line.is-ping:not(.is-editing) {
+    border-radius: 8px;
+    color: var(--mention-ink);
+    background: var(--mention-fill);
+    box-shadow: inset 3px 0 color-mix(in srgb, var(--mention-ink) 38%, transparent);
+}
+.dm-thread[data-mention-highlight] .dm-message-line.is-ping .dm-text {
+    color: var(--mention-ink);
+    text-shadow: none;
+}
+.dm-thread[data-mention-highlight] .dm-message-line.is-ping:is(:hover, .is-action-open) {
+    --message-group-surface-inline-hover-bg: color-mix(in srgb, var(--mention-ink) 7%, transparent);
+}
+.mention-token {
+    display: inline;
+    margin: 0;
+    border: 0;
+    border-radius: 5px;
+    padding: 1px 4px;
+    color: inherit;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    font: inherit;
+    font-weight: 650;
+    text-align: inherit;
+    overflow-wrap: anywhere;
+    line-height: inherit;
+}
+button.mention-token { cursor: pointer; }
+.mention-token.is-for-me { background: #ffe2c5; color: #733917; text-shadow: none; }
+.mention-token:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 2px; }
+.mention-chooser {
+    position: fixed;
+    z-index: 1190;
+    display: flex;
+    flex-direction: column;
+    width: min(345px, calc(100vw - 16px));
+    overflow: hidden;
+    padding: 6px;
+    background: #fffdfa;
+    color: #45372f;
+    border: 1px solid #ead9c9;
+    border-radius: 13px;
+    box-shadow: 0 10px 32px #45250e26;
+    font: 13px/1.35 "Segoe UI", system-ui, sans-serif;
+}
+.mention-chooser[hidden] { display: none; }
+.mention-heading, .mention-chooser [role=option] {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+}
+.mention-heading { align-items: center; padding-block: 4px 9px; }
+.mention-heading > button {
+    padding: 4px 9px;
+    border: 1px solid #e2d6cb;
+    border-radius: 6px;
+    background: #fffaf5;
+    color: #6d5a50;
+    font: 600 12px "Segoe UI", system-ui, sans-serif;
+    cursor: pointer;
+}
+.mention-heading > button[aria-pressed=true] { color: white; background: #a34d2d; border-color: #a34d2d; }
+.mention-chooser [role=listbox] { overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.mention-chooser [role=option] { cursor: pointer; border-radius: 8px; }
+.mention-chooser [role=option] > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mention-chooser [role=option] > span { color: #806555; font-size: 12px; }
+.mention-chooser [role=option]:hover { background: #f8eee5; }
+.mention-chooser [role=option][aria-selected=true] { background: #f5dfcd; }

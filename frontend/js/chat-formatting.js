@@ -50,13 +50,13 @@
         return null;
     }
 
-    function render(text, escapeText) {
+    function render(text, escapeText, renderPlain = escapeText) {
         if (typeof text !== "string" || !text) return "";
-        if (!escapePattern.test(text)) return escapeText(text);
+        if (!escapePattern.test(text)) return renderPlain(text);
         const frames = [{ marker: "", content: "" }];
         let plain = "";
         const flush = () => {
-            frames.at(-1).content += escapeText(plain);
+            frames.at(-1).content += renderPlain(plain);
             plain = "";
         };
 

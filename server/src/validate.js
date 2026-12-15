@@ -91,7 +91,7 @@ const readGroupChatBackground = (value) => {
 };
 
 const peerProfileSurfaceNames = new Set(["full_profile", "compact_profile", "member_row", "dm_profile"]);
-const profileSurfaceNames = new Set([...peerProfileSurfaceNames, "nameplate", "notes_profile"]);
+const profileSurfaceNames = new Set([...peerProfileSurfaceNames, "nameplate", "notes_profile", "mention_highlight"]);
 
 const validateProfileSurfaces = (value) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
