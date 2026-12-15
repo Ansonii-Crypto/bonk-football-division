@@ -58,7 +58,7 @@
         return card;
     }
 
-    function mount(container, server) {
+    function mount(container, server, onRulesSaved) {
         const api = window.omexiApi;
         const panel = document.createElement("div");
         panel.className = "mod-panel";
@@ -541,6 +541,7 @@
                 info.blocks = result.blocks;
                 ruleEditor.load(info);
                 syncDraft();
+                onRulesSaved?.(server.id, result);
                 message("Server rules saved.");
             } catch (reason) {
                 message(reason.message || "Could not save the rules. Please try again.", true);

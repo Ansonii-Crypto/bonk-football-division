@@ -6,9 +6,10 @@
     const geometry = window.omexiRuleCanvas;
     const icon = path => `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
     const tool = (attr, label, path) => `<button type="button" ${attr} title="${label}" aria-label="${label}">${icon(path)}</button>`;
-    const emptyText = () => ({ type: "text", text: "", width: 6, align: "left" });
-    const percent = span => Math.round(span * 100 / 12) + "%";
-    const clamp = span => Math.max(3, Math.min(12, span));
+    const { columns, minWidth, maxRows } = layout;
+    const emptyText = () => ({ type: "text", text: "", width: columns / 2, align: "left", grid: columns });
+    const percent = span => Number((span * 100 / columns).toFixed(1)) + "%";
+    const clamp = span => Math.max(minWidth, Math.min(columns, span));
     const copy = boxes => boxes.map(box => ({ ...box }));
 
     function mount(host, serverId) {
@@ -54,6 +55,7 @@
                     </div>
                     <select aria-label="Code language" data-rule-language hidden></select>
                     <label class="rule-width">Width<select data-rule-width aria-label="Box width"></select></label>
+                    <button type="button" data-rule-fit title="Resize the height to fit the content">Auto height</button>
                     <div class="rule-order">
                         ${tool("data-rule-left", "Move left", "M20 12H4m7-7-7 7 7 7")}
                         ${tool("data-rule-up", "Move up", "M12 20V4m-7 7 7-7 7 7")}
@@ -63,20 +65,20 @@
                         ${tool("data-rule-remove", "Remove box", "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7")}
                     </div>
                 </div>
-                <div class="rules-workspace">
-                    <div class="rule-grid"></div>
+                <div class="rules-workspace" tabindex="0" aria-label="Rules canvas">
+                    <div class="rule-grid rule-layout"></div>
+                    <p class="rule-preview-empty" hidden>No rules have been added yet.</p>
                 </div>
                 <p class="rule-tip"></p>
             </div>
-            <div class="rule-preview" data-rule-preview-body tabindex="0" aria-label="Rules preview" dir="auto" hidden></div>
             <div class="rule-counts"><small data-rule-count></small><small data-mod-count></small></div>
             <p class="rule-issue" role="alert"></p>
             <span class="server-sr-only" role="status" data-rule-announcement></span>`;
 
         const find = selector => host.querySelector(selector);
-        const canvas = find(".rules-design");
         const grid = find(".rule-grid");
-        const preview = find("[data-rule-preview-body]");
+        const workspace = find(".rules-workspace");
+        let previewing = false;
         const previewButton = find("[data-rule-preview]");
         const language = find("[data-rule-language]");
         const width = find("[data-rule-width]");
@@ -97,26 +99,18 @@
         let cursor, typing, selected, baseline, state;
         let boxes = [];
         for (const [key, label] of Object.entries(format.languages)) language.add(new Option(label, key));
-        for (let span = 3; span <= 12; span++) width.add(new Option(percent(span), String(span)));
+        for (let span = minWidth; span <= columns; span++) width.add(new Option(span + " · " + percent(span), String(span)));
 
         const current = () => boxes.indexOf(selected);
         const node = () => nodes.get(selected);
         const field = () => node().querySelector("textarea");
-        const focus = () => preview.hidden ? field().focus() : preview.focus();
+        const focus = () => (previewing ? workspace : field()).focus();
         const dirty = () => baseline !== undefined && baseline !== JSON.stringify(boxes);
+        const focusHere = () => (previewing ? workspace : field()).focus({ preventScroll: true });
         const drag = window.omexiRuleDrag.mount(grid, {
-            select(index) {
-                select(boxes[index]);
-                field().focus({ preventScroll: true });
-            },
-            move(index, x, y) {
-                move(index, x, y);
-                field().focus({ preventScroll: true });
-            },
-            resize(index, span) {
-                resize(index, span);
-                field().focus({ preventScroll: true });
-            }
+            select(index) { select(boxes[index]); focusHere(); },
+            move(index, x, y) { move(index, x, y); focusHere(); },
+            resize(index, span, height) { resize(index, span, height); focusHere(); }
         });
 
         // Older browsers need a fresh measurement when text wraps at a new width.
@@ -181,7 +175,7 @@
         function setSize(box) {
             const card = nodes.get(box);
             card.style.setProperty("--rule-span", box.width);
-            card.querySelector("[data-rule-percent]").textContent = percent(box.width);
+            card.querySelector("[data-rule-percent]").textContent = box.width + " · " + percent(box.width);
             const edge = card.querySelector("[data-rule-resize]");
             edge.setAttribute("aria-valuenow", box.width);
             edge.setAttribute("aria-valuetext", percent(box.width));
@@ -196,28 +190,33 @@
             }
             node().toggleAttribute("data-selected", true);
             const code = box.type === "code";
-            find(".rule-inline-tools").hidden = find(".rule-align").hidden = code;
-            language.hidden = !code;
+            find(".rule-inline-tools").hidden = previewing || code;
+            find(".rule-align").hidden = code;
+            language.hidden = previewing || !code;
+            find("[data-rule-fit]").disabled = box.height === undefined;
             if (code) language.value = box.language;
             width.value = box.width;
             for (const button of host.querySelectorAll("[data-rule-align]")) {
                 button.setAttribute("aria-pressed", String(button.dataset.ruleAlign === box.align));
             }
-            const { x, y } = box.x === undefined && grid.clientWidth ? geometry.measure(grid)[current()] : box;
-            find("[data-rule-left]").disabled = !x || box.width === 12;
-            find("[data-rule-right]").disabled = (x ?? 0) + box.width === 12;
+            const { x, y } = geometry.measure(grid)[current()];
+            find("[data-rule-left]").disabled = !x;
+            find("[data-rule-right]").disabled = x + box.width >= columns;
             find("[data-rule-up]").disabled = !y;
-            find("[data-rule-down]").disabled = y === 65535;
-            find(".rule-tip").textContent = box.width === 12
-                ? "Drag the right edge inward to make room to move sideways."
-                : "Drag a box by its header to place it. Drag its right edge to resize.";
+            find("[data-rule-down]").disabled = y === maxRows;
+            find(".rule-tip").textContent = previewing
+                ? "Drag a message to move it. Use the edges or corner to resize."
+                : "Drag a header to move. Resize by the edges or corner. Each square is one step.";
             find("[data-rule-remove]").disabled = boxes.length === 1 && !box.text && !code;
         }
 
         function makeCard(box) {
             const card = document.createElement("div");
             card.dataset.ruleBox = box.type;
+            card.className = "rule-cell";
             card.innerHTML = `
+                <div class="rule-window"><div class="rule-content">
+                <div class="rule-input">
                 <div class="rule-box-head">
                     <button type="button" data-rule-grip title="Drag to place or use the arrow keys" aria-label="Move box">
                         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" stroke-width="3">
@@ -228,7 +227,12 @@
                 </div>
                 <textarea dir="auto" rows="2"></textarea>
                 <small data-rule-caret></small>
-                <div data-rule-resize role="slider" tabindex="0" aria-valuemin="3" aria-valuemax="12"></div>`;
+                </div>
+                <div class="rule-face"></div>
+                </div></div>
+                <div data-rule-resize="width" role="slider" tabindex="0" aria-valuemin="${minWidth}" aria-valuemax="${columns}"></div>
+                <div data-rule-resize="height" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${maxRows}" aria-orientation="vertical"></div>
+                <div data-rule-resize="both" title="Resize width and height"></div>`;
             const input = card.querySelector("textarea");
             const code = box.type === "code";
             if (code) {
@@ -260,14 +264,20 @@
             });
             card.addEventListener("click", event => {
                 if (event.target.closest("[data-rule-grip]")) select(box);
-                else if (!event.target.closest("textarea, [data-rule-resize]")) input.focus();
+                else if (!previewing && !event.target.closest("textarea, [data-rule-resize]")) input.focus();
             });
-            const edge = card.querySelector("[data-rule-resize]");
-            edge.addEventListener("keydown", event => {
-                const values = { ArrowLeft: box.width - 1, ArrowRight: box.width + 1, Home: 3, End: 12 };
+            card.querySelector('[data-rule-resize="width"]').addEventListener("keydown", event => {
+                const values = { ArrowLeft: box.width - 1, ArrowRight: box.width + 1, Home: minWidth, End: columns };
                 if (!Object.hasOwn(values, event.key)) return;
                 event.preventDefault();
                 resize(boxes.indexOf(box), clamp(values[event.key]));
+            });
+            card.querySelector('[data-rule-resize="height"]').addEventListener("keydown", event => {
+                if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+                event.preventDefault();
+                const index = boxes.indexOf(box);
+                const rows = geometry.measure(grid)[index].height + (event.key === "ArrowUp" ? -1 : 1);
+                resize(index, box.width, Math.min(maxRows, Math.max(1, rows)));
             });
             card.querySelector("[data-rule-grip]").addEventListener("keydown", event => {
                 if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
@@ -287,12 +297,13 @@
                 card.querySelector("textarea").setAttribute("aria-label", name + " box " + (i + 1));
                 card.querySelector("[data-rule-grip]").setAttribute("aria-label", "Move box " + (i + 1) + " with arrow keys");
                 card.querySelector("[data-rule-resize]").setAttribute("aria-label", "Width of box " + (i + 1));
+                card.querySelector('[data-rule-resize="height"]').setAttribute("aria-label", "Height of box " + (i + 1));
                 setSize(box);
                 return card;
             });
             sizing?.disconnect();
             grid.replaceChildren(...cards);
-            geometry.mount(grid, boxes);
+            paintCanvas();
             if (sizing) for (const input of grid.querySelectorAll("textarea")) sizing.observe(input);
             select(boxes[index]);
         }
@@ -307,11 +318,13 @@
             });
         }
 
-        function place(index, x, y, span) {
+        function place(index, x, y, span, height = boxes[index].height) {
             const box = boxes[index];
             remember();
             pin(geometry.measure(grid));
             Object.assign(box, { x, y, width: span });
+            if (height === null) delete box.height;
+            else if (height !== undefined) box.height = height;
             setSize(box);
             geometry.mount(grid, boxes, index);
             // Keep tab navigation and the plain-text copy in visual order.
@@ -333,25 +346,25 @@
             const { x, y } = geometry.measure(grid)[index];
             const dx = { left: -1, right: 1 }[direction] ?? 0;
             const dy = { up: -1, down: 1 }[direction] ?? 0;
-            const col = Math.max(0, Math.min(12 - selected.width, x + dx));
-            const row = Math.max(0, Math.min(65535, y + dy));
+            const col = Math.max(0, Math.min(columns - selected.width, x + dx));
+            const row = Math.max(0, Math.min(maxRows, y + dy));
             if (x === col && y === row) return;
             move(index, col, row);
             node().scrollIntoView({ block: "nearest", inline: "nearest" });
         }
 
-        function resize(index, span) {
+        function resize(index, span, height) {
             const box = boxes[index];
-            if (box.width === span) return;
+            if (box.width === span && (height === undefined || height === box.height)) return;
             const { x, y } = geometry.measure(grid)[index];
-            place(index, Math.min(x, 12 - span), y, span);
+            place(index, Math.min(x, columns - span), y, span, height);
         }
 
         function arrange(columns) {
             // Share the last row equally even if it has fewer boxes than the others.
             const spans = boxes.map((_, i) => {
                 const rowStart = i - i % columns;
-                return 12 / Math.min(columns, boxes.length - rowStart);
+                return layout.columns / Math.min(columns, boxes.length - rowStart);
             });
             if (boxes.every((box, i) => box.x === undefined && box.width === spans[i])) return;
             remember();
@@ -394,17 +407,9 @@
                 // occupies space that will be empty on the published page.
                 const positions = geometry.measure(grid);
                 pin(positions);
-                const start = positions[current()];
-                const next = start.x + selected.width;
-                const beside = next + box.width <= 12;
-                box.x = beside ? next : Math.min(start.x, 12 - box.width);
-                box.y = beside ? start.y : start.y + start.height;
-                for (const [i, other] of positions.entries()) {
-                    if (box.x < other.x + boxes[i].width && other.x < box.x + box.width &&
-                        box.y < other.y + other.height && other.y < box.y + start.height) {
-                        box.y = other.y + other.height;
-                    }
-                }
+                const source = current();
+                const height = duplicate ? positions[source].height : Math.ceil(112 * columns / grid.clientWidth);
+                Object.assign(box, geometry.vacancy(boxes, positions, source, box.width, height));
                 boxes.push(box);
                 boxes.sort(geometry.byPosition);
             }
@@ -414,7 +419,7 @@
         }
 
         function addCode(language = "text", text = "") {
-            add({ type: "code", language, text, width: 6 });
+            add({ type: "code", text, width: columns / 2, language, grid: columns });
         }
 
         function remove() {
@@ -441,23 +446,45 @@
             focus();
         }
 
+        // Edit and preview share the same live grid, pointer handling and undo
+        // history. Only the contents of each box change between the two views.
+        function paintCanvas() {
+            let visible = 0;
+            for (const box of boxes) {
+                const card = nodes.get(box);
+                card.hidden = previewing && !box.text.trim();
+                const content = card.querySelector(".rule-face");
+                if (card.hidden) continue;
+                visible++;
+                if (previewing) {
+                    const face = format.face(box);
+                    const grip = box.type === "code" ? face.firstElementChild : face;
+                    grip.dataset.ruleGrip = "";
+                    grip.title = "Drag to move";
+                    content.replaceChildren(face);
+                } else content.replaceChildren();
+            }
+            find(".rule-preview-empty").hidden = visible > 0;
+            find(".rule-tools").hidden = !visible;
+            geometry.mount(grid, boxes);
+        }
+
         function setPreview(active) {
             drag.cancel();
             showImports(false);
-            canvas.hidden = undo.hidden = redo.hidden = active;
-            preview.hidden = !active;
+            previewing = active;
+            workspace.classList.toggle("rule-preview", active);
+            workspace.toggleAttribute("data-rule-preview-body", active);
+            find(".rule-add-tools").hidden = active;
             previewButton.textContent = active ? "Edit" : "Preview";
             previewButton.setAttribute("aria-pressed", String(active));
-            if (active) {
-                format.renderBlocks(preview, boxes.filter(box => box.text.trim()), "No rules have been added yet.");
-                preview.scrollTop = 0;
-                preview.scrollLeft = 0;
-            } else format.clear(preview);
+            paintCanvas();
+            select(active && !selected.text.trim() ? boxes.find(box => box.text.trim()) || selected : selected);
         }
 
         function load(info, keep = false) {
             const source = info.blocks ?? layout.fromRules(info.rules);
-            const next = source.length ? copy(source) : [emptyText()];
+            const next = source.length ? layout.toCanvas(source) : [emptyText()];
             baseline = JSON.stringify(next);
             if (keep || !dirty()) return;
             drag.cancel();
@@ -465,7 +492,7 @@
             typing = null;
             boxes = next;
             draw(0);
-            setPreview(!preview.hidden);
+            setPreview(previewing);
             sync();
         }
 
@@ -507,7 +534,7 @@
         }
 
         previewButton.addEventListener("click", () => {
-            setPreview(preview.hidden);
+            setPreview(!previewing);
             focus();
         });
         undo.addEventListener("click", () => restore(history, future));
@@ -519,6 +546,7 @@
         }
         find("[data-rule-duplicate]").addEventListener("click", () => add({ ...selected }, true));
         find("[data-rule-remove]").addEventListener("click", remove);
+        find("[data-rule-fit]").addEventListener("click", () => resize(current(), selected.width, null));
         width.addEventListener("change", () => resize(current(), Number(width.value)));
         language.addEventListener("change", () => {
             remember();
@@ -542,6 +570,7 @@
                 if (selected.align === align) return;
                 remember();
                 selected.align = field().style.textAlign = align;
+                if (previewing) paintCanvas();
                 select(selected);
                 changed();
                 focus();
@@ -550,13 +579,13 @@
         importButton.addEventListener("click", () => showImports(imports.hidden));
         more.addEventListener("click", loadSources);
         host.addEventListener("keydown", event => {
-            if (event.key === "Escape" && (!imports.hidden || !preview.hidden)) {
+            if (event.key === "Escape" && (!imports.hidden || previewing)) {
                 event.preventDefault();
                 event.stopPropagation();
                 setPreview(false);
                 focus();
             }
-            if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey || !preview.hidden || !imports.hidden) return;
+            if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey || !imports.hidden) return;
             const key = event.key.toLowerCase();
             if (key === "z" || key === "y") {
                 event.preventDefault();
@@ -577,7 +606,7 @@
                 drag.destroy();
                 sizing?.disconnect();
                 geometry.release(grid);
-                format.clear(preview);
+
             }
         };
     }

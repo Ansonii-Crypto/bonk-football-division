@@ -285,63 +285,70 @@
     .server-stat-bar { transition: opacity 140ms ease, transform 140ms ease; }
     .server-stat-bar:not(:has(.is-current)) { transform: translateY(-4px); }
 }
-.server-rules:has(.rule-layout[data-positioned]) {
-    padding: clamp(12px, 2vw, 28px);
-}
-.server-rules .server-overview-card:has(.rule-layout[data-positioned]) {
-    width: min(100%, 842px);
+.server-rules.server-overview:not([hidden]) {
+    display: block;
+    position: relative;
     min-width: 0;
-    padding: clamp(14px, 3cqw, 25px);
+    padding: clamp(10px, 1.5vw, 20px);
 }
-.server-rules-copy:not(:empty) {
-    margin-top: 22px;
-    padding-top: 20px;
-    border-top: 1px solid #eddfd4;
+.server-rules:not([data-custom-background]) {
+    background-image: none;
+    background-color: var(--chat-history-background, #f8f2ec);
 }
-
-/* Keep the editor preview and the published rules on the same layout. */
-.server-rules-copy, .rule-preview {
-    container: rule-document / inline-size;
+.server-rules-copy.is-empty {
+    padding: 30px 8px;
+    text-align: center;
+}
+.server-rules-copy, .rule-preview, [data-mod-reader] {
     min-width: 0;
-    overflow-wrap: anywhere;
     color: #382d27;
-    font: 400 .95rem/1.65 "Segoe UI", system-ui, sans-serif;
+    font: 400 .95rem/1.55 "Segoe UI", system-ui, sans-serif;
+    overflow-wrap: anywhere;
     tab-size: 4;
     user-select: text;
 }
-:is(.server-rules-copy, .rule-preview).is-empty, [data-server-rules-status] { color: #766254; }
+.server-rules-copy.is-empty, [data-server-rules-status] { color: #766254; }
+[data-mod-reader] { overflow: auto; scrollbar-width: thin; }
 
-.server-rules-copy, [data-mod-reader] {
-    overflow-x: auto;
+/* The grid bounds are the outside edges of the first and last cells.
+   Visual separation belongs inside the cell, outside its message surface. */
+.rule-layout {
+    display: grid;
+    direction: ltr;
+    position: relative;
+    align-content: start;
+    grid-template-columns: repeat(var(--rule-columns, 48), minmax(0, 1fr));
+    grid-auto-rows: var(--rule-pitch, 16px);
+    gap: 0;
+    min-width: 480px;
+}
+.rule-cell {
+    position: relative;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    grid-column: var(--rule-start) / span var(--rule-span);
+    grid-row: var(--rule-row) / span var(--rule-height);
+}
+.rule-window {
+    box-sizing: border-box;
+    height: 100%;
+    overflow: auto;
     scrollbar-width: thin;
     scrollbar-color: #d7c6ba transparent;
+    border: 2px solid transparent;
+    border-radius: 15px;
+    background: rgba(var(--message-group-surface-base-rgb, 255, 251, 247), .92) padding-box;
+    box-shadow: inset 0 0 0 1px rgba(var(--message-group-surface-accent-rgb, 142, 91, 59), .12);
 }
-.rule-layout {
-    direction: ltr;
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 12px;
+.rule-cell:not([data-fixed-height]) > .rule-window { overflow: hidden; }
+.rule-cell:hover > .rule-window {
+    background-color: rgba(var(--message-group-surface-hover-rgb, 255, 246, 237), 1);
+    box-shadow: inset 0 0 0 1px rgba(var(--message-group-surface-accent-rgb, 142, 91, 59), .2);
 }
-.rule-layout > :is(.rule-text, .rule-code) {
-    min-width: 0;
-    margin: 0;
-    grid-column: span var(--rule-span);
-}
-/* A manually positioned box keeps its column and its empty margins at
-   every window size. Let narrow readers pan within the rules page. */
-:is(.rule-layout, .rule-grid)[data-positioned] { min-width: 400px; }
-:is(.rule-layout, .rule-grid):is([data-positioned], [data-moving]) > * {
-    grid-row: 1;
-    grid-column: var(--rule-start) / span var(--rule-span);
-    align-self: start;
-    margin-top: var(--rule-top);
-}
-@container rule-document (width < 400px) {
-    .rule-layout:not([data-positioned]) { grid-template-columns: minmax(0, 1fr); }
-    .rule-layout:not([data-positioned]) > :is(.rule-text, .rule-code) { grid-column: 1 / -1; }
-}
-
-.rule-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rule-content { min-width: 0; }
+.rule-text { padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 :is(.server-rules-copy, .rule-preview) .rule-text strong { font-weight: 700; }
 .rule-text code {
     background: #70422612;
@@ -350,22 +357,11 @@
     padding: .08em .28em;
     font: .93em Consolas, monospace;
 }
-.rule-layout > .rule-text, .rule-code {
-    border: 1px solid #ebdccf;
-    border-radius: 11px;
-    background: #fff9f3;
-    box-shadow: 0 2px 5px #6c3d2008;
-}
-.rule-layout > .rule-text { padding: clamp(10px, 2.6cqi, 16px); }
-
-/* Consecutive legacy paragraphs and examples have no grid gap. */
-:is(.server-rules-copy, .rule-preview) > .rule-code + *,
-:is(.server-rules-copy, .rule-preview) > * + .rule-code { margin-top: 12px; }
 .rule-code {
     overflow: hidden;
     min-width: 0;
     direction: ltr;
-    background: #fbf6f0;
+    white-space: normal;
 }
 .rule-code > div {
     background: #f6ede4;

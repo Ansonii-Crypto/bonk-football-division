@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const format = require("../../frontend/js/rule-format");
-const { fromRules, validate, serialize } = require("../../frontend/js/rule-layout");
+const { columns, minWidth, maxRows, toCanvas, fromRules, validate, serialize } = require("../../frontend/js/rule-layout");
 
 const textBox = text => ({ type: "text", text, width: 12, align: "left" });
 const codeBox = (text, language = "text") => ({ type: "code", text, width: 12, language });
@@ -54,6 +54,53 @@ test("canvas positions require both integer coordinates and must fit the box wid
         assert.ok(result.issue, JSON.stringify(point));
         assert.deepEqual(result.blocks, []);
     }
+});
+
+test("opening old and mixed layouts on the square grid preserves proportions, content and saved values", () => {
+    assert.deepEqual([columns, minWidth, maxRows], [48, 6, 65535]);
+    const source = [
+        Object.freeze(textBox("Welcome")),
+        Object.freeze({ ...codeBox("print(1)", "python"), width: 6, x: 6, y: 5 }),
+        Object.freeze({ ...textBox("Note"), width: 3, x: 0, y: 0 }),
+        Object.freeze({ grid: 48, height: 11, x: 6, y: 12, ...textBox("Another note"), width: 42 })
+    ];
+    const converted = toCanvas(source);
+    assert.deepEqual(converted, [
+        { ...source[0], width: 48, grid: 48 },
+        { ...source[1], width: 24, x: 24, grid: 48 },
+        { ...source[2], width: 12, grid: 48 },
+        source[3]
+    ]);
+    for (const [i, box] of converted.entries()) assert.notEqual(box, source[i]);
+    assert.deepEqual(validate(source).blocks, source);
+    assert.equal(serialize(converted), serialize(source));
+    assert.equal(JSON.stringify(toCanvas(converted)), JSON.stringify(converted));
+    assert.equal(JSON.stringify(validate(converted).blocks), JSON.stringify(converted));
+    assert.deepEqual(toCanvas([]), []);
+});
+
+test("square cells support one-cell changes, edge alignment and optional minimum heights", () => {
+    const sample = { ...textBox("Edge"), grid: 48 };
+    for (let width = minWidth; width <= columns; width++) {
+        const box = { ...sample, width, x: columns - width, y: width, height: width + 1 };
+        assert.deepEqual(validate([box]).blocks, [box]);
+        assert.ok(validate([{ ...box, x: box.x + 1 }]).issue);
+    }
+    const boxes = [sample, { ...sample, height: 1 }, { ...codeBox("pass", "python"), grid: 48, height: 65535, x: 0, y: 65535 }];
+    assert.deepEqual(validate(boxes).blocks, boxes);
+    assert.deepEqual(validate([{ ...sample, text: " ", height: 4 }]).blocks, []);
+    for (const invalid of [
+        { grid: 12 }, { grid: "48" }, { grid: null }, { grid: undefined },
+        { width: 5 }, { width: 49 }, { width: 42.5 }, { width: "42" },
+        { height: 0 }, { height: -1 }, { height: 1.5 }, { height: 65536 }, { height: "2" },
+        { height: undefined }, { height: null }, { x: 6 }, { y: 0 }, { x: -1, y: 0 }, { x: 0, y: 65536 },
+        { height: 8, unsupported: true }, { x: 0, y: 4, unexpected: 3 }
+    ]) {
+        const result = validate([sample, { ...sample, ...invalid }]);
+        assert.ok(result.issue, JSON.stringify(invalid));
+        assert.deepEqual(result.blocks, []);
+    }
+    assert.ok(validate([{ ...textBox("Legacy"), height: 1 }]).issue);
 });
 
 test("layouts preserve legacy documents at both limits and enforce each budget", () => {

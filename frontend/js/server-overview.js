@@ -87,6 +87,7 @@
         });
         let roles, moderation, activeTab, opener;
         let server;
+        let displayedRules;
         let pageRevision = 0;
         let formRevision = 0;
         let draft;
@@ -126,10 +127,25 @@
         }
 
         function displayRules(result) {
-            if (Array.isArray(result.blocks)) window.omexiRuleFormat.renderBlocks(rulesCopy, result.blocks);
-            else window.omexiRuleFormat.render(rulesCopy, result.rules);
-            setBackground(rulesPage, result.background);
+            // A save and its socket notification can arrive in either order.
+            // Compare the layout too, since moving a box leaves its text intact.
+            const key = JSON.stringify(result.blocks ?? result.rules);
+            if (key !== displayedRules) {
+                if (Array.isArray(result.blocks)) window.omexiRuleFormat.renderBlocks(rulesCopy, result.blocks);
+                else window.omexiRuleFormat.render(rulesCopy, result.rules);
+                displayedRules = key;
+            }
+            if ("background" in result) setBackground(rulesPage, result.background);
             rulesStatus.textContent = "";
+        }
+
+        function rulesSaved(serverId, result) {
+            if (server?.id !== serverId || rulesPage.hidden) return;
+            // The PATCH response is authoritative even if the socket is offline.
+            // Prevent an older GET from restoring the previous arrangement.
+            pageRevision++;
+            refreshButton.disabled = false;
+            displayRules(result);
         }
 
         async function refresh() {
@@ -164,7 +180,7 @@
                 } else if (id === "roles") {
                     roles ??= window.omexiRoles.mount(rolesPanel, { scope: "servers", id: server.id, name: server.name });
                 } else {
-                    moderation ??= window.omexiServerModeration.mount(moderationPanel, server);
+                    moderation ??= window.omexiServerModeration.mount(moderationPanel, server, rulesSaved);
                     moderation.show(id, userId);
                 }
             },
@@ -226,6 +242,7 @@
                 content.replaceChildren();
                 statBar.replaceChildren();
                 window.omexiRuleFormat.clear(rulesCopy);
+                displayedRules = undefined;
                 rulesStatus.textContent = status.textContent = "";
                 setBackground(page, null);
                 setBackground(rulesPage, null);
@@ -241,12 +258,10 @@
             }
             refreshButton.title = section === "rules" ? "Refresh rules" : "Refresh statistics";
             refreshButton.setAttribute("aria-label", refreshButton.title);
-            if (opened) active.scrollTop = 0;
+            if (opened) active.scrollTo(0, 0);
             if (active === rulesPage) {
-                if (!opened) return;
-                rulesCopy.scrollLeft = 0;
-                paintIcon(rulesPage.querySelector("[data-rules-icon]"), server.name, server.icon_url);
-                rulesPage.querySelector("[data-rules-name]").textContent = server.name;
+                if (opened) rulesCopy.scrollTo(0, 0);
+                else if (refreshButton.disabled) return;
             } else {
                 empty.querySelector("[data-server-empty-copy]").textContent = server.is_owner || server.permissions?.create_channels
                     ? "Create a channel to start a conversation with your members."

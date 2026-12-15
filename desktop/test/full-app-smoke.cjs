@@ -312,7 +312,7 @@ async function run() {
     field.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   // A solitary box can occupy empty canvas space with no drop target.
-  for (let i = 0; i < 6; i++) await click('[data-rule-right]');
+  for (let i = 0; i < 24; i++) await click('[data-rule-right]');
   await click('[data-rule-down]');
   await click('[data-rule-down]');
   const onRight = selector => evaluate(`(() => {
@@ -321,12 +321,20 @@ async function run() {
     const outer = grid.getBoundingClientRect();
     const box = grid.firstElementChild.getBoundingClientRect();
     return outer.width && Math.abs(box.right - outer.right) < 1 &&
-      Math.abs(box.left - outer.left - (outer.width + 12) / 2) < 1 &&
-      Math.abs(box.top - outer.top - 32) < 1;
+      Math.abs(box.left - outer.left - outer.width / 2) < 1 &&
+      Math.abs(box.top - outer.top - outer.width * 2 / 48) < 1;
   })()`);
   assert.ok(await onRight('.rule-grid'), 'move a single box to the right with space above');
   await click('[data-rule-preview]');
   assert.ok(await onRight('.rule-preview .rule-layout'), 'manual placement in preview');
+  await click('[data-rule-left]');
+  assert.equal(await onRight('.rule-preview .rule-layout'), false, 'live preview moves immediately');
+  await click('[data-rule-undo]');
+  assert.ok(await onRight('.rule-preview .rule-layout'), 'undo moves the visible preview back');
+  await evaluate(`document.querySelector('[data-rule-resize="height"]').dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`);
+  assert.ok(await evaluate("!document.querySelector('[data-rule-fit]').disabled"), 'manual row resizing enables Auto height');
+  await click('[data-rule-fit]');
   await click('[data-rule-preview]');
   const settingsTab = name => click('[data-server-settings-tab="' + name + '"]');
   const closeSettings = async () => {
@@ -397,21 +405,21 @@ async function run() {
   await click('[data-rule-columns="2"]');
   const boxSpans = () => evaluate(`Array.from(document.querySelectorAll('[data-rule-box]'),
     box => Number(box.style.getPropertyValue('--rule-span')))`);
-  assert.deepEqual(await boxSpans(), [6, 6, 12], 'last row fills the remaining width');
+  assert.deepEqual(await boxSpans(), [24, 24, 48], 'last row fills the remaining width');
   await evaluate(`document.querySelector('[data-rule-resize]').dispatchEvent(
     new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`);
-  assert.deepEqual(await boxSpans(), [5, 6, 12], 'resize one box independently');
+  assert.deepEqual(await boxSpans(), [23, 24, 48], 'resize one box independently');
   await click('[data-rule-remove]');
-  assert.deepEqual(await boxSpans(), [6, 12]);
+  assert.deepEqual(await boxSpans(), [24, 48]);
   await click('[data-rule-undo]');
   await click('[data-rule-undo]');
-  assert.deepEqual(await boxSpans(), [6, 6, 12], 'undo restores the removed box and its width');
+  assert.deepEqual(await boxSpans(), [24, 24, 48], 'undo restores the removed box and its width');
   await click('[data-rule-preview]');
   const checkRules = selector => evaluate(`(() => {
     const root = document.querySelector(${JSON.stringify(selector)});
     const title = Array.from(root.querySelectorAll('.rule-text')).find(el => el.textContent === 'Community guidelines');
     return title?.style.textAlign === 'center' &&
-      root.querySelector('.rule-layout > :first-child')?.style.getPropertyValue('--rule-span') === '6' &&
+      root.querySelector('.rule-layout > :first-child')?.style.getPropertyValue('--rule-span') === '24' &&
       root.querySelector('strong')?.textContent === 'Ask' &&
       root.querySelector('pre code')?.textContent === ${JSON.stringify(draftSample)} && !root.querySelector('img');
   })()`);
@@ -425,11 +433,11 @@ async function run() {
   await click('[data-server-settings]');
   await settingsTab('rules');
   await until(() => evaluate("!!document.querySelector('[data-rule-code]')?.getClientRects().length"), 'saved code box reopens');
-  assert.deepEqual(await boxSpans(), [6, 6, 12], 'layout survives reopening');
+  assert.deepEqual(await boxSpans(), [24, 24, 48], 'layout survives reopening');
   await click('[data-rule-columns="1"]');
-  assert.deepEqual(await boxSpans(), [12, 12, 12]);
+  assert.deepEqual(await boxSpans(), [48, 48, 48]);
   await click('[data-mod-discard]');
-  assert.deepEqual(await boxSpans(), [6, 6, 12], 'discard restores the published layout');
+  assert.deepEqual(await boxSpans(), [24, 24, 48], 'discard restores the published layout');
   await closeSettings();
   console.log('PASS: place, arrange, resize, undo, preview, publish and discard server rule boxes with formatted text and a chat draft');
   const createChannel = async (name, expected, trigger = '[data-server-channel-create]') => {

@@ -9,6 +9,10 @@
     const lineBreaks = text => text.replace(/\r\n?/g, "\n");
     const maxFormatting = 4000;
     const maxCode = 8000;
+    const legacyColumns = 12;
+    const columns = 48;
+    const minWidth = 6;
+    const maxRows = 65535;
     const aliases = { text: "", javascript: "js", python: "py" };
 
     function fromRules(source) {
@@ -29,6 +33,24 @@
         }
         addText(rules.slice(cursor));
         return blocks;
+    }
+
+    // Keep fields in the same order for draft comparisons and saved layouts.
+    function copyBox(block, text, grid = block.grid) {
+        const { type, align, language, height, x, y } = block;
+        const scale = grid === columns && block.grid === undefined ? columns / legacyColumns : 1;
+        const width = block.width * scale;
+        const box = type === "code" ? { type, text, width, language } : { type, text, width, align };
+        if (grid !== undefined) box.grid = grid;
+        if (height !== undefined) box.height = height;
+        if (x !== undefined) Object.assign(box, { x: x * scale, y });
+        return box;
+    }
+
+    // Convert only when opening a layout on the square grid. Older vertical
+    // offsets are already measured in rows, so only horizontal units change.
+    function toCanvas(blocks) {
+        return blocks.map(block => copyBox(block, block.text, columns));
     }
 
     function flatten(blocks, compact) {
@@ -61,12 +83,21 @@
             if (!block || typeof block.text !== "string" || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(block.text)) {
                 return invalid("A rule box contains invalid text.");
             }
-            const { type, width, align, language, x, y } = block;
-            if (!Number.isInteger(width) || width < 3 || width > 12) return invalid("Choose a box width from 3 to 12.");
-            // Legacy boxes flow automatically. The origin (0, 0) is an explicit position.
+            const { type, width, align, language, grid, height, x, y } = block;
+            const square = Object.hasOwn(block, "grid");
+            if (square && grid !== columns) return invalid("Unsupported rule grid.");
+            const limit = square ? columns : legacyColumns;
+            const minimum = square ? minWidth : 3;
+            if (!Number.isInteger(width) || width < minimum || width > limit) {
+                return invalid("Choose a box width from " + minimum + " to " + limit + ".");
+            }
+            if (Object.hasOwn(block, "height") && (!square || !Number.isInteger(height) || height < 1 || height > maxRows)) {
+                return invalid("Choose a valid box height in whole rows.");
+            }
+            // Boxes without coordinates flow automatically. The origin (0, 0) is an explicit position.
             const positioned = Object.hasOwn(block, "x") || Object.hasOwn(block, "y");
-            if (positioned && (!Number.isInteger(x) || x < 0 || x + width > 12 ||
-                !Number.isInteger(y) || y < 0 || y > 65535)) {
+            if (positioned && (!Number.isInteger(x) || x < 0 || x + width > limit ||
+                !Number.isInteger(y) || y < 0 || y > maxRows)) {
                 return invalid("Place each rule box within the canvas.");
             }
             if (type === "text") {
@@ -76,8 +107,9 @@
                     return invalid("Choose a supported code language.");
                 }
             } else return invalid("Unknown rule box type.");
-            if (Object.keys(block).length !== (positioned ? 6 : 4)) return invalid("Unexpected rule box fields.");
             const text = lineBreaks(block.text);
+            const box = copyBox(block, text);
+            if (Object.keys(block).length !== Object.keys(box).length) return invalid("Unexpected rule box fields.");
             if (!text.trim()) continue;
             length += text.length;
             if (length > format.maxLength) return invalid("Keep the full rule document within 36,000 characters.");
@@ -85,8 +117,6 @@
                 codeLength += text.length;
                 if (text.length > maxCode) longCode = true;
             }
-            const box = type === "code" ? { type, text, width, language } : { type, text, width, align };
-            if (positioned) Object.assign(box, { x, y });
             blocks.push(box);
         }
         let rules = flatten(blocks, false);
@@ -101,5 +131,5 @@
         return { issue, textLength, rules, blocks };
     }
 
-    return Object.freeze({ fromRules, validate, serialize: blocks => validate(blocks).rules });
+    return Object.freeze({ columns, minWidth, maxRows, toCanvas, fromRules, validate, serialize: blocks => validate(blocks).rules });
 });

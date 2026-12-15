@@ -87,48 +87,38 @@
         target.replaceChildren();
     }
 
+    function face(box) {
+        if (box.type === "code") return codeBox(box);
+        const text = textBox(box.text);
+        text.style.textAlign = box.align;
+        return text;
+    }
+
     function renderBlocks(target, blocks, empty = emptyRules) {
+        const scroll = [target.scrollLeft, target.scrollTop];
         clear(target);
-        const visible = blocks.filter(block => typeof block?.text === "string" && block.text.trim());
+        const visible = window.omexiRuleLayout.toCanvas(blocks.filter(box => box.text.trim()));
         target.classList.toggle("is-empty", !visible.length);
         if (!visible.length) {
             target.textContent = empty;
             return;
         }
-        const layout = document.createElement("div");
-        layout.className = "rule-layout";
-        for (const block of visible) {
-            const item = block.type === "code" ? codeBox(block) : textBox(block.text);
-            const width = Number.isInteger(block.width) && block.width >= 3 && block.width <= 12 ? block.width : 12;
-            if (block.type === "text") {
-                item.style.textAlign = ["center", "right"].includes(block.align) ? block.align : "left";
-                if (visible.length === 1 && width === 12 && !block.y) {
-                    target.replaceChildren(item);
-                    return;
-                }
-            }
-            item.style.setProperty("--rule-span", width);
-            layout.append(item);
+        const grid = document.createElement("div");
+        grid.className = "rule-layout";
+        for (const box of visible) {
+            const cell = document.createElement("div");
+            cell.className = "rule-cell";
+            cell.innerHTML = '<div class="rule-window"><div class="rule-content"></div></div>';
+            cell.querySelector(".rule-content").append(face(box));
+            grid.append(cell);
         }
-        target.append(layout);
-        window.omexiRuleCanvas.mount(layout, visible);
+        target.append(grid);
+        window.omexiRuleCanvas.mount(grid, visible);
+        target.scrollTo(...scroll);
     }
 
     function render(target, source, empty = emptyRules) {
-        clear(target);
-        target.classList.toggle("is-empty", !source.trim());
-        if (!source.trim()) {
-            target.textContent = empty;
-            return;
-        }
-        let cursor = 0;
-        for (const block of parse(source).blocks) {
-            const before = source.slice(cursor, block.start).replace(/\n$/, "");
-            if (before) target.append(textBox(before));
-            target.append(codeBox(block));
-            cursor = block.end + 1;
-        }
-        if (cursor < source.length) target.append(textBox(source.slice(cursor)));
+        renderBlocks(target, window.omexiRuleLayout.fromRules(source), empty);
     }
-    window.omexiRuleFormat = Object.freeze({ ...model, render, renderBlocks, clear });
+    window.omexiRuleFormat = Object.freeze({ ...model, render, renderBlocks, clear, face });
 })();

@@ -3,28 +3,33 @@
 
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     function mount(grid, { select, move, resize }) {
-        const { step, gap, measure, position } = window.omexiRuleCanvas;
-        const workspace = grid.closest(".rules-workspace");
+        const { measure, position } = window.omexiRuleCanvas;
+        const { columns, minWidth, maxRows } = window.omexiRuleLayout;
+        const workspace = grid.closest(".rules-workspace, .rule-preview");
         let drag;
 
         function update() {
-            const { box, from, handle, span, pitch, col, row, resizing } = drag;
-            if (grid.children[from] !== box || !handle.getClientRects().length) return cancel();
+            const { box, from, span, rows, pitch, col, row, resizing } = drag;
+            if (grid.children[from] !== box || !box.getClientRects().length) return cancel();
 
             // Measure relative to the canvas each time. Scrolling moves its origin
-            // under a stationary pointer, including while the pointer is captured.
+            // under a stationary pointer. Always snap the full displacement
+            // from the original press, even when a single event crosses cells.
             const rect = grid.getBoundingClientRect();
             const dx = Math.round((drag.clientX - rect.left - drag.startX) / pitch);
+            const dy = Math.round((drag.clientY - rect.top - drag.startY) / pitch);
             if (resizing) {
-                const width = clamp(span + dx, 3, 12 - col);
-                if (drag.width === width && box.hasAttribute("data-resizing")) return;
+                const width = resizing === "height" ? span : clamp(span + dx, minWidth, columns - col);
+                const height = resizing === "width" ? rows : clamp(rows + dy, 1, maxRows);
+                if (drag.width === width && drag.height === height && box.hasAttribute("data-resizing")) return;
                 drag.width = width;
+                drag.height = height;
                 box.style.setProperty("--rule-span", width);
-                box.dataset.resizing = Math.round(width * 100 / 12) + "%";
+                box.style.setProperty("--rule-height", height);
+                box.dataset.resizing = width + " × " + height;
             } else {
-                const dy = Math.round((drag.clientY - rect.top - drag.startY) / step);
-                const x = clamp(col + dx, 0, 12 - span);
-                const y = clamp(row + dy, 0, 65535);
+                const x = clamp(col + dx, 0, columns - span);
+                const y = clamp(row + dy, 0, maxRows);
                 if (x === drag.x && y === drag.y) return;
                 drag.x = x;
                 drag.y = y;
@@ -41,9 +46,10 @@
         function scrollAtEdge() {
             drag.frame = 0;
             const rect = workspace.getBoundingClientRect();
-            // Don't pan vertically during a sideways move that starts near the bottom.
-            const dx = Math.abs(drag.clientX - drag.originX) < 4 ? 0 : edgeSpeed(drag.clientX, rect.left, rect.width);
-            const dy = drag.resizing || Math.abs(drag.clientY - drag.originY) < 4 ?
+            // Only scroll along axes that are being manipulated.
+            const dx = drag.resizing === "height" || Math.abs(drag.clientX - drag.originX) < 4 ?
+                0 : edgeSpeed(drag.clientX, rect.left, rect.width);
+            const dy = drag.resizing === "width" || Math.abs(drag.clientY - drag.originY) < 4 ?
                 0 : edgeSpeed(drag.clientY, rect.top, rect.height);
             if (!dx && !dy) return;
             const { scrollLeft, scrollTop } = workspace;
@@ -90,14 +96,15 @@
             if (event.pointerId !== drag.id) return;
             preview(event);
             if (!drag) return;
-            const { from, resizing, width, span, x, y, col, row } = drag;
+            const { from, resizing, width, span, height, rows, x, y, col, row } = drag;
             // Returning the card to its old position for the undo snapshot can
             // temporarily shrink the canvas and clamp its scroll offsets.
             const left = workspace?.scrollLeft;
             const top = workspace?.scrollTop;
             release();
-            if (resizing && width !== span) resize(from, width);
-            else if (x !== col || y !== row) move(from, x, y);
+            if (resizing && (width !== span || height !== rows)) {
+                resize(from, width, height === rows ? undefined : height);
+            } else if (x !== col || y !== row) move(from, x, y);
             else select(from);
             workspace?.scrollTo(left, top);
         }
@@ -111,27 +118,21 @@
             const rect = grid.getBoundingClientRect();
             const from = Array.prototype.indexOf.call(grid.children, box);
             const span = Number(getComputedStyle(box).getPropertyValue("--rule-span"));
-            const pitch = (rect.width + gap) / 12;
-            const cards = measure(grid);
-            const { x: col, y: row } = cards[from];
-            if (!grid.hasAttribute("data-positioned")) {
-                // Freeze every flow-layout card before the preview removes one
-                // from its slot, or its neighbours would jump into the gap.
-                cards.forEach(({ x, top }, i) => position(grid.children[i], x, top / step));
-            }
-            const original = ["--rule-span", "--rule-start", "--rule-top"].map(name =>
+            const pitch = rect.width / columns;
+            const { x: col, y: row, height: rows } = measure(grid)[from];
+            const original = ["--rule-span", "--rule-height", "--rule-start", "--rule-row"].map(name =>
                 [name, box.style.getPropertyValue(name)]);
 
             grid.setPointerCapture(event.pointerId);
             const listeners = new AbortController();
             const { signal } = listeners;
             drag = {
-                listeners, box, handle, from, id: event.pointerId,
+                listeners, box, from, id: event.pointerId,
                 originX: event.clientX, originY: event.clientY,
-                clientX: event.clientX, clientY: event.clientY, resizing: handle.hasAttribute("data-rule-resize"),
+                clientX: event.clientX, clientY: event.clientY, resizing: handle.dataset.ruleResize,
                 startX: event.clientX - rect.left, startY: event.clientY - rect.top,
                 left: workspace?.scrollLeft, top: workspace?.scrollTop,
-                span, pitch, col, row, original, width: span, x: col, y: row
+                span, rows, pitch, col, row, original, width: span, height: rows, x: col, y: row
             };
             const lost = event => { if (event.pointerId === drag.id) cancel(); };
             grid.addEventListener("pointermove", preview, { signal });

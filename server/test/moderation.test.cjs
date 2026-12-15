@@ -185,6 +185,20 @@ test("server moderation is local to each server and governed by its owner", { ti
         await api(owner, mod, "PATCH", { blocks: [{ ...heading, x: 0, y: 65536 }] }, 400);
         assert.deepEqual((await api(member, page)).blocks, placed);
 
+        const canvas = [
+            { ...heading, grid: 48, width: 42, height: 8, x: 6, y: 3 },
+            { ...example, grid: 48, width: 23, x: 25, y: 12 },
+            { ...note, grid: 48, width: 48, height: 4 }
+        ];
+        await api(member, mod, "PATCH", { blocks: canvas }, 403);
+        assert.deepEqual(await api(owner, mod, "PATCH", { blocks: canvas }), { rules, blocks: canvas });
+        assert.deepEqual((await api(owner, mod)).blocks, canvas);
+        assert.deepEqual(await api(member, page), { rules, blocks: canvas, background: null });
+        for (const change of [{ width: 43 }, { x: 7 }, { height: 0 }, { height: 7.5 }, { grid: 49 }]) {
+            await api(owner, mod, "PATCH", { blocks: [{ ...canvas[0], ...change }] }, 400);
+        }
+        assert.deepEqual((await api(member, page)).blocks, canvas);
+
         assert.deepEqual(await api(owner, mod, "PATCH", { blocks: [] }), { rules: "", blocks: [] });
         assert.deepEqual(await api(member, page), { rules: "", blocks: [], background: null });
         assert.deepEqual((await api(member, mod)).blocks, []);
