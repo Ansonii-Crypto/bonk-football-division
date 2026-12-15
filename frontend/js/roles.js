@@ -53,6 +53,7 @@
     const validAngle = value => Number.isInteger(value) && value >= 0 && value < 360;
     const defaultAppearance = { icon: null, color: null, endColor: null, angle: 90 };
     let gradientId = 0;
+    let editorId = 0;
 
     // The editor, preview and member lists all render the same public role badge.
     function decorate(element, appearance) {
@@ -84,46 +85,46 @@
         }
     }
 
-    function colourField(name, label) {
+    function colourField(prefix, name, label) {
         return `<div class="roles-colour-field">
-            <label for="role-${name}">${label}</label>
+            <label for="${prefix}-${name}">${label}</label>
             <div>
                 <button class="omexi-colour-swatch" type="button" aria-label="Choose ${label.toLowerCase()}"></button>
-                <input type="text" id="role-${name}" data-role-${name} spellcheck="false" autocomplete="off">
+                <input type="text" id="${prefix}-${name}" data-role-${name} spellcheck="false" autocomplete="off">
             </div>
         </div>`;
     }
 
-    function appearanceFields() {
-        return `<section class="roles-look" aria-labelledby="roles-look-title">
+    function appearanceFields(prefix) {
+        return `<section class="roles-look" aria-labelledby="${prefix}-look-title">
             <div class="roles-look-title">
-                <h3 id="roles-look-title">Appearance</h3>
+                <h3 id="${prefix}-look-title">Appearance</h3>
                 <strong data-role-preview></strong>
             </div>
             <div class="roles-colours">
                 <div>
-                    <h4 id="roles-colour-title">Role colour</h4>
-                    <div class="roles-modes" role="group" aria-labelledby="roles-colour-title">
+                    <h4 id="${prefix}-colour-title">Role colour</h4>
+                    <div class="roles-modes" role="group" aria-labelledby="${prefix}-colour-title">
                         <button type="button" data-role-colour-mode="default">Default</button>
                         <button type="button" data-role-colour-mode="solid">Solid</button>
                         <button type="button" data-role-colour-mode="gradient">Gradient</button>
                     </div>
                 </div>
                 <div class="roles-stops">
-                    ${colourField("color", "Role colour")}
-                    ${colourField("end-color", "End colour")}
+                    ${colourField(prefix, "color", "Role colour")}
+                    ${colourField(prefix, "end-color", "End colour")}
                     <div class="roles-angle">
-                        <label for="role-angle">Angle</label>
+                        <label for="${prefix}-angle">Angle</label>
                         <div>
                             ${icon("M12 21V3m-7 7 7-7 7 7")}
-                            <input type="number" id="role-angle" data-role-angle aria-label="Angle in degrees" min="0" max="359" step="1">
+                            <input type="number" id="${prefix}-angle" data-role-angle aria-label="Angle in degrees" min="0" max="359" step="1">
                             <span>°</span>
                         </div>
                     </div>
                 </div>
             </div>
-            <h4 id="roles-icons-title">Role icon</h4>
-            <div class="roles-icons" role="group" aria-labelledby="roles-icons-title">
+            <h4 id="${prefix}-icons-title">Role icon</h4>
+            <div class="roles-icons" role="group" aria-labelledby="${prefix}-icons-title">
                 <button type="button" data-role-icon="" aria-label="No icon" title="No icon">${icon("M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M5.6 5.6l12.8 12.8")}</button>
                 ${Object.entries(roleIcons).map(([key, path]) => {
                     const label = key[0].toUpperCase() + key.slice(1);
@@ -134,15 +135,16 @@
     }
 
     // Only static permission definitions enter the template. Names and handles use textContent.
-    function permissionRow([key, label, description]) {
+    function permissionRow(prefix, [key, label, description]) {
+        const id = `${prefix}-${key}`;
         return `<div class="roles-permission" data-role-permission="${key}">
             <div>
-                <strong id="roles-${key}">${label}</strong>
-                <small id="roles-${key}-copy">${description}</small>
-                <small data-role-effect id="roles-${key}-effect"></small>
+                <strong id="${id}">${label}</strong>
+                <small id="${id}-copy">${description}</small>
+                <small data-role-effect id="${id}-effect"></small>
             </div>
-            <div class="roles-switch" role="radiogroup" aria-labelledby="roles-${key}"
-                aria-describedby="roles-${key}-copy roles-${key}-effect">
+            <div class="roles-switch" role="radiogroup" aria-labelledby="${id}"
+                aria-describedby="${id}-copy ${id}-effect">
                 ${states.map(([value, title, path]) => `<label data-choice="${value}">
                     <input type="radio" name="${key}" value="${value}" aria-label="${title}">
                     ${icon(path)}
@@ -164,17 +166,23 @@
         box.querySelector("h2").textContent = title;
         box.querySelector("p").textContent = description;
         box.querySelector("[data-role-confirm]").textContent = confirmText;
-        box.addEventListener("keydown", event => event.stopPropagation());
+        box.addEventListener("keydown", event => {
+            event.stopPropagation();
+            if (event.key === "Escape") {
+                event.preventDefault();
+                box.close("cancel");
+            }
+        });
         box.addEventListener("close", () => {
             box.remove();
             if (box.returnValue === "confirm") action();
         });
         document.body.append(box);
         box.showModal();
+        return box;
     }
 
-    async function open({ scope, id, name }, trigger) {
-        if (document.querySelector(".roles-dialog[open]")) return;
+    function mount(container, { scope, id, name }) {
         const api = window.omexiApi;
         const server = scope === "servers";
         const sections = [[server ? "Server management" : "Group access", [
@@ -184,16 +192,16 @@
             ] : [],
             ["invite", "Invite people", server ? "Share invites to server channels." : "Share the group invite code."]
         ]], ...(server ? [moderation] : []), ...chat];
-        const dialog = document.createElement("dialog");
-        dialog.className = "roles-dialog";
-        dialog.setAttribute("aria-labelledby", "roles-title");
-        dialog.innerHTML = `
-            <header class="roles-head">
-                <span class="roles-shield">${icon("M12 3l8 3v6q0 5-8 9-8-4-8-9V6l8-3ZM9 12l2 2 4-4")}</span>
-                <div><h2 id="roles-title">Roles &amp; permissions</h2><p></p></div>
-                <button type="button" data-role-close aria-label="Close roles" autofocus>${closeIcon}</button>
-            </header>
-            <div class="roles-loading" role="status">Loading roles…</div>
+        const prefix = "roles-" + ++editorId;
+        const editor = document.createElement("div");
+        editor.className = "roles-editor";
+        editor.setAttribute("role", "group");
+        editor.setAttribute("aria-label", name ? "Roles for " + name : "Roles and permissions");
+        editor.innerHTML = `
+            <div class="roles-loading">
+                <span role="status">Loading roles…</span>
+                <button type="button" data-role-retry hidden>Try again</button>
+            </div>
             <div class="roles-body" hidden>
                 <aside class="roles-sidebar" aria-label="Roles">
                     <div class="roles-count"><strong>Roles</strong><span></span></div>
@@ -213,7 +221,7 @@
                                 <button type="button" data-role-remove-draft>${closeIcon} Remove draft</button>
                             </div>
                             <p class="roles-about"></p>
-                            ${appearanceFields()}
+                            ${appearanceFields(prefix)}
                             <div class="roles-key">
                                 <h3>Permissions</h3>
                                 <div>${states.map(([value, title, path]) => `<span data-choice="${value}">${icon(path)} ${title}</span>`).join("")}</div>
@@ -221,7 +229,7 @@
                             ${sections.map(([heading, rows]) => `<section class="roles-section">
                                 <h4>${heading}</h4>
                                 ${heading === moderation[0] ? '<p class="roles-about">Moderators can act only on members below their highest role. The server owner always ranks first.</p>' : ""}
-                                ${rows.map(permissionRow).join("")}
+                                ${rows.map(row => permissionRow(prefix, row)).join("")}
                             </section>`).join("")}
                             <button type="button" data-role-delete>${icon("M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7")} Delete role</button>
                         </div>
@@ -251,7 +259,11 @@
                     <p role="alert" class="roles-error"></p>
                 </div>
             </div>`;
-        const find = selector => dialog.querySelector(selector);
+        const find = selector => editor.querySelector(selector);
+        const loading = find(".roles-loading");
+        const status = find(".roles-loading [role=status]");
+        const retry = find("[data-role-retry]");
+        const body = find(".roles-body");
         const create = find("[data-role-create]");
         const list = find(".roles-list");
         const filter = find("[data-role-filter]");
@@ -265,8 +277,8 @@
         const color = find("[data-role-color]");
         const endColor = find("[data-role-end-color]");
         const angle = find("[data-role-angle]");
-        const modes = [...dialog.querySelectorAll("[data-role-colour-mode]")];
-        const icons = [...dialog.querySelectorAll("[data-role-icon]")];
+        const modes = [...editor.querySelectorAll("[data-role-colour-mode]")];
+        const icons = [...editor.querySelectorAll("[data-role-icon]")];
         const membersButton = find("[data-role-members]");
         const removeDraft = find("[data-role-remove-draft]");
         const remove = find("[data-role-delete]");
@@ -285,23 +297,30 @@
         // Keep the saved record untouched until the whole batch commits. A new
         // role has a local key so it can be selected before it has a database ID.
         const drafts = new Map();
+        const dirty = () => drafts.size > 0;
         const view = role => drafts.get(role) || role;
         const keyOf = role => String(role.id || role.localKey);
         const labelOf = role => view(role).name.trim() || "New role";
         let draftNumber = 0;
         let busy = false;
+        let destroyed = false;
+        let confirmation;
         let timer, cursor, queryVersion = 0;
 
-        function close() {
-            if (busy) return;
-            if (drafts.size) ask("Discard changes?", "Closing will discard all unsaved role edits.", "Discard", () => dialog.close());
-            else dialog.close();
+        function destroy() {
+            if (destroyed) return;
+            destroyed = true;
+            clearTimeout(timer);
+            queryVersion++;
+            window.omexiColourPicker?.dismissWithin(editor);
+            confirmation?.close();
+            drafts.clear();
+            editor.remove();
         }
 
         async function write(action) {
-            if (busy) return;
+            if (busy || destroyed) return;
             busy = true;
-            const body = find(".roles-body");
             const focus = document.activeElement;
             body.inert = true;
             error.textContent = "";
@@ -311,8 +330,13 @@
                 error.textContent = reason.message || "Could not save your changes. Try again.";
             } finally {
                 body.inert = busy = false;
-                const target = focus?.isConnected && focus.getClientRects().length ? focus : list.querySelector("[aria-current]");
-                target?.focus({ preventScroll: true });
+                // A tab switch while saving must keep focus in the newly active tab.
+                const active = document.activeElement;
+                if (!destroyed && editor.getClientRects().length && (active === document.body || editor.contains(active))) {
+                    const target = [focus, list.querySelector("[aria-current]"), select]
+                        .find(node => editor.contains(node) && node.getClientRects().length);
+                    target?.focus({ preventScroll: true });
+                }
             }
         }
 
@@ -390,7 +414,7 @@
             modes.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.roleColourMode === mode)));
             icons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.roleIcon === (look.icon || ""))));
             find(".roles-stops").hidden = mode === "default";
-            find('label[for="role-color"]').textContent = gradient ? "Start colour" : "Hex colour";
+            color.labels[0].textContent = gradient ? "Start colour" : "Hex colour";
             endColor.closest(".roles-colour-field").hidden = !gradient;
             find(".roles-angle").hidden = !gradient;
             for (const input of [color, endColor]) {
@@ -419,7 +443,12 @@
         }
 
         function updateSaveBar() {
-            apply.hidden = !drafts.size;
+            const wasDirty = !apply.hidden;
+            const hasDrafts = dirty();
+            apply.hidden = !hasDrafts;
+            if (hasDrafts !== wasDirty) {
+                container.dispatchEvent(new CustomEvent("omexi:role-draft", { detail: { dirty: hasDrafts } }));
+            }
             discard.textContent = drafts.size > 1 ? "Discard all" : "Discard";
             const priorities = new Map();
             for (const role of roles) {
@@ -532,6 +561,7 @@
                 box.checked = !next;
                 void write(async () => {
                     await api.setRoleMember(scope, id, selected.id, member.id, next);
+                    if (destroyed) return;
                     box.checked = next;
                     selected.member_count += next ? 1 : -1;
                     if (!next && assigned.checked) {
@@ -648,6 +678,7 @@
                     return { ...draft, name: draft.name.trim(), ...(role.id && { id: role.id }) };
                 });
                 const result = await api.saveRoles(scope, id, batch);
+                if (destroyed) return;
                 changed.forEach((role, index) => Object.assign(role, result.roles[index]));
                 drafts.clear();
                 edit(selected);
@@ -660,9 +691,10 @@
         });
         remove.addEventListener("click", () => {
             if (!selected.id || selected === everyone) return;
-            ask("Delete “" + selected.name + "”?", "Members will lose permissions granted only by this role. This can’t be undone.", "Delete role", () => {
+            confirmation = ask("Delete “" + selected.name + "”?", "Members will lose permissions granted only by this role. This can’t be undone.", "Delete role", () => {
                 void write(async () => {
                     await api.deleteRole(scope, id, selected.id);
+                    if (destroyed) return;
                     roles = roles.filter(item => item !== selected);
                     edit(everyone);
                 });
@@ -676,34 +708,32 @@
         search.addEventListener("input", () => loadMembers({ debounce: true }));
         assigned.addEventListener("change", () => loadMembers());
         more.addEventListener("click", () => loadMembers({ append: true }));
-        find("[data-role-close]").addEventListener("click", close);
-        // The settings dialog underneath has its own Escape and Tab handlers.
-        dialog.addEventListener("keydown", event => event.stopPropagation());
-        dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
-        dialog.addEventListener("close", () => {
-            window.omexiColourPicker?.dismissWithin(dialog);
-            clearTimeout(timer);
-            queryVersion++;
-            dialog.remove();
-            if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-        });
-        find(".roles-head p").textContent = name;
-        document.body.append(dialog);
-        dialog.showModal();
-        try {
-            const result = await api.getRoles(scope, id);
-            if (!dialog.open) return;
-            roles = result.roles.sort((a, b) => b.priority - a.priority);
-            everyone = roles.find(role => role.priority === 0);
-            ownerId = result.owner_id;
-            find(".roles-loading").hidden = true;
-            find(".roles-body").hidden = false;
-            edit(everyone);
-        } catch (reason) {
-            find(".roles-body").hidden = true;
-            find(".roles-loading").hidden = false;
-            find(".roles-loading").textContent = reason.message || "Could not load roles. Close this window and try again.";
+
+        async function load() {
+            retry.hidden = true;
+            status.textContent = "Loading roles…";
+            try {
+                const result = await api.getRoles(scope, id);
+                if (destroyed) return;
+                roles = result.roles.sort((a, b) => b.priority - a.priority);
+                everyone = roles.find(role => role.priority === 0);
+                ownerId = result.owner_id;
+                loading.hidden = true;
+                body.hidden = false;
+                edit(everyone);
+            } catch (reason) {
+                if (destroyed) return;
+                body.hidden = true;
+                loading.hidden = false;
+                status.textContent = reason.message || "Could not load roles.";
+                retry.hidden = false;
+            }
         }
+
+        retry.addEventListener("click", load);
+        container.append(editor);
+        void load();
+        return { dirty, busy: () => busy, destroy };
     }
 
     function paintMember(row, role) {
@@ -723,5 +753,5 @@
         decorate(badge, role.appearance);
     }
 
-    window.omexiRoles = Object.freeze({ open, decorate, paintMember });
+    window.omexiRoles = Object.freeze({ mount, decorate, paintMember });
 })();

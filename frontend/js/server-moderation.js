@@ -10,12 +10,8 @@
         unban: ["ban_members", "Lift ban", "Allow them to join again with a valid invite.", "Ban lifted"]
     };
     const icons = {
-        shield: "M12 3l8 3v6q0 5-8 9-8-4-8-9V6l8-3ZM9 12l2 2 4-4",
         rules: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
-        members: "M3 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M13 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M17 4a3.5 3.5 0 0 1 0 6.5M18 14q4 1 4 6",
-        log: "M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2",
         close: "M6 6l12 12M6 18 18 6",
-        refresh: "M20 10A8 8 0 1 0 19 16m1-11v5h-5",
         back: "M20 12H4m7-7-7 7 7 7",
         next: "M9 5l7 7-7 7",
         warn: "M12 4a1.5 1.5 0 0 1 1.3.75L22 19a1.3 1.3 0 0 1-1.3 1.7H3.3A1.3 1.3 0 0 1 2 19l8.7-14.25A1.5 1.5 0 0 1 12 4Zm0 5v4m0 3.6v.1",
@@ -31,7 +27,14 @@
     const date = timestamp => new Date(timestamp).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
     const handle = member => `${member.username}#${member.discriminator}`;
     const activeTimeout = member => member.timeout_until > Date.now();
-    const pages = { rules: "Rules", members: "Members", bans: "Bans", log: "History" };
+    function pages(server) {
+        const result = ["rules"];
+        const allowed = key => server.is_owner || server.permissions?.[key];
+        if (Object.values(actions).some(([permission]) => allowed(permission))) result.push("members");
+        if (allowed("ban_members")) result.push("bans");
+        if (allowed("view_mod_log")) result.push("log");
+        return result;
+    }
 
     // All interpolated markup is static. Names, rules and reasons are always plain text.
     function identity(member) {
@@ -48,27 +51,14 @@
         return card;
     }
 
-    let current;
-    function open(server, trigger, memberId = null) {
-        if (current || !server) return;
+    function mount(container, server) {
         const api = window.omexiApi;
-        const dialog = document.createElement("dialog");
-        dialog.className = "moderation-dialog";
-        if (!server.is_owner && !server.permissions?.view_mod_log &&
-            !Object.values(actions).some(([permission]) => server.permissions?.[permission])) dialog.classList.add("mod-read-only");
-        dialog.setAttribute("aria-labelledby", "mod-title");
-        dialog.innerHTML = `
-            <header class="mod-header">
-                <span class="mod-symbol">${icon("shield")}</span>
-                <div><h2 id="mod-title">Server rules</h2><p></p></div>
-                <button type="button" data-mod-refresh aria-label="Refresh" title="Refresh">${icon("refresh")}</button>
-                <button type="button" data-mod-close aria-label="Close" title="Close" autofocus>${icon("close")}</button>
-            </header>
-            <nav class="mod-nav" aria-label="Server moderation" hidden>
-                ${Object.entries(pages).map(([id, title]) => `<button type="button" data-mod-page="${id}">${icon(id === "bans" ? "ban" : id)}${title}</button>`).join("")}
-            </nav>
+        const panel = document.createElement("div");
+        panel.className = "mod-panel";
+        panel.innerHTML = `
             <div class="mod-feedback" role="status"></div>
             <div class="mod-error" role="alert"></div>
+            <button type="button" data-mod-retry hidden>Try again</button>
             <div class="mod-body">
                 <section class="mod-rules" hidden>
                     <div class="mod-notice" hidden></div>
@@ -107,9 +97,8 @@
                 <button type="button" data-mod-discard>Discard</button>
                 <button type="button" class="mod-primary" data-mod-save>Save changes</button>
             </footer>`;
-        const find = selector => dialog.querySelector(selector);
-        const navigation = find("nav");
-        const buttons = [...navigation.children];
+        container.replaceChildren(panel);
+        const find = selector => panel.querySelector(selector);
         const rules = find(".mod-rules");
         const reader = find("[data-mod-reader]");
         const editor = find("[data-mod-rules]");
@@ -123,20 +112,24 @@
         const back = find("[data-mod-back]");
         const feedback = find(".mod-feedback");
         const error = find(".mod-error");
-        const refreshButton = find("[data-mod-refresh]");
-        let info, cursor, confirmBox, selected, timer;
+        const retry = find("[data-mod-retry]");
+        let info, cursor, confirmBox, selected, timer, page, memberId;
         let loading = 0, listing = 0;
-        let page = memberId ? "members" : "rules";
+        let destroyed = false;
         let saving = false;
         let pendingRefresh = false;
         const permits = permission => info.is_owner || info.permissions[permission];
         const eligible = member => !member.is_owner && (info.is_owner || info.priority > member.priority);
-        const dirty = () => info?.is_owner && info.rules !== editor.value;
+        const dirty = () => Boolean(info?.is_owner && info.rules !== editor.value);
+        const busy = () => saving || Boolean(confirmBox);
 
         function syncDraft() {
             find("[data-mod-count]").textContent = `${editor.value.length.toLocaleString()} / 4,000`;
             find(".mod-footer").hidden = !dirty() || page !== "rules";
-            buttons[0].toggleAttribute("data-modified", Boolean(dirty()));
+            if (panel.hasAttribute("data-modified") !== dirty()) {
+                panel.toggleAttribute("data-modified", dirty());
+                container.dispatchEvent(new Event("input", { bubbles: true }));
+            }
         }
 
         function message(text = "", issue = false) {
@@ -144,24 +137,14 @@
             error.textContent = issue ? text : "";
         }
 
-        function close() {
-            if (current?.close !== close) return;
+        function destroy() {
+            destroyed = true;
             loading++;
             listing++;
             clearTimeout(timer);
             confirmBox?.close();
-            dialog.close();
-            // A background desktop window may defer the native close event until
-            // its next paint. Release this server's dialog immediately.
-            dialog.remove();
-            current = null;
-            if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-        }
-
-        function requestClose() {
-            if (saving) return;
-            if (!dirty()) return close();
-            promptAction("discard");
+            confirmBox = null;
+            panel.remove();
         }
 
         function showMember(member) {
@@ -202,7 +185,7 @@
                     list.append(button);
                 }
             }
-            back.focus({ preventScroll: true });
+            if (!container.hidden) back.focus({ preventScroll: true });
         }
 
         function memberRow(member) {
@@ -284,10 +267,9 @@
             listing++;
             page = next;
             selected = null;
-            for (const button of buttons) {
-                if (button.dataset.modPage === page) button.setAttribute("aria-current", "page");
-                else button.removeAttribute("aria-current");
-            }
+            items.replaceChildren();
+            find(".mod-actions").replaceChildren();
+            find(".mod-subject").replaceChildren();
             rules.hidden = page !== "rules";
             directory.hidden = page === "rules";
             detail.hidden = true;
@@ -307,8 +289,19 @@
             void list({ target });
         }
 
+        function show(next, target = null) {
+            if (destroyed || busy()) return;
+            page = next;
+            memberId = next === "members" ? target : null;
+            selected = null;
+            message();
+            if (!info || pendingRefresh || !pages(info).includes(page)) return refresh();
+            showPage(page, memberId);
+            memberId = null;
+        }
+
         async function refresh() {
-            if (!dialog.open || saving) return;
+            if (destroyed || saving || !page) return;
             if (confirmBox) {
                 // A permission or roster update must not dismiss an in-progress confirmation.
                 pendingRefresh = true;
@@ -316,8 +309,8 @@
             }
             pendingRefresh = false;
             const version = ++loading;
-            refreshButton.disabled = true;
-            if (!info) message("Loading server rules…");
+            retry.hidden = true;
+            if (!info) message("Loading…");
             try {
                 const result = await api.getModeration(server.id);
                 if (version !== loading) return;
@@ -328,16 +321,6 @@
                 const keep = dirty() && result.is_owner;
                 if (!info || error.textContent) message();
                 info = result;
-                const allowed = {
-                    rules: true,
-                    members: Object.values(actions).some(([permission]) => permits(permission)),
-                    bans: permits("ban_members"),
-                    log: permits("view_mod_log")
-                };
-                for (const button of buttons) button.hidden = !allowed[button.dataset.modPage];
-                navigation.hidden = !allowed.members && !allowed.log;
-                dialog.classList.toggle("mod-read-only", navigation.hidden);
-                find("h2").textContent = navigation.hidden ? "Server rules" : "Rules & moderation";
                 if (!keep) editor.value = info.is_owner ? info.rules : "";
                 reader.hidden = info.is_owner;
                 reader.textContent = info.rules || "The owner hasn’t published any rules for this server yet.";
@@ -346,23 +329,19 @@
                 notice.hidden = !activeTimeout(info);
                 if (!notice.hidden) notice.textContent = `You’re timed out in this server until ${date(info.timeout_until)}.`;
                 if (page === "rules" && keep) syncDraft();
-                else showPage(allowed[page] ? page : "rules", selected?.id || memberId);
+                else showPage(pages(info).includes(page) ? page : "rules", selected?.id || memberId);
                 memberId = null;
             } catch (reason) {
                 if (version !== loading) return;
-                message(reason.message || "Could not load these settings. Try refreshing.", true);
-            } finally {
-                if (version === loading) refreshButton.disabled = false;
+                retry.hidden = false;
+                message(reason.message || "Could not load these settings.", true);
             }
         }
 
         // The confirmation is a second native dialog. Escape goes back to the selected member.
         function promptAction(key, person) {
             if (confirmBox || saving) return;
-            const discard = key === "discard";
-            const [, title, description] = discard
-                ? [null, "Discard changes?", "Your unpublished changes to the server rules will be lost."]
-                : actions[key];
+            const [, title, description] = actions[key];
             const warning = key === "warn";
             const isTimeout = key === "timeout";
             const summary = warning || isTimeout ? "Visible to this member and people with access to history."
@@ -382,27 +361,25 @@
                         <option value="60">1 hour</option><option value="360">6 hours</option>
                         <option value="1440">1 day</option><option value="10080">7 days</option><option value="40320">28 days</option>
                     </select>` : ""}
-                ${discard ? "" : `<label for="mod-reason">${warning ? "Warning message" : "Reason (optional)"}</label>
-                    <textarea id="mod-reason" data-mod-reason rows="3" maxlength="500" aria-describedby="mod-visibility"
-                        ${warning ? "required autofocus" : ""}></textarea>
-                    <small id="mod-visibility">${summary}</small>`}
+                <label for="mod-reason">${warning ? "Warning message" : "Reason (optional)"}</label>
+                <textarea id="mod-reason" data-mod-reason rows="3" maxlength="500" aria-describedby="mod-visibility"
+                    ${warning ? "required autofocus" : ""}></textarea>
+                <small id="mod-visibility">${summary}</small>
                 <div class="mod-error" role="alert"></div>
                 <footer class="mod-footer">
                     <button type="button" data-mod-cancel ${warning ? "" : "autofocus"}>Cancel</button>
-                    <button type="submit" class="${["ban", "kick", "discard"].includes(key) ? "mod-danger" : "mod-primary"}"
-                        data-mod-confirm>${discard ? "Discard" : title}</button>
+                    <button type="submit" class="${["ban", "kick"].includes(key) ? "mod-danger" : "mod-primary"}"
+                        data-mod-confirm>${title}</button>
                 </footer>
             </form>`;
-            if (person) {
-                const identity = document.createElement("strong");
-                identity.textContent = `${key === "unban" ? person.username : handle(person)} · ${server.name}`;
-                box.querySelector("h2").after(identity);
-            }
+            const identity = document.createElement("strong");
+            identity.textContent = `${key === "unban" ? person.username : handle(person)} · ${server.name}`;
+            box.querySelector("h2").after(identity);
             const form = box.querySelector("form");
             const input = box.querySelector("textarea");
             const submit = box.querySelector("[data-mod-confirm]");
             const check = () => { submit.disabled = warning && !input.value.trim(); };
-            input?.addEventListener("input", check);
+            input.addEventListener("input", check);
             check();
             function dismiss() {
                 if (confirmBox !== box) return;
@@ -412,16 +389,25 @@
                 if (pendingRefresh) queueMicrotask(refresh);
             }
             box.querySelector("[data-mod-cancel]").addEventListener("click", dismiss);
-            box.addEventListener("keydown", event => event.stopPropagation());
+            box.addEventListener("keydown", event => {
+                event.stopPropagation();
+                // Closing a nested dialog from its native cancel event can also
+                // cancel the parent settings dialog on the same Escape press.
+                if (event.key === "Escape" && !event.isComposing) {
+                    event.preventDefault();
+                    if (!saving) dismiss();
+                }
+            });
             box.addEventListener("cancel", event => {
+                event.stopPropagation();
                 event.preventDefault();
                 if (!saving) dismiss();
             });
             box.addEventListener("close", dismiss);
             form.addEventListener("submit", async event => {
+                event.stopPropagation();
                 event.preventDefault();
                 if (saving || submit.disabled) return;
-                if (discard) return close();
                 saving = form.inert = true;
                 const payload = { action: key, user_id: key === "unban" ? person.user_id : person.id, reason: input.value.trim() };
                 if (isTimeout) payload.duration_minutes = Number(box.querySelector("select").value);
@@ -429,38 +415,38 @@
                 alert.textContent = "";
                 try {
                     await api.moderateMember(server.id, payload);
-                    if (!dialog.open) return;
+                    if (destroyed) return;
                     dismiss();
                     message(actions[key][3] + ".");
                     showPage(page);
-                    find('[aria-current="page"]')?.focus();
+                    if (page === "members") search.focus({ preventScroll: true });
+                    else container.focus({ preventScroll: true });
                 } catch (reason) {
                     alert.textContent = reason.message || "Could not apply this action. Please try again.";
                 } finally {
                     saving = form.inert = false;
                 }
             });
-            dialog.append(box);
+            panel.append(box);
             box.showModal();
         }
 
         async function saveRules() {
             if (saving || !dirty()) return;
-            saving = dialog.inert = true;
+            saving = panel.inert = true;
             loading++;
-            refreshButton.disabled = false;
             message();
             try {
                 const result = await api.updateServerRules(server.id, editor.value);
-                if (!dialog.open) return;
+                if (destroyed) return;
                 info.rules = editor.value = result.rules;
                 syncDraft();
                 message("Server rules saved.");
             } catch (reason) {
                 message(reason.message || "Could not save the rules. Please try again.", true);
             } finally {
-                saving = dialog.inert = false;
-                if (dialog.open) editor.focus();
+                saving = panel.inert = false;
+                if (!destroyed && !container.hidden) editor.focus();
             }
         }
 
@@ -474,11 +460,7 @@
             timer = setTimeout(() => void list(), 200);
         }
 
-        find(".mod-header p").textContent = server.name;
-        for (const button of buttons) button.addEventListener("click", () => {
-            message();
-            showPage(button.dataset.modPage);
-        });
+        retry.addEventListener("click", refresh);
         editor.addEventListener("input", () => { message(); syncDraft(); });
         find("[data-mod-save]").addEventListener("click", saveRules);
         find("[data-mod-discard]").addEventListener("click", () => {
@@ -501,24 +483,8 @@
             selected = null;
             (row && !row.disabled ? row : search).focus();
         });
-        refreshButton.addEventListener("click", refresh);
-        find("[data-mod-close]").addEventListener("click", requestClose);
-        dialog.addEventListener("keydown", event => event.stopPropagation());
-        dialog.addEventListener("cancel", event => {
-            event.preventDefault();
-            if (selected) back.click();
-            else requestClose();
-        });
-        dialog.addEventListener("close", close);
-        document.body.append(dialog);
-        current = { id: server.id, close, refresh };
-        dialog.showModal();
-        void refresh();
+        return { show, refresh, destroy, dirty, busy };
     }
 
-    window.omexiServerModeration = Object.freeze({
-        open,
-        close: () => current?.close(),
-        refresh: serverId => { if (current && (!serverId || current.id === serverId)) void current.refresh(); }
-    });
+    window.omexiServerModeration = Object.freeze({ mount, pages });
 })();

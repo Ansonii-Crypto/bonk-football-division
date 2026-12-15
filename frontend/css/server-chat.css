@@ -46,7 +46,6 @@
 
 .server-channel-invite svg,
 .server-channel-tool svg,
-.server-overview-link svg,
 .server-overview-stats svg {
     flex: none;
     width: 18px;
@@ -99,23 +98,34 @@
 .server-channels-heading h2 { margin: 0; }
 .server-workspace-identity > div { min-width: 0; }
 
-.server-overview-link {
+.server-shortcuts {
     display: flex;
     align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 9px 8px;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 10px;
+    background: #71401c0a;
+    font: 600 13px/1.25 "Segoe UI", system-ui, sans-serif;
+}
+.server-shortcuts:not(:has(button:not([hidden]))),
+.server-notices[hidden] { display: none; }
+.server-shortcuts button {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 4px;
     border: 0;
-    border-radius: 9px;
+    border-radius: 7px;
     background: transparent;
-    color: #7c482e;
-    font: 600 .9rem/1.2 "Segoe UI", system-ui, sans-serif;
+    color: #77533e;
+    font: inherit;
     cursor: pointer;
 }
-
-.server-overview-link:is([aria-current], :hover) { background: #f2dfd0; }
-.server-rules-link { margin-top: 2px; text-align: start; }
-.server-rules-link[hidden], .server-notices[hidden] { display: none; }
+.server-shortcuts button:hover { background: #ecdacb; }
+.server-shortcuts button[aria-current] {
+    background: #fffcf9;
+    color: #974422;
+    box-shadow: 0 1px 4px #5930111c;
+}
 .server-notices {
     flex: none;
     max-height: min(35%, 200px);
@@ -235,9 +245,31 @@
 .server-overview-empty { margin-top: 20px; padding-top: 18px; border-top: 1px solid #eddfd4; }
 .server-overview-empty h3 { margin: 0 0 6px; font-size: 1rem; }
 .server-overview-empty button { margin-top: 14px; }
-.server-settings-dialog { width: min(36rem, calc(100% - 28px)); }
+.server-settings-dialog {
+    max-width: 100vw;
+    max-height: 100dvh;
+    padding: 0;
+    border: 0;
+    color: var(--ink);
+    background: transparent;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 24px 80px #36241630;
+}
+.server-settings-dialog::backdrop { background: #2418106b; }
+.server-settings-dialog [data-server-overview-form] { padding-bottom: 0; }
+.server-settings-dialog .server-dialog-footer {
+    position: sticky;
+    bottom: 0;
+    padding-block: 14px;
+    margin-top: 18px;
+    border-top: 1px solid #efdfd4;
+    background: var(--editor-paper);
+    z-index: 1;
+}
+.server-settings-dialog [data-server-settings-status]:empty { display: none; }
 .server-settings-dialog [data-server-settings-panel] > h3 { margin: 0 0 4px; font-size: 1rem; }
-.server-settings-dialog .server-dialog-footer { padding-top: 14px; margin-top: 18px; border-top: 1px solid #efdfd4; }
+.server-settings-dialog .server-dialog-footer[hidden] { display: none; }
 .server-settings-dialog .server-dialog-status { margin-top: 8px; }
 .server-overview-preview { border: 1px solid #ead9cc; border-radius: 14px; margin-block: 16px; padding: 22px; }
 .server-overview-preview .server-overview-card { padding: 14px; border-radius: 10px; }
@@ -266,7 +298,8 @@
 }
 
 @media (max-width: 720px) {
-    .server-rules-link { grid-column: 1 / -1; width: fit-content; margin: 0; padding-block: 5px; }
+    .server-shortcuts { grid-column: 1 / -1; }
+    .server-shortcuts button { padding-block: 4px; }
     .server-channels-content {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;

@@ -4,9 +4,6 @@
 .dm-panel [data-groups-invite][hidden] {
     display: none !important;
 }
-.dm-input[data-no-code]:not(:has(.chat-draft-fields.has-code)) {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-}
 .chat-access-note {
     grid-column: 1 / -1;
     padding: 12px;

@@ -75,7 +75,9 @@ The saved text uses `<@userID>` for a ping and `<!@userID>` for a silent mention
 
 ## Group and server roles
 
-Owners can open **Roles** in group or server settings. Every member automatically has **Everyone** at priority 0. Its permissions are editable. Its name and priority are permanent. Use **New role** to choose a name and an unused priority from 1 to 255. Higher numbers appear first. Each group and server has its own 256 slots, including Everyone.
+Owners can switch to **Roles** inside group or server settings. Tabs keep drafts while the panel stays open. A dot marks each section with unsaved edits. Use the save controls in that section, or close settings and choose **Discard & close** to drop all pending edits.
+
+Every member automatically has **Everyone** at priority 0. Its permissions are editable. Its name and priority are permanent. Use **New role** to choose a name and an unused priority from 1 to 255. Higher numbers appear first. Each group and server has its own 256 slots, including Everyone.
 
 Switch between roles to edit several at once. Dots mark unsaved drafts, including new roles. You can swap priorities as long as they are unique when you finish. **Save changes** applies all drafts together. **Discard all** resets them. **Remove draft** drops only the selected new role. Closing the editor asks before discarding pending edits.
 
@@ -93,7 +95,7 @@ Roles can control reading, sending, replying, attaching code, pinging members, e
 
 ## Server rules and moderation
 
-Open **Rules & moderation** beneath **Overview** in the channel list. The owner can publish up to 4,000 characters of plain text. Members can read the rules from **Server rules** in the channel list or at the beginning of a channel. Each server sets its own rules. No action here affects another server, a group or a direct message.
+Select **Rules** beside **Overview** in the channel list or **Server rules** at the beginning of a channel. The owner can publish up to 4,000 characters of plain text there. The settings gear opens the same panel with the sections your role can access. Each server sets its own rules. No action here affects another server, a group or a direct message.
 
 To delegate, go to **Server settings → Roles → Member moderation**. Each of the five permissions starts off. Grant only the ones you want, save the role, then assign it to members. The owner always has access. A moderator needs the relevant permission and a higher role priority than the member they act on. Nobody can moderate the owner.
 
@@ -105,11 +107,11 @@ Right-click a member or one of their messages and choose **Moderate member**, or
 | Time out members | Pause sending and editing in every channel for 1 minute to 28 days. Timeouts survive leaving and rejoining. |
 | Kick members | Remove someone and their role assignments. A valid invite can bring them back. |
 | Ban members | Remove someone and block every invite to this server. Lifting the ban allows them to rejoin. |
-| View moderation log | Review actions, reasons, times and the moderators involved in **History**. |
+| View moderation log | Review actions, reasons, times and the moderators involved in **Activity log**. |
 
 The owner, the moderator who issued a restriction, or a more senior moderator can reverse it with the relevant permission. The server checks priority at the time of the action and the issuer's current priority. Only authors can edit or delete their own individual messages.
 
-Warnings and timeout reasons are visible to the recipient and people with access to **History**. Ban reasons also appear in **Bans** for those who can manage bans. The log includes rule changes, but does not copy chat messages.
+Warnings and timeout reasons are visible to the recipient and people with access to **Activity log**. Ban reasons also appear in **Bans** for those who can manage bans. The log includes rule changes, but does not copy chat messages.
 
 ## Server channels and Overview
 

@@ -17,7 +17,7 @@
         shape: '<rect x="4" y="5" width="16" height="14" rx="4"/>',
         lines: '<path d="M4 6h16M4 12h16M4 18h10"/>'
     };
-    const svg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.shape}</svg>`;
+    const svg = (name) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.shape}</svg>`;
     const make = (tag, className, text) => {
         const node = document.createElement(tag);
         if (className) node.className = className;
@@ -72,28 +72,7 @@
         hero.append(banner, identity);
         overview.prepend(hero);
 
-        nav.replaceChildren();
-        nav.setAttribute("aria-label", "Group settings sections");
-        for (const [key, label] of [["overview", "Details"], ["appearance", "Appearance"]]) {
-            const button = make("button", `group-settings-tab${key === "overview" ? " is-active" : ""}`, label);
-            button.type = "button";
-            button.dataset.groupSettingsTab = key;
-            button.setAttribute("role", "tab");
-            button.setAttribute("aria-selected", String(key === "overview"));
-            button.id = `group-settings-tab-${key}`;
-            button.setAttribute("aria-controls", `group-settings-panel-${key}`);
-            nav.append(button);
-        }
-        content.querySelectorAll('[data-group-settings-panel="roles"], [data-group-settings-panel="privacy"]').forEach((panel) => panel.remove());
-        const appearance = make("div", "group-settings-panel");
-        appearance.dataset.groupSettingsPanel = "appearance";
-        content.append(appearance);
-        for (const panel of [overview, appearance]) {
-            const key = panel.dataset.groupSettingsPanel;
-            panel.id = `group-settings-panel-${key}`;
-            panel.setAttribute("role", "tabpanel");
-            panel.setAttribute("aria-labelledby", `group-settings-tab-${key}`);
-        }
+        const appearance = content.querySelector('[data-group-settings-panel="appearance"]');
 
         const preview = overview.querySelector(".group-settings-preview");
         const rows = [...overview.querySelectorAll(".group-settings-row")];

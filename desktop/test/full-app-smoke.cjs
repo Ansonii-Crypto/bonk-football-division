@@ -199,6 +199,31 @@ async function run() {
 
   const evaluate = (script) => chat.executeJavaScript(script);
   const click = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const checkComposer = async (label) => {
+    const view = window.contentView.children.find(item => item.webContents === chat);
+    const original = view.getBounds();
+    const fits = () => evaluate(`(() => {
+      const input = document.querySelector('.dm-input');
+      const bar = input.getBoundingClientRect();
+      const send = input.querySelector('[data-dm-send]').getBoundingClientRect();
+      return bar.height === 44 && bar.bottom <= innerHeight && bar.top > 0 &&
+        bar.right <= innerWidth && input.scrollWidth <= input.clientWidth + 1 &&
+        Math.abs(send.y - bar.y) < 1 && Math.abs(send.bottom - bar.bottom) < 1;
+    })()`);
+    try {
+      for (const width of [760, 420]) {
+        view.setBounds({ ...original, width });
+        await until(() => evaluate('innerWidth === ' + width), 'resizing ' + label);
+        await evaluate(`Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition)
+          .map(a => a.finished.catch(() => {}))).then(() => true)`);
+        await until(fits, label + ' single-line composer fits at ' + width);
+      }
+    } finally {
+      view.setBounds(original);
+    }
+    await until(() => evaluate('innerWidth === ' + original.width), 'restoring ' + label);
+    await until(fits, label + ' composer after resize');
+  };
   const verifyChatPanes = async (detailsName) => {
     const navigationToggle = '.dm-chat > .dm-header [data-dm-pane-toggle="navigation"]';
     const detailToggle = '[data-dm-pane-toggle="details"]';
@@ -269,6 +294,7 @@ async function run() {
   await click('#message-actions [data-action="write-message"]');
   assert.ok(await evaluate(`document.activeElement.matches('.server-chat .dm-input textarea')`), 'history action focuses the channel composer');
   console.log('PASS: server, channel and history menus follow their targets independently of pointer coordinates');
+  await checkComposer('server');
   await click('[data-server-rules-open]');
   await until(() => evaluate("!!document.querySelector('[data-mod-rules]')?.getClientRects().length"), 'server rule editor');
   const serverRules = '1. Ask before sharing spoilers.\n2. Credit artists.';
@@ -277,15 +303,27 @@ async function run() {
     field.value = ${JSON.stringify(serverRules)};
     field.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
+  const settingsTab = name => click('[data-server-settings-tab="' + name + '"]');
+  const closeSettings = async () => {
+    assert.ok(await evaluate(`(() => {
+      const button = document.querySelector('[data-server-settings-close]');
+      const r = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })()`), 'settings close button receives pointer input');
+    await click('[data-server-settings-close]');
+    await until(() => evaluate("!document.querySelector('#server-settings-dialog').open"), 'closing server settings');
+  };
+  await settingsTab('overview');
+  await settingsTab('rules');
+  assert.equal(await evaluate("document.querySelector('[data-mod-rules]').value"), serverRules);
   await click('[data-mod-save]');
-  await until(() => evaluate("!document.querySelector('[data-mod-save]').getClientRects().length && !document.querySelector('.moderation-dialog').inert"), 'publishing server rules');
-  await click('[data-mod-page="members"]');
+  await until(() => evaluate("!document.querySelector('[data-mod-save]').getClientRects().length && !document.querySelector('.mod-panel').inert"), 'publishing server rules');
+  await settingsTab('members');
   await until(() => evaluate("!!document.querySelector('[data-mod-member]')?.disabled"), 'owner protected from moderation');
-  await click('[data-mod-close]');
-  await until(() => evaluate("!document.querySelector('.moderation-dialog')"), 'closing the moderation dialog');
+  await closeSettings();
   await click('[data-server-channel-action="rules"]');
   await until(() => evaluate(`document.querySelector('[data-mod-rules]')?.value === ${JSON.stringify(serverRules)}`), 'channel link shows persisted rules');
-  await click('[data-mod-close]');
+  await closeSettings();
   console.log('PASS: server rules persist and owner is protected in the moderation panel');
   const createChannel = async (name, expected, trigger = '[data-server-channel-create]') => {
     await click(trigger);
@@ -312,7 +350,7 @@ async function run() {
   await click('[data-server-settings]');
   await until(() => evaluate("!document.querySelector('[data-server-settings-panel]').hidden"), 'loading overview settings');
   const openRoles = async () => {
-    await click('#server-settings-dialog [data-manage-roles]');
+    await settingsTab('roles');
     await until(() => evaluate("!!document.querySelector('.roles-list [aria-current]')"), 'loading server roles');
   };
   const setRoleField = (field, value) => evaluate(`(() => {
@@ -335,12 +373,17 @@ async function run() {
   await setRoleField('angle', '135');
   await click('[data-role-create]');
   await setRoleField('name', 'Helpers');
+  await settingsTab('overview');
+  await openRoles();
+  assert.ok(await evaluate(`document.querySelectorAll("dialog[open]").length === 1 &&
+    document.querySelector('#server-settings-dialog [data-role-name]').value === 'Helpers'`), 'one settings panel retains role drafts');
   await click('[data-role-icon="heart"]');
   await click('.roles-list button:last-child');
   assert.equal(await evaluate("document.querySelectorAll('.roles-list [data-modified]').length"), 2);
   await click('[data-role-save]');
   await until(() => evaluate("document.querySelector('.roles-apply').hidden && !document.querySelector('.roles-body').inert"), 'saving all role drafts');
-  await click('[data-role-close]');
+  await closeSettings();
+  await click('[data-server-settings]');
   await openRoles();
   assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.roles-list strong bdi'), n => n.textContent)`),
     ['Helpers', 'Developers', 'Everyone']);
@@ -351,7 +394,8 @@ async function run() {
   await setRoleField('color', '#12345688');
   assert.ok(await evaluate("document.querySelector('[data-role-save]').disabled"), 'role colours reject alpha channels');
   await click('[data-role-discard]');
-  await click('[data-role-close]');
+  await settingsTab('overview');
+  await until(() => evaluate("!document.querySelector('[data-server-settings-panel]').hidden"), 'overview after roles');
   console.log('PASS: multiple role drafts, gradient, icon, validation and persistence');
   await click('[data-server-overview-form] input[value="messages"]');
   await evaluate(`(() => {
@@ -362,10 +406,12 @@ async function run() {
   await click('[data-server-overview-form] [type="submit"]');
   await until(() => evaluate(`(() => {
     const page = document.getElementById('server-overview');
-    return !document.querySelector('#server-settings-dialog').open &&
+    return document.querySelector('#server-settings-dialog').open &&
+      !document.querySelector('[data-server-settings-tab][data-unsaved]') &&
       !page.querySelector('[data-overview-stat="messages"]') &&
       page.style.backgroundImage.startsWith('linear-gradient') && getComputedStyle(page).backgroundSize === 'auto';
   })()`), 'custom overview statistics and full-width background');
+  await closeSettings();
   await click('[data-server-channel]');
   await deleteCurrentChannel(1);
   await deleteCurrentChannel(0);
@@ -659,6 +705,7 @@ async function run() {
   })()`);
   await until(() => chat.executeJavaScript(`Boolean(document.querySelector('.view[data-view="dm"].is-active') && [...document.querySelectorAll('[data-dm-title]')].some((node) => node.textContent === 'Notes'))`), 'notes UI');
   await verifyChatPanes('profile');
+  await checkComposer('notes');
   assert.ok(await evaluate(`Math.abs(document.querySelector('[data-dm-send]').getBoundingClientRect().top -
     document.querySelector('.dm-input').getBoundingClientRect().top) < 0.25`), 'Send fills the composer to its top edge');
   const note = 'Hello from the Omexi desktop smoke test.';
@@ -1053,6 +1100,7 @@ async function run() {
   await openExample('avery');
   await until(async () => await messageSide("Got it. I'll review after lunch.") === 'outgoing', 'the first example reply is on the outgoing side');
   assert.equal(await messageSide('Quick heads up: I sent the draft over.'), 'incoming');
+  await checkComposer('direct message');
   assert.equal(await evaluate(`(() => {
     const incoming = [...document.querySelectorAll('.dm-thread .dm-text')]
       .find((message) => message.textContent === 'Quick heads up: I sent the draft over.');

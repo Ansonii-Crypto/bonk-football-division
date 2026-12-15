@@ -389,7 +389,17 @@ async function run() {
   });
   await capture('group-settings.png');
   assert.equal(await evaluate(`document.querySelector('[data-group-settings-tab="overview"]').textContent`), 'Details');
-  assert.equal(await evaluate(`document.querySelectorAll('[data-group-settings-tab="roles"], [data-group-settings-tab="privacy"]').length`), 0);
+  await click('[data-group-settings-tab="roles"]');
+  await until(() => evaluate(`!!document.querySelector('[data-group-settings-panel="roles"] [data-role-name]')?.getClientRects().length`), 'group roles tab');
+  assert.equal(await evaluate(`document.querySelectorAll('dialog[open]').length`), 0, 'roles stay inside group settings');
+  await click('[data-role-create]');
+  await click('[data-group-settings-tab="appearance"]');
+  await click('[data-group-settings-tab="roles"]');
+  assert.ok(await evaluate(`document.querySelector('[data-group-settings-tab="roles"]').hasAttribute('data-unsaved')`));
+  await click('[data-group-settings-dismiss]');
+  await click('[data-group-settings-modal] [data-settings-keep]');
+  await click('[data-role-discard]');
+  await click('[data-group-settings-tab="overview"]');
   const description = 'A space to share designs and get feedback.';
   const toolbar = '[data-group-settings-toolbar]';
   const applySettings = '[data-group-settings-apply]';
@@ -795,6 +805,13 @@ async function run() {
   assert.equal(await evaluate(`document.querySelector('.dm-input').style.backgroundImage`), '', 'composer styling stays separate');
   assert.ok(await evaluate(`Math.abs(document.querySelector('.dm-input').getBoundingClientRect().top -
     document.querySelector('.dm-thread').getBoundingClientRect().bottom) <= 1`), 'the chat history meets the composer without a gap');
+  assert.ok(await evaluate(`(() => {
+    const input = document.querySelector('.dm-input');
+    const bar = input.getBoundingClientRect();
+    const send = input.querySelector('[data-dm-send]').getBoundingClientRect();
+    return bar.height === 44 && bar.bottom <= innerHeight && input.scrollWidth <= input.clientWidth + 1 &&
+      Math.abs(send.top - bar.top) < 1 && Math.abs(send.bottom - bar.bottom) < 1;
+  })()`), 'the empty group composer and Send button share a single row');
   const message = 'Hello from the redesigned group card.';
   await evaluate(`(() => {
     const input = document.querySelector('.dm-input textarea');

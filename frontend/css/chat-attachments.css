@@ -1,6 +1,24 @@
-.dm-input:has([data-chat-attachment-control]) {
+.dm-input {
+    container: composer / inline-size;
     position: relative;
+    min-width: 0;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+/* An unavailable attachment control leaves an empty first track. */
+.dm-input > .chat-draft-fields { grid-column: 2; }
+
+.dm-input .chat-draft-fields textarea {
+    field-sizing: content;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.dm-input .chat-draft-fields textarea::placeholder,
+.dm-input .chat-caption-mirror.is-empty {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .chat-attachment-control {
@@ -102,10 +120,10 @@
 
 .chat-code-editor-heading h2 { margin: 0; color: #523e33; font: 650 14px "Segoe UI", system-ui, sans-serif; }
 .chat-code-editor-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.chat-code-language { display: flex; gap: 5px; align-items: center; color: #644d3e; font-size: 12px; }
+.chat-code-language { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; color: #644d3e; font-size: 12px; }
 .chat-code-language select {
     width: auto;
-    max-width: 116px;
+    max-width: min(116px, 100%);
     height: 30px;
     padding: 0 19px 0 6px;
     border: 1px solid #e7d9cb;
@@ -311,6 +329,29 @@
 .chat-code-draft:hover, .chat-code-draft[aria-expanded="true"] { background: #f1e4d8; }
 .chat-draft-fields:has([data-chat-caption-slot="left"]:not([hidden])) .chat-code-draft code { left: 26px; }
 .chat-draft-fields:has([data-chat-caption-slot="right"]:not([hidden])) .chat-code-draft code { right: 26px; }
+
+/* Reserve the first row for replies. Narrow code drafts need the full second
+   row to keep both notes legible in their requested proportions. */
+@container composer (max-width: 480px) {
+    .dm-input > .chat-attachment-control { grid-area: 3 / 1; }
+    .dm-input > .chat-draft-fields { grid-row: 3; }
+    .dm-input > .chat-format-control { grid-area: 3 / 3; }
+    .dm-input > [data-dm-send] { grid-area: 3 / 4; min-height: 44px; }
+    .dm-input > .chat-draft-fields.has-code { grid-area: 2 / 1 / 3 / -1; }
+}
+
+@container composer (max-width: 360px) {
+    .chat-attachment-control { margin-left: 5px; }
+    .chat-format-control { margin-right: 3px; }
+    .dm-input [data-dm-send] { padding-inline: 10px; }
+    .dm-input .chat-draft-fields textarea,
+    .dm-input .chat-caption-mirror { padding-inline: 5px; }
+}
+
+@container composer (max-width: 250px) {
+    .dm-input > .chat-draft-fields { grid-area: 2 / 1 / 3 / -1; }
+    .dm-input .chat-draft-fields:not(.has-code) textarea { padding: 10px 9px 6px; }
+}
 
 .chat-edit-fields textarea {
     display: block;

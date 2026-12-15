@@ -1,4 +1,4 @@
-.moderation-dialog, .mod-confirm {
+.mod-panel {
     --mod-paper: #fffdfa;
     --mod-line: #e7e0d7;
     --mod-muted: #6c645b;
@@ -6,37 +6,34 @@
     --mod-faint: #faf5ef;
     --mod-pad: 24px;
     box-sizing: border-box;
-    width: min(680px, calc(100% - 32px));
-    max-width: none;
-    height: min(640px, calc(100% - 48px));
-    max-height: none;
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--mod-line);
-    border-radius: 18px;
-    background: var(--mod-paper);
     color: #302a26;
     font: 400 13px/1.45 "Segoe UI", system-ui, sans-serif;
-    box-shadow: 0 24px 80px #36241630;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
 }
-.moderation-dialog[open], .mod-directory {
+.mod-panel, .mod-directory {
     display: flex;
     flex-direction: column;
 }
-.moderation-dialog::backdrop, .mod-confirm::backdrop { background: #2418106b; }
-.moderation-dialog.mod-read-only {
-    width: min(560px, calc(100% - 24px));
-    height: fit-content;
-    max-height: calc(100% - 32px);
+.mod-panel [hidden] { display: none !important; }
+.mod-panel :is(.mod-feedback, .mod-error, [data-mod-empty]):empty { display: none; }
+.mod-panel :is(p, h2, h3) { margin: 0; }
+.mod-panel :is(p, small) { color: var(--mod-muted); font-size: 12px; }
+.mod-panel h2 { font-size: 19px; font-weight: 650; line-height: 1.25; letter-spacing: -.25px; }
+.mod-panel :is(strong, label) { font-weight: 600; }
+.mod-panel svg {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
-.moderation-dialog [hidden] { display: none !important; }
-.moderation-dialog :is(.mod-feedback, .mod-error, [data-mod-empty]):empty { display: none; }
-.moderation-dialog :is(p, h2, h3) { margin: 0; }
-.moderation-dialog :is(p, small) { color: var(--mod-muted); font-size: 12px; }
-.moderation-dialog h2 { font-size: 19px; font-weight: 650; line-height: 1.25; letter-spacing: -.25px; }
-.moderation-dialog :is(strong, label) { font-weight: 600; }
-.moderation-dialog svg { flex: none; }
-.moderation-dialog :is(button, textarea, input, select) {
+.mod-panel :is(button, textarea, input, select) {
     box-sizing: border-box;
     min-width: 0;
     font: inherit;
@@ -46,14 +43,14 @@
     background: white;
     padding: 8px 11px;
 }
-.moderation-dialog :is(textarea, select) { width: 100%; }
-.moderation-dialog textarea {
+.mod-panel :is(textarea, select) { width: 100%; }
+.mod-panel textarea {
     line-height: 1.6;
     resize: vertical;
     padding: 12px;
     scrollbar-width: thin;
 }
-.moderation-dialog button {
+.mod-panel button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -64,16 +61,10 @@
     color: #65402c;
     border-color: #e6d3c4;
 }
-.moderation-dialog button:enabled:hover { background: #f6ebe1; }
-.moderation-dialog button:disabled { cursor: default; opacity: .6; }
-.moderation-dialog :is(button, input, textarea, select):focus-visible { outline: 2px solid #b45b36; outline-offset: 1px; }
-.mod-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 15px var(--mod-pad);
-    border-bottom: 1px solid var(--mod-line);
-}
+.mod-panel button:enabled:hover { background: #f6ebe1; }
+.mod-panel button:disabled { cursor: default; opacity: .6; }
+.mod-panel :is(button, input, textarea, select):focus-visible { outline: 2px solid #b45b36; outline-offset: 1px; }
+.mod-panel [data-mod-retry] { align-self: center; margin: 16px 0; }
 .mod-symbol, .mod-avatar {
     flex: 0 0 36px;
     height: 36px;
@@ -83,52 +74,24 @@
     background-color: #f4dfd0;
     border-radius: 10px;
 }
-.mod-header .mod-symbol { flex-basis: 42px; height: 42px; border-radius: 12px; }
-.mod-header .mod-symbol svg { width: 24px; height: 24px; }
-.mod-header > div { min-width: 0; margin-right: auto; }
-.mod-header p { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.moderation-dialog :is(.mod-header, .mod-filter) button {
+.mod-panel .mod-filter button {
     flex: 0 0 32px;
     height: 32px;
     padding: 0;
-    border-color: var(--mod-line);
+    border-color: transparent;
     background: transparent;
     color: var(--mod-muted);
-}
-.moderation-dialog :is([data-mod-refresh], [data-mod-clear]) { border-color: transparent; }
-.mod-nav {
-    display: flex;
-    gap: 4px;
-    padding: 9px var(--mod-pad);
-    border-bottom: 1px solid var(--mod-line);
-    background: var(--mod-faint);
-}
-.mod-nav button {
-    padding: 8px;
-    flex: 1 1 0;
-    border: 0;
-    color: #67584e;
-    background: transparent;
-}
-.mod-nav button[aria-current] { background: #f4dfd0; color: var(--mod-accent); }
-.mod-nav button[data-modified]::after {
-    content: "";
-    flex: 0 0 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #ae4c25;
 }
 .mod-feedback, .mod-error { padding: 9px var(--mod-pad); font-size: 12px; overflow-wrap: anywhere; }
 .mod-feedback { background: #ecf5ed; color: #236342; }
 .mod-error { background: #fbecea; color: #9c3735; }
 
 .mod-body, .mod-directory, .mod-detail, .mod-rules, .mod-scroll {
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
 }
 .mod-body { display: flex; }
-.mod-read-only .mod-body { flex: auto; }
 .mod-rules, .mod-detail, .mod-scroll, .mod-confirm {
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -142,7 +105,7 @@
 .mod-rule-editor textarea { flex: 1; min-height: 115px; resize: none; margin: 15px 0 6px; }
 .mod-rule-editor small { text-align: right; font-variant-numeric: tabular-nums; }
 [data-mod-reader] { font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
-.moderation-dialog .mod-notice {
+.mod-panel .mod-notice {
     padding: 11px 14px;
     border-radius: 8px;
     background: #fcf1df;
@@ -163,7 +126,7 @@
 }
 .mod-filter input { flex: 1; border: 0; padding: 5px 0; color: #302a26; line-height: 22px; }
 .mod-filter:has(input:focus) { border-color: #b45b36; box-shadow: 0 0 0 2px #b45b362a; }
-.moderation-dialog .mod-filter input:focus-visible { outline: none; }
+.mod-panel .mod-filter input:focus-visible { outline: none; }
 .mod-scroll { padding: 0 var(--mod-pad) 18px; }
 .mod-items > * + * { border-top: 1px solid var(--mod-line); }
 .mod-items [data-mod-member] {
@@ -221,7 +184,7 @@
 .mod-actions button > span { flex: 1; }
 .mod-actions button small { display: block; margin-top: 2px; font-weight: 400; }
 .mod-actions button > svg { color: var(--mod-accent); }
-.mod-actions button > svg:last-child { color: #927c6f; width: 16px; }
+.mod-actions button > svg:last-child { color: #927c6f; width: 16px; flex-basis: 16px; }
 .mod-actions :is([data-mod-action="kick"], [data-mod-action="ban"]) :is(strong, svg:first-child) { color: #a8393b; }
 .mod-footer {
     display: flex;
@@ -239,11 +202,20 @@
 .mod-footer .mod-danger { color: white; border-color: #a8393b; background: #a8393b; }
 .mod-footer .mod-danger:enabled:hover { background: #8c2c30; }
 .mod-confirm {
+    box-sizing: border-box;
     width: min(425px, calc(100% - 32px));
+    max-width: none;
+    background: var(--mod-paper);
+    color: inherit;
+    font: inherit;
+    border: 1px solid var(--mod-line);
+    border-radius: 18px;
+    box-shadow: 0 24px 80px #36241630;
     height: fit-content;
     max-height: calc(100% - 32px);
     padding: 22px var(--mod-pad) 0;
 }
+.mod-confirm::backdrop { background: #2418106b; }
 .mod-confirm h2 { margin-bottom: 8px; }
 .mod-confirm strong { overflow-wrap: anywhere; }
 .mod-confirm p { margin-top: 6px; }
@@ -254,25 +226,17 @@
 .mod-confirm .mod-footer { margin: 20px calc(-1 * var(--mod-pad)) 0; }
 
 @media (max-width: 540px) {
-    .moderation-dialog, .mod-confirm { --mod-pad: 14px; }
-    .moderation-dialog { width: calc(100% - 16px); height: calc(100% - 20px); border-radius: 14px; }
-    .mod-header { gap: 7px; padding-block: 11px; }
-    .mod-header .mod-symbol { flex-basis: 34px; height: 34px; }
-    .moderation-dialog h2 { font-size: 16px; }
-    .mod-nav { gap: 2px; padding: 7px 8px; }
-    .mod-nav button { padding: 8px 3px; font-size: 12px; }
-    .mod-nav svg { display: none; }
+    .mod-panel { --mod-pad: 14px; }
+    .mod-panel h2 { font-size: 16px; }
     .mod-entry { flex-wrap: wrap; }
     .mod-entry button { padding: 6px 9px; }
     .mod-actions button { gap: 9px; padding: 11px; }
     .mod-entry:has(button) .mod-symbol { display: none; }
 }
 @media (max-width: 390px) {
-    .mod-header .mod-symbol { display: none; }
     .mod-footer strong { flex-basis: 100%; }
 }
 @media (max-height: 490px) {
-    .mod-header { padding-block: 6px; }
     .mod-directory-head { padding-top: 8px; }
     .mod-directory-head p { display: none; }
     .mod-filter { margin-top: 5px; }

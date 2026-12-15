@@ -38,7 +38,6 @@ const legacyKeys = ["omexi_users"];
 const viewTriggers = document.querySelectorAll("[data-view-target]");
 const views = document.querySelectorAll("[data-view]");
 const viewContainer = document.querySelector(".page.home");
-const dmTextareas = () => document.querySelectorAll(".dm-input textarea:not([data-chat-code-input])");
 const userNameLabels = document.querySelectorAll("[data-user-name]");
 const userHandleLabels = document.querySelectorAll("[data-user-handle]");
 const statusInputs = document.querySelectorAll("[data-user-status-input]");
@@ -357,21 +356,25 @@ const updateDmScrollbars = () => {
     });
 };
 
-const autoResizeTextarea = (textarea) => {
-    textarea.style.height = "auto";
-    const contentHeight = textarea.scrollHeight;
-    const maxHeight = parseFloat(getComputedStyle(textarea).maxHeight) || contentHeight;
-    textarea.style.overflowY = "auto";
-    textarea.style.height = `${Math.min(contentHeight, maxHeight)}px`;
-};
-
-const updateDmTextareas = () => {
-    dmTextareas().forEach((textarea) => {
-        if (!textarea.isConnected) {
-            return;
+const bindComposerSizing = (textarea) => {
+    // Native sizing follows pane transitions and the field as it moves between caption slots.
+    if (getComputedStyle(textarea).fieldSizing === "content") return;
+    const resize = () => {
+        textarea.style.height = "auto";
+        textarea.style.overflowY = "hidden";
+        if (!textarea.value || !textarea.clientWidth) return;
+        textarea.style.height = textarea.scrollHeight + "px";
+        textarea.style.overflowY = "auto";
+    };
+    let width;
+    new ResizeObserver(([entry]) => {
+        const next = entry.borderBoxSize[0].inlineSize;
+        if (next !== width) {
+            width = next;
+            resize();
         }
-        autoResizeTextarea(textarea);
-    });
+    }).observe(textarea, { box: "border-box" });
+    textarea.addEventListener("input", resize);
 };
 
 const copyToClipboard = async (text) => {
@@ -791,7 +794,6 @@ if (viewTriggers.length && views.length) {
         currentView = nextView;
         if (target !== "server") setActiveView(target);
         updateDmScrollbars();
-        updateDmTextareas();
         if (previousView !== nextView) {
             window.dispatchEvent(new CustomEvent("omexi:view-changed", { detail: { view: target } }));
         }
@@ -809,10 +811,7 @@ if (viewTriggers.length && views.length) {
         });
     });
 
-    window.addEventListener("resize", () => {
-        updateDmScrollbars();
-        updateDmTextareas();
-    });
+    window.addEventListener("resize", updateDmScrollbars);
     window.addEventListener("omexi:navigate", (event) => setView(event.detail?.view));
 
     const initialView = new URLSearchParams(window.location.search).get("view") || getActiveView();
@@ -823,12 +822,8 @@ if (viewTriggers.length && views.length) {
 
 updateUserDisplay();
 updateDmScrollbars();
-updateDmTextareas();
+document.querySelectorAll(".dm-input textarea:not([data-chat-code-input])").forEach(bindComposerSizing);
 window.addEventListener("resize", updateStatusMarquee);
-
-    dmTextareas().forEach((textarea) => {
-        textarea.addEventListener("input", () => autoResizeTextarea(textarea));
-    });
 
     if (api && statusInputs.length) {
         statusInputs.forEach((input) => {

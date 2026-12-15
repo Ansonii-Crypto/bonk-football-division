@@ -7,28 +7,37 @@
         <style>
             body[data-auth-pending] > .page.home { visibility: hidden; }
         </style>
+        <script>
+            // Retry a dropped stylesheet once in its original cascade position.
+            document.addEventListener("error", ({ target }) => {
+                if (!(target instanceof HTMLLinkElement) || target.rel !== "stylesheet" || target.dataset.retried) return;
+                const retry = target.cloneNode();
+                retry.dataset.retried = "true";
+                target.replaceWith(retry);
+            }, true);
+        </script>
         <link rel="stylesheet" href="css/main.css?v=9" />
-        <link rel="stylesheet" href="css/chat-formatting.css?v=6" />
-        <link rel="stylesheet" href="css/chat-attachments.css?v=11" />
+        <link rel="stylesheet" href="css/chat-formatting.css?v=7" />
+        <link rel="stylesheet" href="css/chat-attachments.css?v=12" />
         <link rel="stylesheet" href="css/context-menu.css?v=3" />
         <link rel="stylesheet" href="css/group-cards.css?v=5" />
         <link rel="stylesheet" href="css/group-chat.css?v=8" />
         <link rel="stylesheet" href="css/profile-surfaces.css?v=4" />
         <link rel="stylesheet" href="css/friend-code.css?v=3" />
-        <link rel="stylesheet" href="css/chat-panels.css?v=5" />
+        <link rel="stylesheet" href="css/chat-panels.css?v=6" />
         <link rel="stylesheet" href="css/dm-sidebar.css?v=2" />
-        <link rel="stylesheet" href="css/group-editor.css?v=6" />
+        <link rel="stylesheet" href="css/group-editor.css?v=7" />
         <link rel="stylesheet" href="css/user-settings.css?v=14" />
         <link rel="stylesheet" href="css/account-security.css?v=1" />
         <link rel="stylesheet" href="css/colour-picker.css?v=2" />
         <link rel="stylesheet" href="css/server-rail.css?v=8" />
-        <link rel="stylesheet" href="css/server-chat.css?v=7" />
-        <link rel="stylesheet" href="css/server-moderation.css?v=1" />
+        <link rel="stylesheet" href="css/server-chat.css?v=8" />
+        <link rel="stylesheet" href="css/server-moderation.css?v=2" />
         <link rel="stylesheet" href="css/dm-settings.css?v=1" />
         <link rel="stylesheet" href="css/actions.css?v=1" />
         <link rel="stylesheet" href="css/mentions.css?v=1" />
-        <link rel="stylesheet" href="css/roles.css?v=2" />
-        <link rel="stylesheet" href="css/chat-access.css?v=1" />
+        <link rel="stylesheet" href="css/roles.css?v=3" />
+        <link rel="stylesheet" href="css/chat-access.css?v=2" />
     </head>
     <body class="home-body" data-auth-pending>
         <div class="page home">
@@ -1116,10 +1125,10 @@
                     <div class="group-settings-modal" data-group-settings-modal aria-hidden="true">
                         <button class="group-settings-scrim" type="button" data-group-settings-close aria-label="Close group settings"></button>
                         <div class="group-settings-card" role="dialog" aria-modal="true" aria-label="Group settings">
-                            <div class="group-settings-tabs" role="tablist">
-                                <button class="group-settings-tab is-active" type="button" data-group-settings-tab="overview">Overview</button>
+                            <div class="group-settings-tabs" role="tablist" aria-label="Group settings sections">
+                                <button class="group-settings-tab is-active" type="button" data-group-settings-tab="overview">Details</button>
+                                <button class="group-settings-tab" type="button" data-group-settings-tab="appearance">Appearance</button>
                                 <button class="group-settings-tab" type="button" data-group-settings-tab="roles">Roles</button>
-                                <button class="group-settings-tab" type="button" data-group-settings-tab="privacy">Privacy</button>
                             </div>
                             <div class="group-settings-content">
                                 <div class="group-settings-panel is-active" data-group-settings-panel="overview">
@@ -1198,14 +1207,8 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div class="group-settings-panel" data-group-settings-panel="roles">
-                                    <p class="group-settings-title">Roles</p>
-                                    <p class="group-settings-empty">Coming soon.</p>
-                                </div>
-                                <div class="group-settings-panel" data-group-settings-panel="privacy">
-                                    <p class="group-settings-title">Privacy</p>
-                                    <p class="group-settings-empty">Coming soon.</p>
-                                </div>
+                                <div class="group-settings-panel" data-group-settings-panel="appearance" hidden></div>
+                                <div class="group-settings-panel settings-embed" data-group-settings-panel="roles" hidden></div>
                             </div>
                             <div class="group-settings-toolbar" data-group-settings-toolbar role="group" aria-label="Unsaved group settings" hidden>
                                 <div class="group-settings-toolbar-copy">
@@ -1503,22 +1506,18 @@
                                         </div>
                                         <button type="button" class="server-channel-tool" data-server-settings
                                             aria-label="Server settings" title="Server settings" aria-haspopup="dialog" aria-controls="server-settings-dialog" hidden>
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chat-settings-icon" /></svg>
+                                            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#chat-settings-icon" /></svg>
                                         </button>
                                     </header>
-                                    <button type="button" class="server-overview-link" data-server-overview-open aria-controls="server-overview" hidden>
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M9 15v-4m5 4V5m5 10V8" /></svg>
-                                        Overview
-                                    </button>
-                                    <button type="button" class="server-overview-link server-rules-link" data-server-rules-open aria-haspopup="dialog" hidden>
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6q0 5.5 8 9 8-3.5 8-9V6L12 3ZM8.5 12l2.5 2.5 4.5-5"/></svg>
-                                        <span>Server rules</span>
-                                    </button>
+                                    <nav class="server-shortcuts" aria-label="Server information">
+                                        <button type="button" data-server-overview-open aria-controls="server-overview" hidden>Overview</button>
+                                        <button type="button" data-server-rules-open aria-controls="server-settings-dialog" aria-haspopup="dialog" hidden>Rules</button>
+                                    </nav>
                                     <div class="server-channels-heading">
                                         <h2 id="server-channels-title">Text channels</h2>
                                         <button type="button" class="server-channel-tool" data-server-channel-create
                                             aria-label="Create channel" title="Create channel" aria-haspopup="dialog" aria-controls="server-create-channel-dialog" hidden>
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+                                            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
                                         </button>
                                     </div>
                                     <p class="server-dialog-note" data-server-no-channels>No channels yet.</p>
@@ -1530,7 +1529,7 @@
                                 <header class="server-workspace-header">
                                     <button class="dm-pane-toggle" type="button" data-server-channel-toggle
                                         aria-controls="server-channels-pane" aria-expanded="true" aria-label="Hide channel list" title="Hide channel list" hidden>
-                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                                             <use href="#dm-sidebar-frame" />
                                             <path class="dm-pane-chevron" d="m15.5 9.5-2.5 2.5 2.5 2.5" />
                                         </svg>
@@ -1538,11 +1537,11 @@
                                     <h2 data-server-space-channel tabindex="-1">Server setup</h2>
                                     <button class="dm-pane-toggle" type="button" data-server-overview-refresh
                                         title="Refresh statistics" aria-label="Refresh statistics" hidden>
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8.2 8.2 0 1 0 0 4m0-10v6h-6" /></svg>
+                                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8.2 8.2 0 1 0 0 4m0-10v6h-6" /></svg>
                                     </button>
                                     <button class="dm-pane-toggle" type="button" data-server-member-toggle
                                         aria-controls="server-member-pane" aria-expanded="true" aria-label="Hide member list" title="Hide member list" hidden>
-                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                                             <use href="#dm-sidebar-frame" />
                                             <path class="dm-pane-chevron" d="m15.5 9.5-2.5 2.5 2.5 2.5" />
                                         </svg>
@@ -1614,7 +1613,7 @@
                                 <section class="groups-member-profile" id="server-member-profile" data-server-member-profile aria-labelledby="server-member-profile-name" hidden>
                                     <div class="groups-member-profile-banner" data-profile-image="banner" aria-hidden="true"></div>
                                     <button class="groups-member-profile-close" type="button" data-server-member-profile-close aria-label="Close member profile">
-                                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
+                                        <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
                                     </button>
                                     <div class="groups-member-profile-content">
                                         <div class="groups-member-profile-identity">
@@ -1659,35 +1658,40 @@
             </div>
             <dl class="server-overview-stats">
                 <div data-overview-stat="members">
-                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m0-15a3.5 3.5 0 0 1 0 6m2 3a5 5 0 0 1 4 5v1"/></svg>Members</dt>
+                    <dt><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m0-15a3.5 3.5 0 0 1 0 6m2 3a5 5 0 0 1 4 5v1"/></svg>Members</dt>
                     <dd></dd>
                 </div>
                 <div data-overview-stat="online">
-                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /></svg>Online</dt>
+                    <dt><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /></svg>Online</dt>
                     <dd></dd>
                 </div>
                 <div data-overview-stat="channels">
-                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h16M3 16h16M10 3 6 21M18 3l-4 18"/></svg>Channels</dt>
+                    <dt><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h16M3 16h16M10 3 6 21M18 3l-4 18"/></svg>Channels</dt>
                     <dd></dd>
                 </div>
                 <div data-overview-stat="messages">
-                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-6 3v-3a3 3 0 0 1-2-3V7a3 3 0 0 1 3-3Zm2 5h8m-8 4h5"/></svg>Messages</dt>
+                    <dt><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-6 3v-3a3 3 0 0 1-2-3V7a3 3 0 0 1 3-3Zm2 5h8m-8 4h5"/></svg>Messages</dt>
                     <dd></dd>
                 </div>
             </dl>
         </template>
-        <template id="manage-roles-button">
-            <button type="button" data-manage-roles aria-haspopup="dialog" title="Manage roles and permissions">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5c0 4.9 3.3 8.1 7.5 10 4.2-1.9 7.5-5.1 7.5-10V6L12 3Z"/><path d="m9 11.8 2.1 2.1 4.1-4.4"/></svg>
-                Roles
-            </button>
-        </template>
-        <dialog class="server-dialog server-settings-dialog" id="server-settings-dialog" aria-labelledby="server-settings-title">
-            <div class="server-dialog-header">
+        <dialog class="server-settings-dialog group-settings-redesigned" id="server-settings-dialog" aria-labelledby="server-settings-title">
+          <div class="group-settings-card">
+            <header class="group-settings-heading">
                 <h2 id="server-settings-title">Server settings</h2>
-                <button class="server-dialog-close" type="button" data-server-settings-close aria-label="Close server settings">&times;</button>
+                <button class="group-editor-icon-button" type="button" data-server-settings-close aria-label="Close server settings">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg>
+                </button>
+            </header>
+            <div class="group-settings-tabs" role="tablist" aria-label="Server settings sections">
+                <button class="group-settings-tab" type="button" data-server-settings-tab="overview">Overview</button>
+                <button class="group-settings-tab" type="button" data-server-settings-tab="roles">Roles</button>
+                <button class="group-settings-tab" type="button" data-server-settings-tab="rules">Rules</button>
+                <button class="group-settings-tab" type="button" data-server-settings-tab="members">Members</button>
+                <button class="group-settings-tab" type="button" data-server-settings-tab="bans">Bans</button>
+                <button class="group-settings-tab" type="button" data-server-settings-tab="log">Activity log</button>
             </div>
-            <form data-server-overview-form>
+            <form class="group-settings-content" data-server-overview-form hidden>
                 <p class="server-dialog-note" data-server-settings-status role="status"></p>
                 <div data-server-settings-panel hidden>
                     <h3>Server overview</h3>
@@ -1706,11 +1710,14 @@
                     <div data-server-overview-background></div>
                 </div>
                 <p class="server-dialog-status" role="alert" data-server-settings-error hidden></p>
-                <div class="server-dialog-footer">
-                    <button class="server-dialog-action" type="button" data-server-settings-close>Cancel</button>
+                <div class="server-dialog-footer" hidden>
+                    <button class="server-dialog-action" type="button" data-server-settings-discard>Discard</button>
                     <button class="server-dialog-action server-dialog-action--primary" type="submit" disabled>Save changes</button>
                 </div>
             </form>
+            <div class="settings-embed" data-server-roles hidden></div>
+            <div class="settings-embed" data-server-moderation hidden></div>
+          </div>
         </dialog>
         <dialog class="server-dialog" id="server-create-channel-dialog" aria-labelledby="server-create-channel-title">
             <div class="server-dialog-header">
@@ -1838,7 +1845,7 @@
         <script src="/vendor/prism.js?v=1.30.0" data-manual></script>
         <script src="/js/chat-attachments.js?v=9"></script>
         <script src="/js/mentions.js?v=2"></script>
-        <script src="/js/roles.js?v=3"></script>
+        <script src="/js/roles.js?v=4"></script>
         <script src="/js/group-cards.js?v=3"></script>
         <script src="/js/group-memberships.js?v=2"></script>
         <script src="/js/colour-picker.js?v=2"></script>
@@ -1847,18 +1854,19 @@
         <script src="/js/dm-settings.js?v=1"></script>
         <script src="/js/profile-surfaces.js?v=4"></script>
         <script src="/js/friend-code.js?v=3"></script>
-        <script src="/js/group-editor.js?v=4"></script>
+        <script src="/js/space-settings.js?v=1"></script>
+        <script src="/js/group-editor.js?v=5"></script>
         <script src="/js/profile-crop.js?v=3"></script>
         <script src="/js/account-security.js?v=1"></script>
         <script src="/js/user-settings.js?v=11"></script>
         <script src="/js/chat-avatar.js?v=4"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
         <script src="/js/api.js?v=18" defer></script>
-        <script src="/js/server-overview.js?v=2" defer></script>
-        <script src="/js/server-moderation.js?v=1" defer></script>
+        <script src="/js/server-overview.js?v=3" defer></script>
+        <script src="/js/server-moderation.js?v=2" defer></script>
         <script src="/js/server-notices.js?v=1" defer></script>
-        <script src="/js/server-rail.js?v=13" defer></script>
-        <script src="../js/main.js?v=11" defer></script>
+        <script src="/js/server-rail.js?v=14" defer></script>
+        <script src="../js/main.js?v=12" defer></script>
         <script>
     const setHomeCount = (name, count) => {
         const value = document.querySelector(`[data-home-stat="${name}"]`);
@@ -2198,12 +2206,8 @@
         const groupSettingsHeroIcon = groupSettingsHero?.querySelector(".group-settings-hero-icon");
         const groupSettingsHeroName = groupSettingsHero?.querySelector(".group-settings-hero-name");
         const groupSettingsClose = groupSettingsModal ? groupSettingsModal.querySelector("[data-group-settings-close]") : null;
-        const groupSettingsTabs = groupSettingsModal ? groupSettingsModal.querySelectorAll("[data-group-settings-tab]") : [];
-        const groupRoles = document.getElementById("manage-roles-button").content.firstElementChild.cloneNode(true);
-        groupSettingsModal.querySelector(".group-settings-heading h2").after(groupRoles);
-        groupRoles.addEventListener("click", () => {
-            if (activeGroup?.is_owner) window.omexiRoles.open({ scope: "groups", id: activeGroup.id, name: activeGroup.name }, groupRoles);
-        });
+        const groupRolePanel = groupSettingsContent.querySelector('[data-group-settings-panel="roles"]');
+        let groupRoles = null;
         const groupSettingsPanels = groupSettingsModal ? groupSettingsModal.querySelectorAll("[data-group-settings-panel]") : [];
         const groupMediaTriggers = document.querySelectorAll("[data-group-media-open]");
         const groupPreviewBanner = document.querySelector("[data-group-preview-banner]");
@@ -5352,28 +5356,38 @@
             profileOpener = null;
         };
 
-        const setGroupSettingsTab = (value) => {
-            groupSettingsTabs.forEach((tab) => {
-                const selected = tab.getAttribute("data-group-settings-tab") === value;
-                tab.classList.toggle("is-active", selected);
-                tab.setAttribute("aria-selected", String(selected));
-                tab.tabIndex = selected ? 0 : -1;
-            });
-            groupSettingsPanels.forEach((panel) => {
-                panel.classList.toggle("is-active", panel.getAttribute("data-group-settings-panel") === value);
-            });
-            if (groupSettingsContent) groupSettingsContent.scrollTop = 0;
-            if (value === "overview" && groupSettingsModal?.classList.contains("is-open")) {
-                syncGroupSettingsPreview();
+        const groupTabs = window.omexiSpaceSettings.mount(groupSettingsModal, {
+            scope: "group",
+            panelFor: id => Array.from(groupSettingsPanels).find(panel => panel.dataset.groupSettingsPanel === id),
+            busy: () => groupSettingsSaving || groupRoles?.busy(),
+            onSelect(value) {
+                if (value === "roles") {
+                    groupRoles ??= window.omexiRoles.mount(groupRolePanel, {
+                        scope: "groups", id: activeGroup.id, name: activeGroup.name
+                    });
+                }
+                groupSettingsContent.scrollTop = 0;
+                if (value === "overview" && groupSettingsModal.classList.contains("is-open")) syncGroupSettingsPreview();
+                syncGroupSettingsToolbar();
+            },
+            dismiss() {
+                groupSettingsBaseline = null;
+                groupRoles?.destroy();
+                groupRoles = null;
+                groupTabs.reset();
+                groupSettingsModal.classList.remove("is-open");
+                groupSettingsModal.setAttribute("aria-hidden", "true");
+                if (groupSettingsReturnFocus?.isConnected) groupSettingsReturnFocus.focus();
             }
-        };
+        });
+        groupRolePanel.addEventListener("omexi:role-draft", event => groupTabs.mark("roles", event.detail.dirty));
 
         const openGroupSettingsModal = () => {
             if (!groupSettingsModal || activeGroup?.is_owner !== true) {
                 return;
             }
             groupSettingsReturnFocus = document.activeElement;
-            setGroupSettingsTab("overview");
+            groupTabs.select("overview");
             groupSettingsModal.classList.add("is-open");
             groupSettingsModal.setAttribute("aria-hidden", "false");
             resetGroupSettingsDraft();
@@ -5381,19 +5395,7 @@
         };
 
         const closeGroupSettingsModal = () => {
-            if (!groupSettingsModal || groupSettingsSaving) {
-                return;
-            }
-            if (activeGroup?.is_owner === true && getGroupSettingsChanges().dirty) {
-                groupSettingsNotice = "Save or discard your changes before closing.";
-                syncGroupSettingsToolbar();
-                (groupSettingsApply.disabled ? groupSettingsDiscard : groupSettingsApply).focus();
-                return;
-            }
-            groupSettingsBaseline = null;
-            groupSettingsModal.classList.remove("is-open");
-            groupSettingsModal.setAttribute("aria-hidden", "true");
-            if (groupSettingsReturnFocus?.isConnected) groupSettingsReturnFocus.focus();
+            if (groupSettingsModal.classList.contains("is-open")) groupTabs.requestClose();
         };
 
         const normalizeMediaCropRect = (rawCrop) => {
@@ -6390,12 +6392,16 @@
             else if (descriptionInvalid) issue = "Keep the description to 240 characters or fewer.";
             else if (!background.valid) issue = "Check the chat background settings under Appearance.";
             const dirty = Object.keys(payload).length > 0 || background.dirty || hasGroupMediaChanges();
-            return { payload, dirty, issue, nameInvalid, descriptionInvalid };
+            return { payload, dirty, issue, nameInvalid, descriptionInvalid, appearanceDirty: background.dirty };
         };
 
         const syncGroupSettingsToolbar = () => {
             const draft = getGroupSettingsChanges();
-            groupSettingsToolbar.hidden = !draft.dirty && !groupSettingsSaving;
+            const { appearanceDirty } = draft;
+            groupTabs.mark("appearance", appearanceDirty);
+            groupTabs.mark("overview", draft.dirty && (!appearanceDirty || hasGroupMediaChanges()
+                || Object.hasOwn(draft.payload, "name") || Object.hasOwn(draft.payload, "description")));
+            groupSettingsToolbar.hidden = !groupRolePanel.hidden || (!draft.dirty && !groupSettingsSaving);
             groupSettingsApply.disabled = groupSettingsSaving || !draft.dirty || Boolean(draft.issue);
             groupSettingsDiscard.disabled = groupSettingsSaving;
             groupSettingsNameInput.setAttribute("aria-invalid", String(Boolean(draft.nameInvalid)));
@@ -8252,6 +8258,7 @@
                     showToast("You can reply to up to four messages.", "error");
                 } else {
                     setComposerReplies([...composerReplies, { id, uid, author: replyAuthor(message), body: replyBody(message) }]);
+                    chatReply.scrollLeft = chatReply.scrollWidth;
                 }
             }
             dmInputField.focus();
@@ -9673,6 +9680,20 @@
             const details = dmPanel.querySelector("#dm-details");
             const buttons = dmPanel.querySelectorAll("[data-dm-pane-toggle]");
             const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+            const compact = window.matchMedia("(max-width: 720px)");
+            const panes = ["navigation", "details"];
+            let desktopCollapsed;
+            const fitPanes = () => {
+                if (compact.matches) {
+                    desktopCollapsed = panes.filter(name => dmPanel.classList.contains(`is-${name}-collapsed`));
+                }
+                if (!desktopCollapsed) return;
+                for (const name of panes) {
+                    dmPanel.classList.toggle(`is-${name}-collapsed`, compact.matches || desktopCollapsed.includes(name));
+                }
+            };
+            compact.addEventListener("change", fitPanes);
+            fitPanes();
 
             const syncPanels = () => {
                 const navigationCollapsed = dmPanel.classList.contains("is-navigation-collapsed");
@@ -9704,6 +9725,10 @@
 
             buttons.forEach((button) => {
                 button.addEventListener("click", () => {
+                    if (compact.matches) {
+                        const other = button.dataset.dmPaneToggle === "navigation" ? "details" : "navigation";
+                        dmPanel.classList.add(`is-${other}-collapsed`);
+                    }
                     dmPanel.classList.toggle(`is-${button.dataset.dmPaneToggle}-collapsed`);
                     if (reducedMotion.matches) requestAnimationFrame(refreshChatGeometry);
                 });
@@ -10389,26 +10414,6 @@
             if (groupSettingsClose) {
                 groupSettingsClose.addEventListener("click", closeGroupSettingsModal);
             }
-            groupSettingsModal?.querySelectorAll('[data-group-settings-dismiss]').forEach((button) =>
-                button.addEventListener("click", closeGroupSettingsModal));
-            groupSettingsTabs.forEach((tab) => {
-                tab.addEventListener("keydown", (event) => {
-                    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
-                    const tabs = Array.from(groupSettingsTabs);
-                    const offset = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
-                    const index = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-                        : (tabs.indexOf(tab) + offset + tabs.length) % tabs.length;
-                    event.preventDefault();
-                    setGroupSettingsTab(tabs[index].getAttribute("data-group-settings-tab"));
-                    tabs[index].focus();
-                });
-                tab.addEventListener("click", () => {
-                    const value = tab.getAttribute("data-group-settings-tab");
-                    if (value) {
-                        setGroupSettingsTab(value);
-                    }
-                });
-            });
             groupMediaTriggers.forEach((button) => {
                 button.addEventListener("click", async () => {
                     if (!activeGroup?.is_owner) return;
@@ -11128,7 +11133,10 @@
                 if (event.key === "Escape") {
                     if (groupLayoutTemplatesOpen) { setGroupLayoutTemplatesOpen(false); return; }
                     if (groupLayoutModal?.classList.contains("is-open")) { closeGroupLayoutModal(); return; }
-                    if (groupSettingsModal?.classList.contains("is-open")) { closeGroupSettingsModal(); return; }
+                    if (groupSettingsModal?.classList.contains("is-open")) {
+                        if (!event.defaultPrevented && !document.querySelector("dialog[open]")) closeGroupSettingsModal();
+                        return;
+                    }
                     if (selectedGroupMemberId !== null && groupMemberProfile.contains(document.activeElement)) {
                         closeGroupMemberProfile(true);
                         return;

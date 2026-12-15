@@ -30,7 +30,6 @@
     const inviteDialog = document.getElementById("server-invite-dialog");
     const overviewLink = workspace.querySelector("[data-server-overview-open]");
     const rulesLink = workspace.querySelector("[data-server-rules-open]");
-    const moderation = window.omexiServerModeration;
     const notices = window.omexiServerNotices.mount(workspace.querySelector("[data-server-notices]"), (serverId, rights) => {
         window.dispatchEvent(new CustomEvent("omexi:server-restriction", {
             detail: { serverId, permissions: notices.apply(rights) }
@@ -46,6 +45,8 @@
     const overview = window.omexiServerOverview.mount({ workspace, paintIcon });
     const members = workspace.querySelector("[data-server-member-pane]");
     const workspaceGrid = members.closest(".server-workspace-grid");
+    const compact = window.matchMedia("(max-width: 720px)");
+    let desktopMembersCollapsed = false;
     const memberToggle = workspace.querySelector("[data-server-member-toggle]");
     const memberList = members.querySelector("[data-server-member-list]");
     const onlineMembers = memberList.querySelector("[data-server-members-online]");
@@ -85,7 +86,9 @@
     const staff = server => server?.is_owner || [...memberActions, "view_mod_log"].some(key => server?.permissions?.[key]);
     function syncRulesLink() {
         rulesLink.hidden = !selectedServer;
-        rulesLink.querySelector("span").textContent = staff(selectedServer) ? "Rules & moderation" : "Server rules";
+        settings.hidden = !staff(selectedServer);
+        settings.title = selectedServer?.is_owner ? "Server settings" : "Server moderation";
+        settings.setAttribute("aria-label", settings.title);
     }
 
     window.omexiServerActions = {
@@ -98,7 +101,7 @@
             if (row && Number(row.dataset.priority) >= (selectedServer.is_owner ? 256 : notices.priority)) return false;
             const server = selectedServer;
             return () => {
-                if (selectedServer?.id === server.id) moderation.open(server, trigger, id);
+                if (selectedServer?.id === server.id) overview.openSettings("members", trigger, id);
             };
         }
     };
@@ -218,7 +221,8 @@
                 }),
                 [staff(server) ? "moderation" : "server-rules"]: () => {
                     if (server.id !== selectedServer?.id) showServer(server);
-                    moderation.open(selectedServer, rulesLink);
+                    const page = memberActions.some(permits) ? "members" : permits("view_mod_log") ? "log" : "rules";
+                    overview.openSettings(page, trigger);
                 },
                 "copy-server-id": () => window.omexiContextMenu.copy(server.id),
                 [server.is_owner ? "delete-server" : "leave-server"]: () => leaveOrDeleteServer(server, trigger)
@@ -275,7 +279,6 @@
         syncRulesLink();
         if (selectedServer && !channel) overviewLink.setAttribute("aria-current", "page");
         else overviewLink.removeAttribute("aria-current");
-        settings.hidden = !selectedServer?.is_owner;
         for (const button of createButtons) button.hidden = !permits("create_channels");
         overview.sync(selectedServer, !channel, channels.length);
         if (selectedChannel?.channel_id === channel?.channel_id) return;
@@ -840,7 +843,7 @@
     });
     overviewLink.addEventListener("click", () => selectChannel(null));
     rulesLink.addEventListener("click", () => {
-        if (selectedServer) moderation.open(selectedServer, rulesLink);
+        if (selectedServer) overview.openSettings("rules", rulesLink);
     });
     window.addEventListener("omexi:server-moderation-changed", ({ detail }) => {
         if (detail.serverId !== selectedServer?.id) return;
@@ -851,7 +854,7 @@
             void loadMembers();
             void overview.refresh();
         }
-        void moderation.refresh(detail.serverId);
+        overview.refreshModeration(detail.serverId);
     });
     inviteDialog.addEventListener("close", () => { inviteChannelId = null; });
     window.addEventListener("omexi:server-channels-changed", (event) => channelsChanged(event.detail));
@@ -865,7 +868,7 @@
         selectedServer.permissions = permissions;
         syncRulesLink();
         void notices.refresh();
-        void moderation.refresh(id);
+        overview.refreshModeration(id);
         if (refreshMembers && memberId) {
             pendingBadges?.delete(memberId);
             const row = memberList.querySelector(`.server-member[data-profile-id="${CSS.escape(String(memberId))}"]`);
@@ -881,7 +884,7 @@
     });
     window.addEventListener("omexi:socket-open", () => {
         if (selectedServer) void loadChannels(selectedServer.id);
-        if (selectedServer) void moderation.refresh(selectedServer.id);
+        if (selectedServer) overview.refreshModeration(selectedServer.id);
         void notices.refresh();
         void overview.refresh();
         void refreshServers();
@@ -975,8 +978,14 @@
         setChannelPaneAvailable(true);
     });
     moreMembers.addEventListener("click", () => void loadMembers(memberCursor ?? 0));
+    workspaceGrid.classList.toggle("is-members-collapsed", compact.matches);
+    compact.addEventListener("change", () => {
+        workspaceGrid.classList.toggle("is-members-collapsed", compact.matches || desktopMembersCollapsed);
+        if (selectedServer) setMemberPaneVisible(true);
+    });
     memberToggle.addEventListener("click", () => {
-        workspaceGrid.classList.toggle("is-members-collapsed");
+        const collapsed = workspaceGrid.classList.toggle("is-members-collapsed");
+        if (!compact.matches) desktopMembersCollapsed = collapsed;
         setMemberPaneVisible(true);
     });
     memberList.addEventListener("click", (event) => {
@@ -1015,7 +1024,6 @@
         if (!draft && !selectedServer) return;
         if (createDialog.open) createDialog.close();
         if (deleteTarget?.channel && deleteDialog.open) deleteDialog.close();
-        moderation.close();
         notices.select(null);
         resetDraft();
         selectedServer = null;
