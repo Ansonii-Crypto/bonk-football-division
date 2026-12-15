@@ -91,6 +91,26 @@ For example, to create a read-only group with selected writers, leave **Read mes
 
 Roles can control reading, sending, replying, attaching code, pinging members, editing or deleting one's own messages, and sharing invites. Reading is required for chat actions. Sending is required for new replies and code attachments. Silent mentions remain available without ping permission. Servers also have separate create and delete channel permissions. The owner keeps all permissions. Only a message's author can edit or delete it individually.
 
+## Server rules and moderation
+
+Open **Rules & moderation** beneath **Overview** in the channel list. The owner can publish up to 4,000 characters of plain text. Members can read the rules from **Server rules** in the channel list or at the beginning of a channel. Each server sets its own rules. No action here affects another server, a group or a direct message.
+
+To delegate, go to **Server settings → Roles → Member moderation**. Each of the five permissions starts off. Grant only the ones you want, save the role, then assign it to members. The owner always has access. A moderator needs the relevant permission and a higher role priority than the member they act on. Nobody can moderate the owner.
+
+Right-click a member or one of their messages and choose **Moderate member**, or search for the person in **Members**.
+
+| Permission | What it allows |
+| --- | --- |
+| Warn members | Send a private warning in this server. It stays visible to the recipient until acknowledged. |
+| Time out members | Pause sending and editing in every channel for 1 minute to 28 days. Timeouts survive leaving and rejoining. |
+| Kick members | Remove someone and their role assignments. A valid invite can bring them back. |
+| Ban members | Remove someone and block every invite to this server. Lifting the ban allows them to rejoin. |
+| View moderation log | Review actions, reasons, times and the moderators involved in **History**. |
+
+The owner, the moderator who issued a restriction, or a more senior moderator can reverse it with the relevant permission. The server checks priority at the time of the action and the issuer's current priority. Only authors can edit or delete their own individual messages.
+
+Warnings and timeout reasons are visible to the recipient and people with access to **History**. Ban reasons also appear in **Bans** for those who can manage bans. The log includes rule changes, but does not copy chat messages.
+
 ## Server channels and Overview
 
 Owners and members with the corresponding permission can use **+** beside **Text channels** to add a channel. Right-click a channel or open its **…** menu to delete it. Confirming deletion permanently removes its messages and invalidates its invites.

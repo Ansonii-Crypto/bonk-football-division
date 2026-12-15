@@ -1,0 +1,280 @@
+.moderation-dialog, .mod-confirm {
+    --mod-paper: #fffdfa;
+    --mod-line: #e7e0d7;
+    --mod-muted: #6c645b;
+    --mod-accent: #934628;
+    --mod-faint: #faf5ef;
+    --mod-pad: 24px;
+    box-sizing: border-box;
+    width: min(680px, calc(100% - 32px));
+    max-width: none;
+    height: min(640px, calc(100% - 48px));
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--mod-line);
+    border-radius: 18px;
+    background: var(--mod-paper);
+    color: #302a26;
+    font: 400 13px/1.45 "Segoe UI", system-ui, sans-serif;
+    box-shadow: 0 24px 80px #36241630;
+}
+.moderation-dialog[open], .mod-directory {
+    display: flex;
+    flex-direction: column;
+}
+.moderation-dialog::backdrop, .mod-confirm::backdrop { background: #2418106b; }
+.moderation-dialog.mod-read-only {
+    width: min(560px, calc(100% - 24px));
+    height: fit-content;
+    max-height: calc(100% - 32px);
+}
+.moderation-dialog [hidden] { display: none !important; }
+.moderation-dialog :is(.mod-feedback, .mod-error, [data-mod-empty]):empty { display: none; }
+.moderation-dialog :is(p, h2, h3) { margin: 0; }
+.moderation-dialog :is(p, small) { color: var(--mod-muted); font-size: 12px; }
+.moderation-dialog h2 { font-size: 19px; font-weight: 650; line-height: 1.25; letter-spacing: -.25px; }
+.moderation-dialog :is(strong, label) { font-weight: 600; }
+.moderation-dialog svg { flex: none; }
+.moderation-dialog :is(button, textarea, input, select) {
+    box-sizing: border-box;
+    min-width: 0;
+    font: inherit;
+    color: inherit;
+    border: 1px solid #ded5c9;
+    border-radius: 8px;
+    background: white;
+    padding: 8px 11px;
+}
+.moderation-dialog :is(textarea, select) { width: 100%; }
+.moderation-dialog textarea {
+    line-height: 1.6;
+    resize: vertical;
+    padding: 12px;
+    scrollbar-width: thin;
+}
+.moderation-dialog button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: left;
+    font-weight: 600;
+    cursor: pointer;
+    color: #65402c;
+    border-color: #e6d3c4;
+}
+.moderation-dialog button:enabled:hover { background: #f6ebe1; }
+.moderation-dialog button:disabled { cursor: default; opacity: .6; }
+.moderation-dialog :is(button, input, textarea, select):focus-visible { outline: 2px solid #b45b36; outline-offset: 1px; }
+.mod-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px var(--mod-pad);
+    border-bottom: 1px solid var(--mod-line);
+}
+.mod-symbol, .mod-avatar {
+    flex: 0 0 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    color: var(--mod-accent);
+    background-color: #f4dfd0;
+    border-radius: 10px;
+}
+.mod-header .mod-symbol { flex-basis: 42px; height: 42px; border-radius: 12px; }
+.mod-header .mod-symbol svg { width: 24px; height: 24px; }
+.mod-header > div { min-width: 0; margin-right: auto; }
+.mod-header p { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moderation-dialog :is(.mod-header, .mod-filter) button {
+    flex: 0 0 32px;
+    height: 32px;
+    padding: 0;
+    border-color: var(--mod-line);
+    background: transparent;
+    color: var(--mod-muted);
+}
+.moderation-dialog :is([data-mod-refresh], [data-mod-clear]) { border-color: transparent; }
+.mod-nav {
+    display: flex;
+    gap: 4px;
+    padding: 9px var(--mod-pad);
+    border-bottom: 1px solid var(--mod-line);
+    background: var(--mod-faint);
+}
+.mod-nav button {
+    padding: 8px;
+    flex: 1 1 0;
+    border: 0;
+    color: #67584e;
+    background: transparent;
+}
+.mod-nav button[aria-current] { background: #f4dfd0; color: var(--mod-accent); }
+.mod-nav button[data-modified]::after {
+    content: "";
+    flex: 0 0 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ae4c25;
+}
+.mod-feedback, .mod-error { padding: 9px var(--mod-pad); font-size: 12px; overflow-wrap: anywhere; }
+.mod-feedback { background: #ecf5ed; color: #236342; }
+.mod-error { background: #fbecea; color: #9c3735; }
+
+.mod-body, .mod-directory, .mod-detail, .mod-rules, .mod-scroll {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+}
+.mod-body { display: flex; }
+.mod-read-only .mod-body { flex: auto; }
+.mod-rules, .mod-detail, .mod-scroll, .mod-confirm {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #d7c6ba transparent;
+    scrollbar-width: thin;
+}
+.mod-rules, .mod-detail { padding: 20px var(--mod-pad); }
+.mod-rule-editor { height: 100%; display: flex; flex-direction: column; }
+.mod-rule-editor label, .mod-directory h3 { font-size: 16px; font-weight: 650; }
+.mod-rule-editor p, .mod-directory-head p { margin-top: 3px; }
+.mod-rule-editor textarea { flex: 1; min-height: 115px; resize: none; margin: 15px 0 6px; }
+.mod-rule-editor small { text-align: right; font-variant-numeric: tabular-nums; }
+[data-mod-reader] { font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.moderation-dialog .mod-notice {
+    padding: 11px 14px;
+    border-radius: 8px;
+    background: #fcf1df;
+    color: #7c4a20;
+}
+.mod-rules .mod-notice { margin-bottom: 12px; }
+.mod-directory-head { padding: 20px var(--mod-pad) 8px; }
+.mod-filter {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 14px;
+    padding: 3px 4px 3px 11px;
+    color: var(--mod-muted);
+    border: 1px solid #ded5c9;
+    border-radius: 8px;
+    background: white;
+}
+.mod-filter input { flex: 1; border: 0; padding: 5px 0; color: #302a26; line-height: 22px; }
+.mod-filter:has(input:focus) { border-color: #b45b36; box-shadow: 0 0 0 2px #b45b362a; }
+.moderation-dialog .mod-filter input:focus-visible { outline: none; }
+.mod-scroll { padding: 0 var(--mod-pad) 18px; }
+.mod-items > * + * { border-top: 1px solid var(--mod-line); }
+.mod-items [data-mod-member] {
+    width: 100%;
+    justify-content: space-between;
+    background: transparent;
+    border-width: 0;
+    padding: 10px 8px;
+    border-radius: 8px;
+    color: inherit;
+}
+.mod-items [data-mod-member]:disabled { opacity: 1; }
+.mod-items [data-mod-member]:enabled:hover { background: var(--mod-faint); }
+[data-mod-member] > small { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+[data-mod-member]:enabled > small { color: var(--mod-accent); }
+.mod-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mod-identity > span + span { min-width: 0; }
+.mod-identity :is(strong, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mod-identity small { font-weight: 400; }
+.mod-avatar { border-radius: 50%; font-weight: 650; }
+.mod-avatar[data-profile-media] { color: transparent; }
+.mod-scroll [data-mod-empty] { padding-top: 28px; text-align: center; }
+.mod-scroll [data-mod-more] { display: flex; margin: 12px auto 0; }
+.mod-entry {
+    display: flex;
+    gap: 10px;
+    padding: 15px 0;
+    overflow-wrap: anywhere;
+}
+.mod-entry .mod-symbol { background: #f7eee6; }
+.mod-entry > div { flex: 1; min-width: 0; }
+.mod-entry small { display: block; }
+.mod-entry p:not(:empty) { margin-top: 6px; color: #443b34; white-space: pre-wrap; }
+.mod-entry button { align-self: center; flex: none; }
+
+.mod-detail [data-mod-back] { padding: 5px 7px; margin-left: -7px; border: 0; background: transparent; }
+.mod-subject {
+    padding: 14px 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-bottom: 1px solid var(--mod-line);
+}
+.mod-subject .mod-avatar { height: 42px; flex-basis: 42px; }
+.mod-subject strong { font-size: 16px; }
+.mod-actions { margin-top: 14px; display: grid; gap: 8px; }
+.mod-actions button {
+    padding: 13px 16px;
+    color: inherit;
+    gap: 14px;
+    border-color: var(--mod-line);
+}
+.mod-actions button > span { flex: 1; }
+.mod-actions button small { display: block; margin-top: 2px; font-weight: 400; }
+.mod-actions button > svg { color: var(--mod-accent); }
+.mod-actions button > svg:last-child { color: #927c6f; width: 16px; }
+.mod-actions :is([data-mod-action="kick"], [data-mod-action="ban"]) :is(strong, svg:first-child) { color: #a8393b; }
+.mod-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 13px var(--mod-pad);
+    border-top: 1px solid var(--mod-line);
+    background: #fff7ef;
+}
+.mod-footer strong { flex: 1; font-size: 12px; color: #704631; }
+.mod-footer .mod-primary { color: white; border-color: #a7502d; background: #a7502d; }
+.mod-footer .mod-primary:enabled:hover { background: #934628; }
+.mod-footer .mod-danger { color: white; border-color: #a8393b; background: #a8393b; }
+.mod-footer .mod-danger:enabled:hover { background: #8c2c30; }
+.mod-confirm {
+    width: min(425px, calc(100% - 32px));
+    height: fit-content;
+    max-height: calc(100% - 32px);
+    padding: 22px var(--mod-pad) 0;
+}
+.mod-confirm h2 { margin-bottom: 8px; }
+.mod-confirm strong { overflow-wrap: anywhere; }
+.mod-confirm p { margin-top: 6px; }
+.mod-confirm label { display: block; margin: 14px 0 5px; }
+.mod-confirm small { display: block; margin-top: 4px; }
+.mod-confirm textarea { display: block; }
+.mod-confirm .mod-error { margin-top: 12px; padding: 8px; }
+.mod-confirm .mod-footer { margin: 20px calc(-1 * var(--mod-pad)) 0; }
+
+@media (max-width: 540px) {
+    .moderation-dialog, .mod-confirm { --mod-pad: 14px; }
+    .moderation-dialog { width: calc(100% - 16px); height: calc(100% - 20px); border-radius: 14px; }
+    .mod-header { gap: 7px; padding-block: 11px; }
+    .mod-header .mod-symbol { flex-basis: 34px; height: 34px; }
+    .moderation-dialog h2 { font-size: 16px; }
+    .mod-nav { gap: 2px; padding: 7px 8px; }
+    .mod-nav button { padding: 8px 3px; font-size: 12px; }
+    .mod-nav svg { display: none; }
+    .mod-entry { flex-wrap: wrap; }
+    .mod-entry button { padding: 6px 9px; }
+    .mod-actions button { gap: 9px; padding: 11px; }
+    .mod-entry:has(button) .mod-symbol { display: none; }
+}
+@media (max-width: 390px) {
+    .mod-header .mod-symbol { display: none; }
+    .mod-footer strong { flex-basis: 100%; }
+}
+@media (max-height: 490px) {
+    .mod-header { padding-block: 6px; }
+    .mod-directory-head { padding-top: 8px; }
+    .mod-directory-head p { display: none; }
+    .mod-filter { margin-top: 5px; }
+    .mod-footer { padding-block: 8px; }
+}

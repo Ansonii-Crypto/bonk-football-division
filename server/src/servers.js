@@ -2,6 +2,7 @@ const { allocateInviteCode, shortInvitePattern } = require("./inviteCodes");
 const { all, get, run, withWriteTransaction, migrateServerChatChannels } = require("./db");
 const { requireAuth } = require("./auth");
 const { roleGrantsSql, displayRoleSql, effectivePermissions, permissionsFor } = require("./roles");
+const { initModeration, prioritySql, issuerFields, canReverse, readServerChatIds } = require("./moderation");
 const { readInlineImage, readProfileSurfaces, validateGroupChatBackground } = require("./validate");
 
 const defaultChannelName = "general";
@@ -90,6 +91,7 @@ const initServers = async () => {
         SELECT 'server', created_at, id FROM server_channels
         WHERE NOT EXISTS (SELECT 1 FROM channels WHERE server_channel_id = server_channels.id)
     `);
+    await initModeration();
 };
 
 const serverFields = `
@@ -183,16 +185,6 @@ function readServerMembership(read, serverId, userId) {
     `, [userId, serverId]);
 }
 
-async function readServerChatIds(read, serverId) {
-    const row = await read(`
-        SELECT json_group_array(channels.id) AS ids
-        FROM channels
-        JOIN server_channels ON server_channels.id = channels.server_channel_id
-        WHERE server_channels.server_id = ?;
-    `, [serverId]);
-    return JSON.parse(row.ids);
-}
-
 function serverUpdate(serverId, userId, permission, operation) {
     return withWriteTransaction(async (write, read) => {
         const member = await readServerMembership(read, serverId, userId);
@@ -282,6 +274,9 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         const joined = await withWriteTransaction(async (write, read) => {
             const invited = await findInvitedChannel(read, inviteCode);
             if (!invited) return null;
+            if (await read("SELECT 1 FROM server_bans WHERE server_id = ? AND user_id = ?", [invited.server_id, req.user.id])) {
+                return { banned: true };
+            }
             await write(`
                 INSERT INTO server_members (server_id, user_id, joined_at)
                 VALUES (?, ?, ?)
@@ -296,6 +291,7 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         if (!joined) {
             return res.status(404).json({ error: "No server matches that invite code." });
         }
+        if (joined.banned) return res.status(403).json({ error: "You are banned from this server." });
         return res.json({ server: toServer(joined.server, req.user.id), channel: joined.channel });
     });
 
@@ -453,25 +449,47 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
     app.get("/api/servers/:id/members", requireAuth, async (req, res) => {
         const after = Number(req.query.after ?? 0);
         if (!Number.isSafeInteger(after) || after < 0) return res.status(400).json({ error: "Invalid member cursor." });
+        const { q = "" } = req.query;
+        if (typeof q !== "string" || q.length > 80) return res.status(400).json({ error: "Invalid member search." });
+        const search = q.trim();
+        const username = "COALESCE(NULLIF(users.public_username, ''), users.username)";
+        const filter = !search ? "" : /^\d+$/.test(search)
+            ? "AND server_members.user_id = ?7"
+            : `AND (instr(lower(${username} || '#' || users.discriminator), lower(?7)) > 0
+                    OR instr(lower(users.display_name), lower(?7)) > 0)`;
         const membership = await get(`
-            SELECT (SELECT COUNT(*) FROM server_members AS roster WHERE roster.server_id = membership.server_id) AS member_count
-            FROM server_members AS membership
+            SELECT membership.user_id AS id, s.owner_user_id, membership.user_id = s.owner_user_id AS is_owner,
+                CASE WHEN membership.user_id = s.owner_user_id THEN 256
+                     ELSE ${prioritySql("s.id", "membership.user_id")} END AS priority,
+                ${roleGrantsSql("servers", "s.id", "membership.user_id")} AS grants,
+                (SELECT COUNT(*) FROM server_members AS roster WHERE roster.server_id = membership.server_id) AS member_count
+            FROM server_members AS membership JOIN servers s ON s.id = membership.server_id
             WHERE membership.server_id = ? AND membership.user_id = ?;
         `, [req.params.id, req.user.id]);
         if (!membership) return res.status(404).json({ error: "Server not found." });
+        const canTimeout = effectivePermissions("servers", membership.is_owner, membership.grants).timeout_members;
         const rows = await all(`
-            SELECT users.id, COALESCE(NULLIF(users.public_username, ''), users.username) AS username,
+            SELECT users.id, ${username} AS username,
                    users.display_name, users.discriminator, users.status_text, users.profile_surfaces,
+                   CASE WHEN users.id = ?3 THEN 256 ELSE ${prioritySql("server_members.server_id", "users.id")} END AS priority,
+                   t.until AS timeout_until, ${issuerFields},
                    ${displayRoleSql("servers", "server_members.server_id", "users.id")} AS display_role,
                    avatar.revision AS avatar_revision, avatar.content_type AS avatar_type, avatar.crop_json AS avatar_crop_json
             FROM server_members
             JOIN users ON users.id = server_members.user_id
             LEFT JOIN user_profile_images avatar ON avatar.user_id = users.id AND avatar.kind = 'avatar'
-            WHERE server_members.server_id = ? AND server_members.user_id > ?
-            ORDER BY server_members.user_id LIMIT ?;
-        `, [req.params.id, after, membersPageSize + 1]);
-        const members = rows.slice(0, membersPageSize).map(({ avatar_revision, avatar_type, avatar_crop_json, profile_surfaces, ...member }) => ({
+            LEFT JOIN server_timeouts t ON t.server_id = server_members.server_id AND t.user_id = users.id
+                AND t.until > ?4 AND (?5 OR t.user_id = ?6)
+            LEFT JOIN server_moderation_log history ON history.id = t.log_id
+            WHERE server_members.server_id = ?1 AND server_members.user_id > ?2 ${filter}
+            ORDER BY server_members.user_id LIMIT ?8;
+        `, [req.params.id, after, membership.owner_user_id, Date.now(), canTimeout, req.user.id, search, membersPageSize + 1]);
+        const members = rows.slice(0, membersPageSize).map(({ avatar_revision, avatar_type, avatar_crop_json, profile_surfaces,
+            actor_id, actor_priority, current_priority, ...member }) => ({
             ...member,
+            is_owner: member.id === membership.owner_user_id,
+            can_clear_timeout: Boolean(member.timeout_until && canTimeout && membership.priority > member.priority &&
+                canReverse(membership, { actor_id, actor_priority, current_priority })),
             display_role: JSON.parse(member.display_role),
             is_online: member.id === req.user.id || isUserOnline(member.id),
             profile_surfaces: readProfileSurfaces(profile_surfaces, { peer: true }),
@@ -481,7 +499,9 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
                 })
             }
         }));
-        return res.json({ members, member_count: membership.member_count, next_cursor: rows.length > membersPageSize ? members.at(-1).id : null });
+        return res.set("Cache-Control", "private, no-store").json({
+            members, member_count: membership.member_count, next_cursor: rows.length > membersPageSize ? members.at(-1).id : null
+        });
     });
 }
 

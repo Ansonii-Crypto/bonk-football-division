@@ -114,6 +114,29 @@
 }
 
 .server-overview-link:is([aria-current], :hover) { background: #f2dfd0; }
+.server-rules-link { margin-top: 2px; text-align: start; }
+.server-rules-link[hidden], .server-notices[hidden] { display: none; }
+.server-notices {
+    flex: none;
+    max-height: min(35%, 200px);
+    overflow-y: auto;
+    background: #fff1df;
+    border-bottom: 1px solid #ebd2ba;
+    color: #743b20;
+    font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+.server-notices > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 10px 16px;
+    border-left: 3px solid #bf6138;
+}
+.server-notices > div + div { border-top: 1px solid #ebd2ba; }
+.server-notices > div > div { min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
+.server-notices p { margin: 2px 0 0; white-space: pre-wrap; }
+.server-notices button { max-width: 100%; }
 
 @media (hover: hover) {
     .server-channel-row :is(.server-channel-invite, .server-channel-tool) {
@@ -243,6 +266,7 @@
 }
 
 @media (max-width: 720px) {
+    .server-rules-link { grid-column: 1 / -1; width: fit-content; margin: 0; padding-block: 5px; }
     .server-channels-content {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;

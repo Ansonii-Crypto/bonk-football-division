@@ -14,6 +14,14 @@
             ["delete_own", "Delete own messages", "Remove their own messages from the conversation."]
         ]]
     ];
+    const moderation = ["Member moderation", [
+        ["ban_members", "Ban members", "Remove members and block their return. Manage the ban list."],
+        ["kick_members", "Kick members", "Remove members. They can join again with an invite."],
+        ["timeout_members", "Time out members", "Pause sending and editing for up to 28 days, or lift a timeout."],
+        ["warn_members", "Warn members", "Send private warnings that members can acknowledge."],
+        ["view_mod_log", "View moderation log", "See who took action, when and why, including private warnings."]
+    ]];
+    const chatKeys = new Set(chat.flatMap(([, rows]) => rows.map(([key]) => key)));
     const states = [
         [-1, "Deny", "M6 6l12 12M18 6 6 18"],
         [0, "Inherit", "M16 4 8 20"],
@@ -175,7 +183,7 @@
                 ["create_channels", "Create channels", "Add new text channels to the server."]
             ] : [],
             ["invite", "Invite people", server ? "Share invites to server channels." : "Share the group invite code."]
-        ]], ...chat];
+        ]], ...(server ? [moderation] : []), ...chat];
         const dialog = document.createElement("dialog");
         dialog.className = "roles-dialog";
         dialog.setAttribute("aria-labelledby", "roles-title");
@@ -211,7 +219,9 @@
                                 <div>${states.map(([value, title, path]) => `<span data-choice="${value}">${icon(path)} ${title}</span>`).join("")}</div>
                             </div>
                             ${sections.map(([heading, rows]) => `<section class="roles-section">
-                                <h4>${heading}</h4>${rows.map(permissionRow).join("")}
+                                <h4>${heading}</h4>
+                                ${heading === moderation[0] ? '<p class="roles-about">Moderators can act only on members below their highest role. The server owner always ranks first.</p>' : ""}
+                                ${rows.map(permissionRow).join("")}
                             </section>`).join("")}
                             <button type="button" data-role-delete>${icon("M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7")} Delete role</button>
                         </div>
@@ -456,7 +466,7 @@
             for (const row of permissions) {
                 const key = row.dataset.rolePermission;
                 const effect = row.querySelector("[data-role-effect]");
-                const chatPermission = !["invite", "create_channels", "delete_channels"].includes(key);
+                const chatPermission = chatKeys.has(key);
                 const baseGrant = !basic && draft.permissions[key] !== 1 && baseline[key] === 1;
                 const needs = granted(key) && chatPermission && !granted("read_messages") ? "Requires Read messages"
                 : granted(key) && (key === "reply" || key === "attach_code") && !granted("send_messages") ? "Requires Send messages" : "";

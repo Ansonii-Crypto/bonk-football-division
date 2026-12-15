@@ -27,6 +27,7 @@ const apiFetch = async (path, options = {}) => {
 };
 
 const rolePath = (scope, id) => `/api/${encodeURIComponent(scope)}/${encodeURIComponent(id)}/roles`;
+const moderationPath = id => `/api/servers/${encodeURIComponent(id)}/moderation`;
 
 const api = {
     getRoles(scope, id, { q, after, role_id } = {}) {
@@ -127,8 +128,22 @@ const api = {
         `/api/servers/${encodeURIComponent(serverId)}/channels/${encodeURIComponent(channelId)}/invites`,
         { method: "POST" }
     ),
-    getServerMembers: (serverId, after) => apiFetch(
-        `/api/servers/${encodeURIComponent(serverId)}/members?after=${encodeURIComponent(after)}`,
+    getServerMembers: (serverId, after = 0, q = "") => apiFetch(
+        `/api/servers/${encodeURIComponent(serverId)}/members?after=${encodeURIComponent(after)}${q ? "&q=" + encodeURIComponent(q) : ""}`,
+        { cache: "no-store" }
+    ),
+    getModeration: id => apiFetch(moderationPath(id), { cache: "no-store" }),
+    updateServerRules: (id, rules) => apiFetch(moderationPath(id), {
+        method: "PATCH", body: JSON.stringify({ rules })
+    }),
+    moderateMember: (id, action) => apiFetch(moderationPath(id) + "/actions", {
+        method: "POST", body: JSON.stringify(action)
+    }),
+    acknowledgeWarning: (id, warningId) => apiFetch(moderationPath(id) + "/ack", {
+        method: "POST", body: JSON.stringify({ id: warningId })
+    }),
+    getModerationEntries: (id, section, before) => apiFetch(
+        moderationPath(id) + "/" + encodeURIComponent(section) + (before ? "?before=" + encodeURIComponent(before) : ""),
         { cache: "no-store" }
     ),
     getGroupLayoutTemplates: () => apiFetch("/api/group-layout-templates"),

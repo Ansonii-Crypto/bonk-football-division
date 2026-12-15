@@ -22,7 +22,8 @@
         <link rel="stylesheet" href="css/account-security.css?v=1" />
         <link rel="stylesheet" href="css/colour-picker.css?v=2" />
         <link rel="stylesheet" href="css/server-rail.css?v=8" />
-        <link rel="stylesheet" href="css/server-chat.css?v=6" />
+        <link rel="stylesheet" href="css/server-chat.css?v=7" />
+        <link rel="stylesheet" href="css/server-moderation.css?v=1" />
         <link rel="stylesheet" href="css/dm-settings.css?v=1" />
         <link rel="stylesheet" href="css/actions.css?v=1" />
         <link rel="stylesheet" href="css/mentions.css?v=1" />
@@ -1509,6 +1510,10 @@
                                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M9 15v-4m5 4V5m5 10V8" /></svg>
                                         Overview
                                     </button>
+                                    <button type="button" class="server-overview-link server-rules-link" data-server-rules-open aria-haspopup="dialog" hidden>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6q0 5.5 8 9 8-3.5 8-9V6L12 3ZM8.5 12l2.5 2.5 4.5-5"/></svg>
+                                        <span>Server rules</span>
+                                    </button>
                                     <div class="server-channels-heading">
                                         <h2 id="server-channels-title">Text channels</h2>
                                         <button type="button" class="server-channel-tool" data-server-channel-create
@@ -1585,6 +1590,7 @@
                                     </div>
                                 </form>
                                 <section class="server-space-info" data-server-space-info hidden>
+                                    <section class="server-notices" data-server-notices aria-live="polite" aria-label="Server notices" hidden></section>
                                     <div class="dm-chat server-chat" data-server-chat-host hidden></div>
                                     <section id="server-overview" class="server-overview" data-server-overview aria-label="Server overview" tabindex="0" hidden>
                                         <div class="server-overview-card">
@@ -1832,7 +1838,7 @@
         <script src="/vendor/prism.js?v=1.30.0" data-manual></script>
         <script src="/js/chat-attachments.js?v=9"></script>
         <script src="/js/mentions.js?v=2"></script>
-        <script src="/js/roles.js?v=2"></script>
+        <script src="/js/roles.js?v=3"></script>
         <script src="/js/group-cards.js?v=3"></script>
         <script src="/js/group-memberships.js?v=2"></script>
         <script src="/js/colour-picker.js?v=2"></script>
@@ -1847,9 +1853,11 @@
         <script src="/js/user-settings.js?v=11"></script>
         <script src="/js/chat-avatar.js?v=4"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
-        <script src="/js/api.js?v=17" defer></script>
+        <script src="/js/api.js?v=18" defer></script>
         <script src="/js/server-overview.js?v=2" defer></script>
-        <script src="/js/server-rail.js?v=12" defer></script>
+        <script src="/js/server-moderation.js?v=1" defer></script>
+        <script src="/js/server-notices.js?v=1" defer></script>
+        <script src="/js/server-rail.js?v=13" defer></script>
         <script src="../js/main.js?v=11" defer></script>
         <script>
     const setHomeCount = (name, count) => {
@@ -2430,7 +2438,9 @@
             const write = canChat("send_messages");
             dmInput.toggleAttribute("data-no-code", !canChat("attach_code"));
             accessNote.hidden = write || !read;
-            accessNote.textContent = write || !read ? "" : "Read only · Your roles don’t allow sending messages here.";
+            accessNote.textContent = write || !read ? "" : next?.timeout_until
+                ? "Read only · You can send and edit messages again after your timeout."
+                : "Read only · Your roles don’t allow sending messages here.";
             dmInput.toggleAttribute("data-read-only", !write);
             dmInput.toggleAttribute("data-no-access", !read);
             if (next && JSON.stringify(previous) !== JSON.stringify(next)) {
@@ -8690,6 +8700,7 @@
                     <p>This is the beginning of the channel.</p>
                     <div class="server-channel-welcome-actions">
                         <button class="server-dialog-action" type="button" data-server-channel-action="channels">Browse channels</button>
+                        <button class="server-dialog-action" type="button" data-server-channel-action="rules">Server rules</button>
                         <button class="server-dialog-action" type="button" data-server-channel-action="members">View members</button>
                     </div>
                 </section>` : "";
@@ -8745,7 +8756,8 @@
               "copy-handle": "Copy handle", "copy-user-id": "Copy user ID", "copy-channel-id": "Copy channel ID",
               "copy-group-id": "Copy group ID" },
             { edit: "Edit", personalise: "Personalise", delete: "Delete", "dm-settings": "DM settings",
-              "group-settings": "Group settings" }
+              "group-settings": "Group settings" },
+            { "moderate-member": "Moderate member" }
         ]);
         const closeMessageActions = messageMenu.close;
         const copyMenuValue = window.omexiContextMenu.copy;
@@ -8767,6 +8779,9 @@
             if (!messageEditor && canManageMessage(message)) actions.edit = () => startEditingMessage(uid);
             if (context && ownsMessage(message)) actions.personalise = () => openUserSettingsModal({ currentTarget: button }, "appearance");
             if (canDeleteMessage(message)) actions.delete = () => deleteMessageByUid(uid);
+            if (activeServerChannel && !ownsMessage(message)) {
+                actions["moderate-member"] = window.omexiServerActions.forMember(message.user_id, button);
+            }
             activeMessageAction = wrapper;
             messageContextOpen = context;
             wrapper.classList.add("is-open");
@@ -8796,6 +8811,7 @@
                 label: "User actions", anchor, trigger: opener,
                 actions: {
                     "view-profile": () => openProfileModal(identity, opener),
+                    "moderate-member": !isCurrentUserId(id) && window.omexiServerActions.forMember(id, opener),
                     "direct-message": canMessagePerson(identity) && (() => messagePerson(identity)),
                     mention: canMention && canChat("ping") && (() => mentions.insert(id, false)),
                     "silent-mention": canMention && (() => mentions.insert(id, true)),
@@ -9295,9 +9311,11 @@
                     window.dispatchEvent(new CustomEvent(name, { detail: payload }));
                 } else if (payload?.type === "roles_changed") {
                     window.dispatchEvent(new CustomEvent("omexi:roles-changed", { detail: payload }));
+                } else if (payload?.type === "server_moderation_changed") {
+                    window.dispatchEvent(new CustomEvent("omexi:server-moderation-changed", { detail: payload }));
                 } else if (payload?.type === "server_membership_changed") {
                     window.dispatchEvent(new CustomEvent("omexi:server-membership-changed", {
-                        detail: { serverId: payload.serverId }
+                        detail: { serverId: payload.serverId, action: payload.action }
                     }));
                 } else if (payload?.type === "dm_list_changed") {
                     void loadDmConversations();
@@ -9725,6 +9743,16 @@
 
         let activeServerChannel = null;
         let groupChatBeforeServer = null;
+        window.addEventListener("omexi:removed-from-server", ({ detail }) => {
+            showToast(detail.action === "ban" ? "You were banned from " + detail.name + "." : "You were removed from " + detail.name + ".", "error");
+        });
+        window.addEventListener("omexi:server-restriction", ({ detail }) => {
+            if (activeServerChannel?.serverId !== detail.serverId) return;
+            const wasEditing = Boolean(messageEditor);
+            permissionRevision++;
+            setChatPermissions(detail.permissions);
+            if (wasEditing && !messageEditor) renderMessages(currentMessages, { preserveScroll: true });
+        });
         window.addEventListener("omexi:socket-open", () => {
             // Recheck cached invite access after a disconnect.
             if (groupMembershipsAvailable) void loadGroups({ refresh: true });
@@ -9759,10 +9787,11 @@
                 }
             } else if (scope !== "servers" || activeServerChannel?.serverId !== id) return;
 
-            if (JSON.stringify(chatPermissions) === JSON.stringify(permissions)) return;
+            const access = scope === "servers" ? window.omexiServerActions.permissions(permissions) : permissions;
+            if (JSON.stringify(chatPermissions) === JSON.stringify(access)) return;
             permissionRevision++;
             const wasReadable = canChat("read_messages");
-            setChatPermissions(permissions);
+            setChatPermissions(access);
             if (wasReadable !== permissions.read_messages) {
                 channelLoadRevision++;
                 channelRefreshVersion++;
@@ -9836,6 +9865,10 @@
             const action = event.target.closest("[data-server-channel-action]")?.dataset.serverChannelAction;
             if (!action) return;
             const workspace = serverChatHost.closest("#server-workspace");
+            if (action === "rules") {
+                workspace.querySelector("[data-server-rules-open]").click();
+                return;
+            }
             const toggle = workspace.querySelector(action === "channels"
                 ? "[data-server-channel-toggle]" : "[data-server-member-toggle]");
             if (toggle.getAttribute("aria-expanded") === "false") toggle.click();

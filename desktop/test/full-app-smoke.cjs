@@ -269,6 +269,24 @@ async function run() {
   await click('#message-actions [data-action="write-message"]');
   assert.ok(await evaluate(`document.activeElement.matches('.server-chat .dm-input textarea')`), 'history action focuses the channel composer');
   console.log('PASS: server, channel and history menus follow their targets independently of pointer coordinates');
+  await click('[data-server-rules-open]');
+  await until(() => evaluate("!!document.querySelector('[data-mod-rules]')?.getClientRects().length"), 'server rule editor');
+  const serverRules = '1. Ask before sharing spoilers.\n2. Credit artists.';
+  await evaluate(`(() => {
+    const field = document.querySelector('[data-mod-rules]');
+    field.value = ${JSON.stringify(serverRules)};
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await click('[data-mod-save]');
+  await until(() => evaluate("!document.querySelector('[data-mod-save]').getClientRects().length && !document.querySelector('.moderation-dialog').inert"), 'publishing server rules');
+  await click('[data-mod-page="members"]');
+  await until(() => evaluate("!!document.querySelector('[data-mod-member]')?.disabled"), 'owner protected from moderation');
+  await click('[data-mod-close]');
+  await until(() => evaluate("!document.querySelector('.moderation-dialog')"), 'closing the moderation dialog');
+  await click('[data-server-channel-action="rules"]');
+  await until(() => evaluate(`document.querySelector('[data-mod-rules]')?.value === ${JSON.stringify(serverRules)}`), 'channel link shows persisted rules');
+  await click('[data-mod-close]');
+  console.log('PASS: server rules persist and owner is protected in the moderation panel');
   const createChannel = async (name, expected, trigger = '[data-server-channel-create]') => {
     await click(trigger);
     await evaluate(`(() => {
@@ -304,6 +322,9 @@ async function run() {
   })()`);
   await openRoles();
   assert.equal(await evaluate("document.querySelector('[data-role-permission]').dataset.rolePermission"), 'delete_channels');
+  for (const key of ['warn_members', 'timeout_members', 'kick_members', 'ban_members', 'view_mod_log']) {
+    assert.equal(await evaluate(`document.querySelector('[data-role-permission="${key}"] input:checked').value`), '-1');
+  }
   assert.equal(await evaluate("document.querySelectorAll('[data-role-icon]').length"), 13);
   await click('[data-role-create]');
   await setRoleField('name', 'Developers');

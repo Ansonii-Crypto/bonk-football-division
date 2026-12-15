@@ -29,6 +29,13 @@
     const channelInviteButton = document.getElementById("server-channel-invite-button");
     const inviteDialog = document.getElementById("server-invite-dialog");
     const overviewLink = workspace.querySelector("[data-server-overview-open]");
+    const rulesLink = workspace.querySelector("[data-server-rules-open]");
+    const moderation = window.omexiServerModeration;
+    const notices = window.omexiServerNotices.mount(workspace.querySelector("[data-server-notices]"), (serverId, rights) => {
+        window.dispatchEvent(new CustomEvent("omexi:server-restriction", {
+            detail: { serverId, permissions: notices.apply(rights) }
+        }));
+    });
     const settings = workspace.querySelector("[data-server-settings]");
     const createButtons = workspace.querySelectorAll("[data-server-channel-create]");
     const createDialog = document.getElementById("server-create-channel-dialog");
@@ -59,7 +66,8 @@
         }
     }, { root: memberList, rootMargin: "80px 0px" });
     const serverMenu = window.omexiContextMenu.create("server-actions", [
-        { "open-server": "Open server", "open-channel": "Open channel", invite: "Invite people", "server-settings": "Server settings" },
+        { "open-server": "Open server", "open-channel": "Open channel", invite: "Invite people", "server-settings": "Server settings",
+            "server-rules": "Server rules", moderation: "Moderation" },
         { "copy-server-id": "Copy server ID", "copy-channel-name": "Copy channel name", "copy-channel-id": "Copy channel ID" },
         { "delete-channel": "Delete channel", "leave-server": "Leave server", "delete-server": "Delete server" }
     ]);
@@ -73,6 +81,27 @@
     let servers = new Map();
     let selectedServer = null;
     const permits = (key) => Boolean(selectedServer?.is_owner || selectedServer?.permissions?.[key]);
+    const memberActions = ["ban_members", "kick_members", "timeout_members", "warn_members"];
+    const staff = server => server?.is_owner || [...memberActions, "view_mod_log"].some(key => server?.permissions?.[key]);
+    function syncRulesLink() {
+        rulesLink.hidden = !selectedServer;
+        rulesLink.querySelector("span").textContent = staff(selectedServer) ? "Rules & moderation" : "Server rules";
+    }
+
+    window.omexiServerActions = {
+        permissions: rights => notices.apply(rights),
+        forMember(userId, trigger) {
+            if (!selectedServer || !trigger?.closest("#server-workspace") || !memberActions.some(permits)) return false;
+            const id = Number(userId);
+            if (!Number.isSafeInteger(id) || id < 1) return false;
+            const row = memberList.querySelector(`.server-member[data-profile-id="${id}"]`);
+            if (row && Number(row.dataset.priority) >= (selectedServer.is_owner ? 256 : notices.priority)) return false;
+            const server = selectedServer;
+            return () => {
+                if (selectedServer?.id === server.id) moderation.open(server, trigger, id);
+            };
+        }
+    };
     let draft = null;
     let lastView = "home";
     let listRevision = 0;
@@ -187,6 +216,10 @@
                     if (server.id !== selectedServer?.id) showServer(server);
                     void overview.openSettings();
                 }),
+                [staff(server) ? "moderation" : "server-rules"]: () => {
+                    if (server.id !== selectedServer?.id) showServer(server);
+                    moderation.open(selectedServer, rulesLink);
+                },
                 "copy-server-id": () => window.omexiContextMenu.copy(server.id),
                 [server.is_owner ? "delete-server" : "leave-server"]: () => leaveOrDeleteServer(server, trigger)
             }
@@ -239,6 +272,7 @@
         channelHeading.textContent = heading;
         channelHeading.title = heading;
         overviewLink.hidden = !selectedServer;
+        syncRulesLink();
         if (selectedServer && !channel) overviewLink.setAttribute("aria-current", "page");
         else overviewLink.removeAttribute("aria-current");
         settings.hidden = !selectedServer?.is_owner;
@@ -252,7 +286,7 @@
             else button.removeAttribute("aria-current");
         }
         window.dispatchEvent(new CustomEvent("omexi:server-chat", {
-            detail: channel ? { ...channel, serverId: selectedServer.id, permissions: selectedServer.permissions } : null
+            detail: channel ? { ...channel, serverId: selectedServer.id, permissions: notices.apply(selectedServer.permissions) } : null
         }));
     }
 
@@ -388,6 +422,7 @@
     function beginDraft(trigger) {
         if (draft) return;
         draft = { key: crypto.randomUUID(), step: 0, icon: "", iconRevision: 0, returnServer: selectedServer, trigger };
+        notices.select(null);
         selectedServer = null;
         memberRevision += 1;
         setupForm.reset();
@@ -441,6 +476,7 @@
         button.type = "button";
         button.dataset.omexiPerson = "";
         button.dataset.profileId = member.id;
+        button.dataset.priority = member.priority;
         button.dataset.profileUsername = member.username;
         button.dataset.profileName = member.display_name || member.username;
         button.dataset.profileDiscriminator = member.discriminator || "0000";
@@ -556,7 +592,10 @@
                 if (pendingBadges !== rows) return;
                 for (const member of page.members) {
                     const row = rows.get(member.id);
-                    if (row) window.omexiRoles.paintMember(row, member.display_role);
+                    if (row) {
+                        row.dataset.priority = member.priority;
+                        window.omexiRoles.paintMember(row, member.display_role);
+                    }
                     rows.delete(member.id);
                 }
                 after = page.next_cursor;
@@ -618,6 +657,7 @@
         const previousServerId = selectedServer?.id;
         resetDraft();
         selectedServer = server;
+        notices.select(server.id);
         workspace.querySelector("[data-server-role]").textContent = server.is_owner ? "Owner" : "Member";
         title.textContent = server.name;
         paintIcon(workspace.querySelector("[data-server-workspace-icon]"), server.name, server.icon_url);
@@ -799,6 +839,20 @@
         }
     });
     overviewLink.addEventListener("click", () => selectChannel(null));
+    rulesLink.addEventListener("click", () => {
+        if (selectedServer) moderation.open(selectedServer, rulesLink);
+    });
+    window.addEventListener("omexi:server-moderation-changed", ({ detail }) => {
+        if (detail.serverId !== selectedServer?.id) return;
+        if (detail.personal) void notices.refresh();
+        if (detail.roster) {
+            closeMemberProfile();
+            clearMembers();
+            void loadMembers();
+            void overview.refresh();
+        }
+        void moderation.refresh(detail.serverId);
+    });
     inviteDialog.addEventListener("close", () => { inviteChannelId = null; });
     window.addEventListener("omexi:server-channels-changed", (event) => channelsChanged(event.detail));
     window.addEventListener("omexi:roles-changed", ({ detail }) => {
@@ -809,6 +863,9 @@
         if (server) server.permissions = permissions;
         if (selectedServer?.id !== id) return;
         selectedServer.permissions = permissions;
+        syncRulesLink();
+        void notices.refresh();
+        void moderation.refresh(id);
         if (refreshMembers && memberId) {
             pendingBadges?.delete(memberId);
             const row = memberList.querySelector(`.server-member[data-profile-id="${CSS.escape(String(memberId))}"]`);
@@ -824,6 +881,8 @@
     });
     window.addEventListener("omexi:socket-open", () => {
         if (selectedServer) void loadChannels(selectedServer.id);
+        if (selectedServer) void moderation.refresh(selectedServer.id);
+        void notices.refresh();
         void overview.refresh();
         void refreshServers();
     });
@@ -956,6 +1015,8 @@
         if (!draft && !selectedServer) return;
         if (createDialog.open) createDialog.close();
         if (deleteTarget?.channel && deleteDialog.open) deleteDialog.close();
+        moderation.close();
+        notices.select(null);
         resetDraft();
         selectedServer = null;
         memberRevision += 1;
@@ -966,7 +1027,17 @@
         showChannels([]);
         renderRails();
     });
-    window.addEventListener("omexi:server-membership-changed", refreshServers);
+    window.addEventListener("omexi:server-membership-changed", ({ detail }) => {
+        const server = detail && servers.get(String(detail.serverId));
+        if (server && (detail.action === "kick" || detail.action === "ban")) {
+            servers.delete(String(detail.serverId));
+            updateServerList();
+            window.dispatchEvent(new CustomEvent("omexi:removed-from-server", {
+                detail: { name: server.name, action: detail.action }
+            }));
+        }
+        void refreshServers();
+    });
     window.addEventListener("online", refreshServers);
     void refreshServers();
 })();

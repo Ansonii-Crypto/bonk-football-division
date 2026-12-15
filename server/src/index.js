@@ -14,6 +14,7 @@ const { sendOtp, sendUsername, isSmtpConfigured } = require("./mailer");
 const { loginLimiter, registerLimiter, resetLimiter } = require("./rateLimit");
 const { requireAuth, requirePageAuth, requireRecentAuth } = require("./auth");
 const { initServers, mountServerRoutes } = require("./servers");
+const { mountModerationRoutes } = require("./moderation");
 const { initRoles, mountRoleRoutes, permissionsFor, permissionsForChannel,
     effectivePermissions, roleGrantsSql, displayRoleSql, channelPermissionSql } = require("./roles");
 const { containsPing } = require("../../frontend/js/chat-formatting");
@@ -105,6 +106,7 @@ mountServerRoutes(app, {
     notifyServerRemoval, notifyServerChange, peerProfileImage, onlineUserIds,
     isUserOnline: (userId) => isUserOnline(userId)
 });
+mountModerationRoutes(app, { notifyServerRemoval, notifyModerationChange });
 
 const regenerateSession = (req) =>
     new Promise((resolve, reject) => {
@@ -491,11 +493,11 @@ const removeFromRoom = (channelId, ws) => {
     ws.subscriptions.delete(key);
 };
 
-function notifyServerRemoval({ serverId, userIds, channelIds }) {
+function notifyServerRemoval({ serverId, userIds, channelIds, action }) {
     membershipRevision += 1;
     const affected = new Set(userIds);
     const revokedRooms = new Set(channelIds.map(String));
-    const notice = JSON.stringify({ type: "server_membership_changed", serverId });
+    const notice = JSON.stringify({ type: "server_membership_changed", serverId, action });
     for (const client of wss.clients) {
         if (!affected.has(client.userId)) continue;
         for (const channelId of client.subscriptions) {
@@ -507,6 +509,40 @@ function notifyServerRemoval({ serverId, userIds, channelIds }) {
 
 function onlineUserIds() {
     return Array.from(activeSocketUsers.keys(), Number);
+}
+
+// Notices only invalidate local state. Private reasons and the log are read
+// through their authenticated endpoints, never broadcast to the server.
+async function notifyModerationChange({ serverId, action, userId }) {
+    if (!activeSocketUsers.size) return;
+    if (action === "ack") {
+        const notice = JSON.stringify({ type: "server_moderation_changed", serverId, personal: true });
+        for (const client of wss.clients) {
+            if (client.userId === userId && client.readyState === 1) client.send(notice);
+        }
+        return;
+    }
+    const roster = action === "kick" || action === "ban";
+    const rules = action === "rules";
+    const rows = await all(`
+        SELECT m.user_id, s.owner_user_id, ${roleGrantsSql("servers", "s.id", "m.user_id")} AS grants
+        FROM server_members m JOIN servers s ON s.id = m.server_id
+        WHERE m.server_id = ? AND m.user_id IN (SELECT value FROM json_each(?))
+    `, [serverId, JSON.stringify(onlineUserIds())]);
+    const notices = new Map();
+    for (const row of rows) {
+        const rights = effectivePermissions("servers", row.user_id === row.owner_user_id, row.grants);
+        const personal = userId === row.user_id;
+        const staff = rights.view_mod_log || (rights.ban_members && ["ban", "unban"].includes(action)) ||
+            (rights.timeout_members && ["timeout", "clear_timeout"].includes(action));
+        if (staff || personal || roster || rules) {
+            notices.set(row.user_id, JSON.stringify({ type: "server_moderation_changed", serverId, personal, roster, rules }));
+        }
+    }
+    for (const client of wss.clients) {
+        const notice = notices.get(client.userId);
+        if (notice && client.readyState === 1) client.send(notice);
+    }
 }
 
 async function notifyServerChange(event, deletedRoomId) {
@@ -1612,6 +1648,9 @@ app.get("/api/channels/:id/messages", requireAuth, async (req, res) => {
 });
 
 const missingPermission = (permissions, required) => {
+    if (permissions.timeout_until && (required.includes("send_messages") || required.includes("edit_own"))) {
+        return "You can’t send or edit messages while timed out in this server.";
+    }
     const key = required.find((key) => !permissions[key]);
     if (!key) return null;
     const actions = {

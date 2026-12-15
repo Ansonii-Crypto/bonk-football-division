@@ -2,7 +2,8 @@ const { all, get, withWriteTransaction } = require("./db");
 const { requireAuth } = require("./auth");
 
 const shared = ["read_messages", "send_messages", "reply", "attach_code", "ping", "edit_own", "delete_own", "invite"];
-const keys = { groups: shared, servers: [...shared, "create_channels", "delete_channels"] };
+const moderationKeys = ["ban_members", "kick_members", "timeout_members", "warn_members", "view_mod_log"];
+const keys = { groups: shared, servers: [...shared, "create_channels", "delete_channels", ...moderationKeys] };
 const spaces = { groups: "group", servers: "server" };
 const memberPageSize = 50;
 const defaults = (scope, value) => Object.fromEntries(keys[scope].map((key) => [key, value]));
@@ -47,7 +48,18 @@ async function initRoles() {
         `);
         for (const [scope, kind] of Object.entries(spaces)) {
             const permissions = defaults(scope, 1);
-            if (scope === "servers") permissions.invite = permissions.create_channels = permissions.delete_channels = -1;
+            if (scope === "servers") {
+                permissions.invite = permissions.create_channels = permissions.delete_channels = -1;
+                for (const key of moderationKeys) permissions[key] = -1;
+                // Upgrade the original Everyone template and fill in missing keys without changing any grants.
+                const prior = await read("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'add_server_everyone'");
+                if (prior && !prior.sql.includes("ban_members")) await write("DROP TRIGGER add_server_everyone");
+                const initialModeration = value => JSON.stringify(Object.fromEntries(moderationKeys.map(key => [key, value])));
+                await write(`UPDATE roles SET permissions = json_patch(
+                    CASE WHEN priority = 0 THEN ? ELSE ? END, permissions)
+                    WHERE server_id IS NOT NULL AND json_type(permissions, '$.ban_members') IS NULL`,
+                    [initialModeration(-1), initialModeration(0)]);
+            }
             const initial = JSON.stringify(permissions);
             await write(`CREATE INDEX IF NOT EXISTS idx_role_members_${kind} ON role_members(${kind}_id, user_id, role_id)`);
             await write(`
@@ -109,9 +121,11 @@ function effectivePermissions(scope, isOwner, grants) {
 
 function memberAccessSql(scope, spaceId) {
     const kind = spaces[scope];
+    const timeout = scope === "servers" ? `(SELECT until FROM server_timeouts
+        WHERE server_id = space.id AND user_id = ?2 AND until > unixepoch('subsec') * 1000)` : "NULL";
     return `
         SELECT '${scope}' AS scope, space.owner_user_id = ?2 AS is_owner,
-            ${roleGrantsSql(scope, "space.id", "?2")} AS grants
+            ${roleGrantsSql(scope, "space.id", "?2")} AS grants, ${timeout} AS timeout_until
         FROM ${scope} space JOIN ${kind}_members m ON m.${kind}_id = space.id
         WHERE space.id = ${spaceId} AND m.user_id = ?2
     `;
@@ -133,14 +147,20 @@ const channelAccessSql = `
     UNION ALL
     ${memberAccessSql("servers", "(SELECT server_id FROM chat WHERE type = 'server')")}
     UNION ALL
-    SELECT 'dm', 0, NULL FROM dm_participants
+    SELECT 'dm', 0, NULL, NULL FROM dm_participants
     WHERE channel_id = ?1 AND user_id = ?2 AND EXISTS (SELECT 1 FROM chat WHERE type = 'dm')
 `;
 
 async function permissionsForChannel(channelId, userId, read = get) {
     const row = await read(channelAccessSql, [channelId, userId]);
     if (!row) return {};
-    return row.scope === "dm" ? defaults("groups", true) : effectivePermissions(row.scope, row.is_owner, row.grants);
+    if (row.scope === "dm") return defaults("groups", true);
+    const permissions = effectivePermissions(row.scope, row.is_owner, row.grants);
+    if (row.timeout_until && !row.is_owner) {
+        permissions.send_messages = permissions.edit_own = false;
+        permissions.timeout_until = row.timeout_until;
+    }
+    return permissions;
 }
 
 // Use this guard inside message writes so a concurrent role change cannot
@@ -150,6 +170,7 @@ function channelPermissionSql(required) {
     const checks = required.map((key) =>
         `EXISTS (SELECT 1 FROM json_each(access.grants) WHERE json_extract(value, '$.${key}') = 1)`
     );
+    if (required.includes("send_messages") || required.includes("edit_own")) checks.push("access.timeout_until IS NULL");
     return `EXISTS (SELECT 1 FROM (${channelAccessSql}) access
         WHERE access.scope = 'dm' OR access.is_owner OR (${checks.join(" AND ") || "1"}))`;
 }
