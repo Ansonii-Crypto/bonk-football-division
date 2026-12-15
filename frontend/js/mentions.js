@@ -114,7 +114,7 @@
         };
     }
 
-    function mount({ api, thread, composer, channel }) {
+    function mount({ api, thread, composer, channel, canPing = () => true }) {
         const popup = document.createElement("div");
         popup.className = "mention-chooser";
         popup.hidden = true;
@@ -165,7 +165,7 @@
             if (!channel() || field.disabled || !field.isConnected || !/^[1-9]\d*$/.test(id)) return;
             const prefix = start && !/[\s([{]/.test(field.value[start - 1]) ? " " : "";
             const suffix = /[\s)\]},.!?:;]/.test(field.value[end] || "") ? "" : " ";
-            const value = prefix + (silent ? "<!@" : "<@") + id + ">" + suffix;
+            const value = prefix + (silent || !canPing() ? "<!@" : "<@") + id + ">" + suffix;
             field.focus({ preventScroll: true });
             field.setRangeText(value, start, end, "end");
             field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -182,7 +182,9 @@
         function show(field, query, end, channelId, people) {
             if (!people.length) return close();
             active = { field, start: query.start, end, channelId, people };
-            mode.setAttribute("aria-pressed", String(query.silent));
+            mode.disabled = !canPing();
+            mode.title = mode.disabled ? "Your roles allow silent mentions only" : "Mention without pinging";
+            mode.setAttribute("aria-pressed", String(query.silent || mode.disabled));
             list.replaceChildren(...people.map((person, index) => {
                 const row = document.createElement("div");
                 row.setAttribute("role", "option");

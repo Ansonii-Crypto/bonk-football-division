@@ -24,7 +24,7 @@ async function availablePort() {
 
 async function startFixture(t, prepare) {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), "omexi-group-limit-"));
-    const source = path.join(directory, "src");
+    const source = path.join(root, "src");
     let child;
     t.after(async () => {
         if (child && child.exitCode === null && child.signalCode === null) {
@@ -35,16 +35,13 @@ async function startFixture(t, prepare) {
         await fs.rm(directory, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     });
 
-    await fs.cp(path.join(root, "src"), source, {
-        recursive: true,
-        filter: (entry) => entry === path.join(root, "src") || (entry.endsWith(".js") && !entry.includes(".bak."))
-    });
     if (prepare) await prepare(directory);
     const port = await availablePort();
     child = spawn(process.execPath, [path.join(source, "index.js")], {
         cwd: directory,
         env: {
             ...process.env,
+            OMEXI_DATA_DIR: directory,
             PORT: String(port),
             NODE_ENV: "test",
             NODE_PATH: path.join(root, "node_modules"),

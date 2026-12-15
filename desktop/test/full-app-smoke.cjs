@@ -503,6 +503,22 @@ async function run() {
   console.log('PASS: profile crop drafts, saved images, and hover-only GIF avatars');
 
   await click('[data-user-settings-open]');
+  for (const [category, section] of [
+    ['overview', 'account-security-title'],
+    ['friend-code', 'friend-code-block-title'],
+    ['appearance', 'profile-surface-title']
+  ]) {
+    await click(`[data-user-settings-tab="${category}"]`);
+    assert.equal(await evaluate(`document.querySelector('.user-settings-content').scrollTop`), 0);
+    await click(`[data-user-settings-shortcuts] [aria-controls="${section}"]`);
+    assert.ok(await evaluate(`(() => {
+      const target = document.getElementById(${JSON.stringify(section)});
+      const bounds = document.querySelector('.user-settings-content').getBoundingClientRect();
+      const { top, bottom } = target.getBoundingClientRect();
+      return target === document.activeElement && top >= bounds.top && bottom <= bounds.bottom;
+    })()`), `the ${category} shortcut reveals and focuses ${section}`);
+  }
+  console.log('PASS: account, privacy and appearance shortcuts navigate within the selected category');
   await click('[data-user-settings-tab="appearance"]');
   const baseSwatch = '[data-user-settings-surface-color-input="1"]';
   const baseText = '[data-user-settings-surface-color-text="1"]';

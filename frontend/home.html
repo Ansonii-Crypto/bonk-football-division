@@ -18,13 +18,15 @@
         <link rel="stylesheet" href="css/chat-panels.css?v=5" />
         <link rel="stylesheet" href="css/dm-sidebar.css?v=2" />
         <link rel="stylesheet" href="css/group-editor.css?v=6" />
-        <link rel="stylesheet" href="css/user-settings.css?v=11" />
+        <link rel="stylesheet" href="css/user-settings.css?v=12" />
         <link rel="stylesheet" href="css/colour-picker.css?v=2" />
         <link rel="stylesheet" href="css/server-rail.css?v=8" />
         <link rel="stylesheet" href="css/server-chat.css?v=6" />
         <link rel="stylesheet" href="css/dm-settings.css?v=1" />
         <link rel="stylesheet" href="css/actions.css?v=1" />
         <link rel="stylesheet" href="css/mentions.css?v=1" />
+        <link rel="stylesheet" href="css/roles.css?v=1" />
+        <link rel="stylesheet" href="css/chat-access.css?v=1" />
     </head>
     <body class="home-body" data-auth-pending>
         <div class="page home">
@@ -465,6 +467,7 @@
                                     </div>
                                 </div>
                                 <div class="dm-input">
+                                    <p class="chat-access-note" role="status" hidden></p>
                                     <div class="dm-composer-replies" data-chat-reply role="list" aria-label="Replies to send" hidden></div>
                                     <div class="chat-attachment-control" data-chat-attachment-control>
                                         <button class="chat-attachment-toggle" type="button" data-chat-attachment-toggle
@@ -697,17 +700,33 @@
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
                                 </button>
                             </header>
-                            <div class="user-settings-tabs" role="tablist" aria-label="User settings tabs">
-                                <button class="user-settings-tab is-active" type="button" role="tab" id="user-settings-tab-overview" aria-selected="true" aria-controls="user-settings-panel-overview" tabindex="0" data-user-settings-tab="overview">Profile</button>
-                                <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-appearance" aria-selected="false" aria-controls="user-settings-panel-appearance" tabindex="-1" data-user-settings-tab="appearance">Appearance</button>
-                                <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-friend-code" aria-selected="false" aria-controls="user-settings-panel-friend-code" tabindex="-1" data-user-settings-tab="friend-code">Friend code</button>
-                                <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-privacy" aria-selected="false" aria-controls="user-settings-panel-privacy" tabindex="-1" data-user-settings-tab="privacy">Privacy</button>
-                                <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-security" aria-selected="false" aria-controls="user-settings-panel-security" tabindex="-1" data-user-settings-tab="security">Security</button>
+                            <div class="user-settings-navigation">
+                                <div class="user-settings-tabs" role="tablist" aria-label="Settings categories" aria-orientation="vertical">
+                                    <button class="user-settings-tab is-active" type="button" role="tab" id="user-settings-tab-overview" aria-selected="true" aria-controls="user-settings-panel-overview" tabindex="0" data-user-settings-tab="overview">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+                                        Account
+                                        <small>Profile and security</small>
+                                    </button>
+                                    <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-appearance" aria-selected="false" aria-controls="user-settings-panel-appearance" tabindex="-1" data-user-settings-tab="appearance">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 14 9-10a2 2 0 0 1 3 3L11 16M4 16a4 4 0 1 1 5 5c-2 .5-4 0-7-1 1.5-.7 2-2 2-4Z"/></svg>
+                                        Appearance
+                                        <small>Messages and profiles</small>
+                                    </button>
+                                    <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-friend-code" aria-selected="false" aria-controls="user-settings-panel-friend-code" tabindex="-1" data-user-settings-tab="friend-code">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5Z"/><path d="m8.5 11.5 2.5 2.5 4.5-5"/></svg>
+                                        Privacy
+                                        <small>Friend code and visibility</small>
+                                    </button>
+                                </div>
+                                <nav class="user-settings-shortcuts" aria-label="Jump to a section">
+                                    <span aria-hidden="true">Jump to</span>
+                                    <div data-user-settings-shortcuts></div>
+                                </nav>
                             </div>
                             <div class="user-settings-content">
                                 <div class="user-settings-panel is-active" id="user-settings-panel-overview" role="tabpanel" aria-labelledby="user-settings-tab-overview" data-user-settings-panel="overview">
                                     <div class="user-settings-header">
-                                        <h3 class="user-settings-title">Profile</h3>
+                                        <h3 class="user-settings-title" id="user-settings-profile-title" data-settings-section="Profile">Profile</h3>
                                     </div>
                                     <section class="user-settings-media" aria-labelledby="user-settings-media-heading">
                                         <h4 id="user-settings-media-heading" class="user-settings-label">Avatar and banner</h4>
@@ -733,7 +752,7 @@
                                         <p class="user-settings-copy">PNG, JPEG, GIF or WebP. Up to 4 MB per image after cropping.</p>
                                         <p class="user-settings-copy user-settings-media-status" role="status" data-user-media-status></p>
                                     </section>
-                                    <div class="user-settings-row">
+                                    <div class="user-settings-row" id="user-settings-identity" data-settings-section="Name and status">
                                         <label class="user-settings-label" for="user-settings-name">Display name</label>
                                         <input
                                             id="user-settings-name"
@@ -784,11 +803,16 @@
                                     <div class="user-settings-actions">
                                         <button class="user-settings-save" type="button" data-user-settings-save>Save changes</button>
                                     </div>
+                                    <section class="user-settings-section" id="user-settings-panel-security" aria-labelledby="account-security-title">
+                                        <h3 class="user-settings-title" id="account-security-title" data-settings-section="Security">Account security</h3>
+                                        <p class="user-settings-copy">Change your password or sign out of your other sessions.</p>
+                                        <a class="user-settings-link" href="/settings.html">Manage password and sessions</a>
+                                    </section>
                                 </div>
                                 <div class="user-settings-panel" id="user-settings-panel-appearance" role="tabpanel" aria-labelledby="user-settings-tab-appearance" data-user-settings-panel="appearance" hidden>
                                     <div class="user-settings-header">
-                                        <h3 class="user-settings-title">Message appearance</h3>
-                                        <p class="user-settings-copy">Choose a surface for your grouped messages in notes, direct messages, and groups.</p>
+                                        <h3 class="user-settings-title" id="user-settings-messages-title" data-settings-section="Messages">Messages</h3>
+                                        <p class="user-settings-copy">Choose how your messages look in notes, direct messages, groups and servers.</p>
                                     </div>
                                     <div class="user-surface-comparison" data-surface-comparison>
                                         <div class="user-surface-comparison-labels" aria-hidden="true">
@@ -894,7 +918,8 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <section class="mention-settings" data-mention-settings aria-labelledby="mention-highlight-label">
+                                    <section class="mention-settings" data-mention-settings aria-labelledby="user-settings-mentions-title">
+                                        <h3 class="user-settings-title" id="user-settings-mentions-title" data-settings-section="Mentions">Mentions</h3>
                                         <div class="mention-settings-row">
                                             <label id="mention-highlight-label" for="mention-highlight-toggle" class="user-settings-label">Highlight messages that ping me</label>
                                             <input id="mention-highlight-toggle" type="checkbox" role="switch" />
@@ -912,7 +937,7 @@
                                     </section>
                                     <section class="profile-surface-settings" data-profile-surface-settings aria-labelledby="profile-surface-title">
                                         <div class="user-settings-header">
-                                            <h3 class="user-settings-title" id="profile-surface-title">Profile backgrounds</h3>
+                                            <h3 class="user-settings-title" id="profile-surface-title" data-settings-section="Profile backgrounds">Profile backgrounds</h3>
                                             <p class="user-settings-copy">Choose where to apply a pattern. Each area keeps its own colours.</p>
                                         </div>
                                         <div class="profile-surface-workspace">
@@ -954,7 +979,7 @@
                                 </div>
                                 <div class="user-settings-panel" id="user-settings-panel-friend-code" role="tabpanel" aria-labelledby="user-settings-tab-friend-code" data-user-settings-panel="friend-code" hidden>
                                     <div class="user-settings-header">
-                                        <h3 class="user-settings-title">Friend code</h3>
+                                        <h3 class="user-settings-title" id="user-settings-code-title" data-settings-section="Friend code">Friend code</h3>
                                         <p class="user-settings-copy">Anyone you share your code with can add you instantly in Friends → Add friend → Friend code. Share it only with people you trust.</p>
                                     </div>
                                     <section class="friend-code-card" aria-labelledby="friend-code-title">
@@ -981,8 +1006,8 @@
                                         </div>
                                     </section>
                                     <p class="user-settings-copy friend-code-feedback" data-friend-code-feedback role="status"></p>
-                                    <section class="user-settings-row" aria-labelledby="friend-code-block-title">
-                                        <h4 class="user-settings-label" id="friend-code-block-title">Blocked from using your code</h4>
+                                    <section class="user-settings-section" aria-labelledby="friend-code-block-title">
+                                        <h3 class="user-settings-title" id="friend-code-block-title" data-settings-section="Blocked users">Blocked from using your code</h3>
                                         <p class="user-settings-copy">Search people from your conversations, requests and shared spaces, or enter a user ID. This only affects your code. People can still send ordinary friend requests.</p>
                                         <form class="friend-code-row" data-friend-code-block-form>
                                             <div class="friend-code-search">
@@ -996,26 +1021,17 @@
                                         <div class="friend-code-list" data-friend-code-results aria-live="polite"></div>
                                         <div class="friend-code-list" data-friend-code-blocks></div>
                                     </section>
-                                </div>
-                                <div class="user-settings-panel" id="user-settings-panel-privacy" role="tabpanel" aria-labelledby="user-settings-tab-privacy" data-user-settings-panel="privacy" hidden>
-                                    <div class="user-settings-header">
-                                        <h3 class="user-settings-title">Privacy</h3>
-                                    </div>
-                                    <div class="user-settings-info-box">
-                                        <p class="user-settings-label">Profile visibility</p>
-                                        <p class="user-settings-copy">Your handle, display name, and status are shown when people interact with you on Omexi.</p>
-                                    </div>
-                                    <div class="user-settings-info-box">
-                                        <p class="user-settings-label">Notes</p>
-                                        <p class="user-settings-copy">Your private notes are visible only from your account.</p>
-                                    </div>
-                                </div>
-                                <div class="user-settings-panel" id="user-settings-panel-security" role="tabpanel" aria-labelledby="user-settings-tab-security" data-user-settings-panel="security" hidden>
-                                    <div class="user-settings-header">
-                                        <h3 class="user-settings-title">Account security</h3>
-                                        <p class="user-settings-copy">Change your password or sign out of your other sessions.</p>
-                                    </div>
-                                    <a class="user-settings-link" href="/settings.html">Manage password and sessions</a>
+                                    <section class="user-settings-section" id="user-settings-panel-privacy" aria-labelledby="user-settings-visibility-title">
+                                        <h3 class="user-settings-title" id="user-settings-visibility-title" data-settings-section="Visibility">Visibility</h3>
+                                        <div class="user-settings-info-box">
+                                            <p class="user-settings-label">Profile</p>
+                                            <p class="user-settings-copy">People you interact with can see your handle, display name and status.</p>
+                                        </div>
+                                        <div class="user-settings-info-box">
+                                            <p class="user-settings-label">Notes</p>
+                                            <p class="user-settings-copy">Only you can see your private notes.</p>
+                                        </div>
+                                    </section>
                                 </div>
                             </div>
                         </div>
@@ -1578,6 +1594,12 @@
                 </div>
             </dl>
         </template>
+        <template id="manage-roles-button">
+            <button type="button" data-manage-roles aria-haspopup="dialog" title="Manage roles and permissions">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5c0 4.9 3.3 8.1 7.5 10 4.2-1.9 7.5-5.1 7.5-10V6L12 3Z"/><path d="m9 11.8 2.1 2.1 4.1-4.4"/></svg>
+                Roles
+            </button>
+        </template>
         <dialog class="server-dialog server-settings-dialog" id="server-settings-dialog" aria-labelledby="server-settings-title">
             <div class="server-dialog-header">
                 <h2 id="server-settings-title">Server settings</h2>
@@ -1730,11 +1752,12 @@
         <script src="/js/context-menu.js?v=1"></script>
         <script src="/js/group-layout-model.js?v=1"></script>
         <script src="/js/group-card-templates.js?v=1"></script>
-        <script src="/js/chat-formatting.js?v=2"></script>
+        <script src="/js/chat-formatting.js?v=3"></script>
         <script src="/vendor/prism.js?v=1.30.0" data-manual></script>
         <script src="/js/chat-attachments.js?v=9"></script>
-        <script src="/js/mentions.js?v=1"></script>
-        <script src="/js/group-cards.js?v=2"></script>
+        <script src="/js/mentions.js?v=2"></script>
+        <script src="/js/roles.js?v=1"></script>
+        <script src="/js/group-cards.js?v=3"></script>
         <script src="/js/group-memberships.js?v=2"></script>
         <script src="/js/colour-picker.js?v=2"></script>
         <script src="/js/group-chat-background.js?v=4"></script>
@@ -1744,12 +1767,12 @@
         <script src="/js/friend-code.js?v=2"></script>
         <script src="/js/group-editor.js?v=4"></script>
         <script src="/js/profile-crop.js?v=3"></script>
-        <script src="/js/user-settings.js?v=9"></script>
+        <script src="/js/user-settings.js?v=10"></script>
         <script src="/js/chat-avatar.js?v=3"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
-        <script src="/js/api.js?v=15" defer></script>
-        <script src="/js/server-overview.js?v=1" defer></script>
-        <script src="/js/server-rail.js?v=10" defer></script>
+        <script src="/js/api.js?v=16" defer></script>
+        <script src="/js/server-overview.js?v=2" defer></script>
+        <script src="/js/server-rail.js?v=11" defer></script>
         <script src="../js/main.js?v=11" defer></script>
         <script>
     const setHomeCount = (name, count) => {
@@ -1969,7 +1992,8 @@
         const closeChatFormatting = window.omexiChatFormatting.mount(dmInput, dmInputField);
         const chatAttachments = window.omexiChatAttachments.mount(dmInput, dmInputField);
         const mentions = window.omexiMentions.mount({
-            api, thread: chatThread, composer: dmInputField, channel: () => currentChannelId
+            api, thread: chatThread, composer: dmInputField, channel: () => currentChannelId,
+            canPing: () => canChat("ping")
         });
         const userActionsRoot = document.querySelector(".dm-user-actions");
         const dmAccountControlsHost = userActionsRoot.parentElement;
@@ -2088,6 +2112,11 @@
         const groupSettingsHeroName = groupSettingsHero?.querySelector(".group-settings-hero-name");
         const groupSettingsClose = groupSettingsModal ? groupSettingsModal.querySelector("[data-group-settings-close]") : null;
         const groupSettingsTabs = groupSettingsModal ? groupSettingsModal.querySelectorAll("[data-group-settings-tab]") : [];
+        const groupRoles = document.getElementById("manage-roles-button").content.firstElementChild.cloneNode(true);
+        groupSettingsModal.querySelector(".group-settings-heading h2").after(groupRoles);
+        groupRoles.addEventListener("click", () => {
+            if (activeGroup?.is_owner) window.omexiRoles.open({ scope: "groups", id: activeGroup.id, name: activeGroup.name }, groupRoles);
+        });
         const groupSettingsPanels = groupSettingsModal ? groupSettingsModal.querySelectorAll("[data-group-settings-panel]") : [];
         const groupMediaTriggers = document.querySelectorAll("[data-group-media-open]");
         const groupPreviewBanner = document.querySelector("[data-group-preview-banner]");
@@ -2310,6 +2339,33 @@
         let activeDmContact = null;
         let currentFocus = "";
         let currentChannelId = null;
+        let chatPermissions = null;
+        let permissionRevision = 0;
+        const canChat = (key) => !currentChannelId || !chatPermissions ||
+            Boolean(chatPermissions.read_messages && chatPermissions[key]);
+        const accessNote = dmInput.querySelector(".chat-access-note");
+        function setChatPermissions(next) {
+            const previous = chatPermissions;
+            chatPermissions = next || null;
+            const read = canChat("read_messages");
+            const write = canChat("send_messages");
+            dmInput.toggleAttribute("data-no-code", !canChat("attach_code"));
+            accessNote.hidden = write || !read;
+            accessNote.textContent = write || !read ? "" : "Read only · Your roles don’t allow sending messages here.";
+            dmInput.toggleAttribute("data-read-only", !write);
+            dmInput.toggleAttribute("data-no-access", !read);
+            if (next && JSON.stringify(previous) !== JSON.stringify(next)) {
+                closeMessageActions();
+                mentions.close();
+                if (!canChat("reply") || !write) clearComposerReplies();
+                if (!canChat("edit_own")) messageEditor = null;
+                if (!read) {
+                    currentMessages = [];
+                    channelHasBeginning = false;
+                    unsubscribeFromChannel();
+                }
+            }
+        }
         let currentMockKey = "";
         let currentMessages = [];
         let notesMessages = [];
@@ -2908,8 +2964,13 @@
             }
         };
 
+        let sharedGroupId = null;
         const showGroupInvite = (group) => {
-            if (!group) return;
+            if (!group || group.permissions?.invite === false) return;
+            const dialog = document.getElementById("server-invite-dialog");
+            if (dialog.open) return;
+            sharedGroupId = group.id;
+            dialog.addEventListener("close", () => { sharedGroupId = null; }, { once: true });
             window.omexiInvites.share(group.name, () => group.invite_code || getGroupById(group.id)?.invite_code);
         };
 
@@ -4152,7 +4213,7 @@
             });
         };
 
-        const setUserSettingsTab = (value) => {
+        const setUserSettingsTab = (value, target = null) => {
             if (!value) {
                 return;
             }
@@ -4166,6 +4227,7 @@
                 const isActive = panel.getAttribute("data-user-settings-panel") === value;
                 panel.classList.toggle("is-active", isActive);
                 panel.hidden = !isActive;
+                if (isActive) window.omexiUserSettings.showCategory(panel, target);
             });
             friendCode.setVisible(value === "friend-code");
         };
@@ -4781,6 +4843,7 @@
             }
             const nextName = userSettingsNameInput.value.trim();
             if (!nextName || nextName.length > 48) {
+                setUserSettingsTab("overview", userSettingsNameInput);
                 showToast("Display name must be 1-48 characters.", "error");
                 return;
             }
@@ -4795,11 +4858,13 @@
                 return;
             }
             if (!DISCRIMINATOR_PATTERN.test(nextDiscriminator)) {
+                setUserSettingsTab("overview", userSettingsDiscriminatorInput);
                 showToast("Discriminator must use exactly 4 digits.", "error");
                 return;
             }
             const nextStatus = userSettingsStatusInput.value.trim();
             if (nextStatus.length > 112) {
+                setUserSettingsTab("overview", userSettingsStatusInput);
                 showToast("Status must be 112 characters or less.", "error");
                 return;
             }
@@ -4820,12 +4885,12 @@
             const profileSurfaceChanges = profileBackgroundEditor.getUpdates();
             const highlight = mentions.getChanges();
             if (!highlight) {
-                setUserSettingsTab("appearance");
+                setUserSettingsTab("appearance", userSettingsModal.querySelector("[data-mention-hex]"));
                 showToast("Enter a valid mention highlight colour.", "error");
                 return;
             }
             if (!profileSurfaceChanges) {
-                setUserSettingsTab("appearance");
+                setUserSettingsTab("appearance", document.getElementById("profile-surface-title"));
                 showToast("Check the profile background colour and angle before saving.", "error");
                 return;
             }
@@ -7766,9 +7831,11 @@
 
         const syncGroupSettingsAccess = () => {
             if (groupsSettingsButton) groupsSettingsButton.hidden = activeGroup?.is_owner !== true;
+            if (groupsInviteButton) groupsInviteButton.hidden = activeGroup?.permissions?.invite === false;
         };
 
         const openGroups = async () => {
+            setChatPermissions(null);
             resetDmInput();
             closeFriends();
             unsubscribeFromChannel();
@@ -7795,6 +7862,7 @@
         };
 
         const closeGroups = () => {
+            setChatPermissions(null);
             closeGroupMemberProfile();
             groupMemberMediaRequests.clear();
             dmSettings.clear();
@@ -7820,6 +7888,7 @@
             const channelId = group.channel_id || null;
             currentChannelId = channelId;
             currentMessages = snapshot?.messages.filter((message) => !deletedChannelMessages.has(message.id)) || [];
+            setChatPermissions(group.permissions);
             currentMockKey = "";
             syncGroupChatIdentity(group);
             setStoredGroupActive(group.id);
@@ -7837,7 +7906,7 @@
                 chatThread.scrollTo({ top: snapshot.scrollTop, behavior: "instant" });
             }
             const roster = loadGroupMembers(group.id);
-            if (channelId && snapshot) {
+            if (channelId && snapshot && canChat("read_messages")) {
                 subscribeToChannel(channelId);
                 if (socket?.readyState !== 1) await refreshSocketChannel(socket, channelId);
             } else if (channelId) {
@@ -7848,6 +7917,7 @@
         };
 
         const showGroupsList = () => {
+            setChatPermissions(null);
             clearComposerReplies();
             chatAttachments.reset();
             activeGroup = null;
@@ -7941,12 +8011,13 @@
         };
 
         const findMessageIndex = (uid) => currentMessages.findIndex((message) => getMessageUid(message) === uid);
-        const canDeleteMessage = (message) => {
+        const ownsMessage = (message) => {
             if (!message) return false;
             if (Number.isInteger(message.mockIndex)) return message.mockIsSelf === true;
             return message.noteId != null || isCurrentUserId(message.user_id);
         };
-        const canManageMessage = (message) => Number.isInteger(message?.mockIndex) || canDeleteMessage(message);
+        const canDeleteMessage = (message) => ownsMessage(message) && canChat("delete_own");
+        const canManageMessage = (message) => Number.isInteger(message?.mockIndex) || (ownsMessage(message) && canChat("edit_own"));
         const messageStorageId = (message) => message.noteId ?? message.id;
         const replyExcerpt = (body) => String(body || "").replace(/\s+/g, " ").trim().slice(0, 160);
         const replyAuthor = (message) => message.display_name || message.username || "User";
@@ -7991,6 +8062,7 @@
         });
 
         const startReply = (message) => {
+            if (!canChat("send_messages") || !canChat("reply")) return;
             const id = message.localId ?? messageStorageId(message);
             if (id == null) return;
             const uid = getMessageUid(message);
@@ -8450,7 +8522,12 @@
                         <button class="server-dialog-action" type="button" data-server-channel-action="members">View members</button>
                     </div>
                 </section>` : "";
-            const markup = `<div class="dm-thread-content">${welcome}${messagesMarkup}</div>`;
+            const markup = canChat("read_messages")
+                ? `<div class="dm-thread-content">${welcome}${messagesMarkup}</div>`
+                : `<div class="dm-thread-content"><section class="chat-access-empty" role="status">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
+                    <h3>Chat is restricted</h3><p>Your roles don’t allow reading messages here.</p>
+                </section></div>`;
             const peerAvatars = groups.map((group) => group.avatar);
 
             dmThreads.forEach((container) => {
@@ -8509,7 +8586,7 @@
             closeMessageActions();
             const button = wrapper.querySelector(".dm-message-actions");
             const actions = {
-                reply: () => startReply(message),
+                reply: canChat("send_messages") && canChat("reply") && (() => startReply(message)),
                 "copy-text": () => copyMenuValue([message.body, message.code_block?.text].filter(Boolean).join("\n\n"))
             };
             if (Number.isSafeInteger(messageStorageId(message))) actions["copy-id"] = () => copyMenuValue(messageStorageId(message));
@@ -8517,10 +8594,8 @@
                 actions["copy-author-id"] = () => copyMenuValue(message.user_id);
             }
             if (!messageEditor && canManageMessage(message)) actions.edit = () => startEditingMessage(uid);
-            if (canDeleteMessage(message)) {
-                if (context) actions.personalise = () => openUserSettingsModal({ currentTarget: button }, "appearance");
-                actions.delete = () => deleteMessageByUid(uid);
-            }
+            if (context && ownsMessage(message)) actions.personalise = () => openUserSettingsModal({ currentTarget: button }, "appearance");
+            if (canDeleteMessage(message)) actions.delete = () => deleteMessageByUid(uid);
             activeMessageAction = wrapper;
             messageContextOpen = context;
             wrapper.classList.add("is-open");
@@ -8544,14 +8619,14 @@
             const opener = trigger.closest(".dm-message-avatar")?.closest(".dm-message-group")?.querySelector(".dm-name-trigger") || trigger;
             const username = identity.username || identity.public_username;
             const id = identity.userId || identity.user_id || identity.id;
-            const canMention = currentChannelId && id && dmInputField.getClientRects().length &&
+            const canMention = currentChannelId && id && canChat("send_messages") && dmInputField.getClientRects().length &&
                 trigger.closest(".dm-thread, .groups-member");
             messageMenu.open({
                 label: "User actions", anchor, trigger: opener,
                 actions: {
                     "view-profile": () => openProfileModal(identity, opener),
                     "direct-message": canMessagePerson(identity) && (() => messagePerson(identity)),
-                    mention: canMention && (() => mentions.insert(id, false)),
+                    mention: canMention && canChat("ping") && (() => mentions.insert(id, false)),
                     "silent-mention": canMention && (() => mentions.insert(id, true)),
                     "copy-handle": username && (() => copyMenuValue(formatHandle(username, identity.discriminator))),
                     "copy-user-id": id && (() => copyMenuValue(id))
@@ -8562,7 +8637,7 @@
         const openHistoryActions = (thread) => {
             const actions = {
                 "jump-latest": () => scrollThreadToBottom(thread),
-                "write-message": () => dmInputField.focus({ preventScroll: true }),
+                "write-message": canChat("send_messages") && (() => dmInputField.focus({ preventScroll: true })),
                 personalise: () => openUserSettingsModal({ currentTarget: thread }, "appearance")
             };
             if (activeServerChannel) {
@@ -8570,7 +8645,7 @@
                 if (invite) actions.invite = () => invite.click();
                 actions["copy-channel-id"] = () => copyMenuValue(activeServerChannel.id);
             } else if (currentFocus === GROUPS_KEY && activeGroup) {
-                actions.invite = () => showGroupInvite(activeGroup);
+                if (activeGroup.permissions?.invite !== false) actions.invite = () => showGroupInvite(activeGroup);
                 actions["copy-group-id"] = () => copyMenuValue(activeGroup.id);
                 if (activeGroup.is_owner) actions["group-settings"] = openGroupSettingsModal;
             } else if (activeDmContact) {
@@ -8870,6 +8945,7 @@
         let channelLoadRevision = 0;
         const loadChannelMessages = async (channelId) => {
             const revision = ++channelLoadRevision;
+            const before = permissionRevision;
             if (!api) {
                 currentMessages = [];
                 return;
@@ -8877,10 +8953,12 @@
             try {
                 const result = await api.getChannelMessages(channelId);
                 if (currentChannelId !== channelId || channelLoadRevision !== revision) return;
+                if (before === permissionRevision) setChatPermissions(result.permissions);
                 channelHasBeginning = result?.has_older === false;
                 currentMessages = (result?.messages || []).filter((message) => !deletedChannelMessages.has(message.id));
             } catch (error) {
                 if (currentChannelId !== channelId || channelLoadRevision !== revision) return;
+                if (error.status === 403) setChatPermissions(error.data?.permissions || {});
                 currentMessages = [];
             }
             renderMessages(currentMessages);
@@ -8939,11 +9017,17 @@
                 return;
             }
             const refreshVersion = ++channelRefreshVersion;
+            const before = permissionRevision;
             const previousMessages = new Set(currentMessages);
             try {
                 const result = await api.getChannelMessages(channelId);
                 if (socketStopped || socket !== connectedSocket || currentChannelId !== channelId || refreshVersion !== channelRefreshVersion) {
                     return;
+                }
+                if (result.permissions && before === permissionRevision) {
+                    const wasReadable = canChat("read_messages");
+                    setChatPermissions(result.permissions);
+                    if (!wasReadable && canChat("read_messages")) subscribeToChannel(channelId);
                 }
                 channelHasBeginning = result?.has_older === false;
                 // Keep messages received while the history request was in flight.
@@ -8958,6 +9042,10 @@
                 receivedMessages.forEach(addMessage);
                 renderMessages(currentMessages, { scrollOnlyAtBottom: true });
             } catch (error) {
+                if (error.status === 403 && socket === connectedSocket && currentChannelId === channelId && refreshVersion === channelRefreshVersion) {
+                    setChatPermissions(error.data?.permissions || {});
+                    renderMessages([]);
+                }
                 // Keep the visible history if resync fails during a network change.
             }
         };
@@ -9012,7 +9100,7 @@
                 }
                 if (payload?.type === "message" && payload.message) {
                     const message = payload.message;
-                    if (message.channel_id === currentChannelId && addMessage(message)) {
+                    if (message.channel_id === currentChannelId && canChat("read_messages") && addMessage(message)) {
                         renderMessages(currentMessages);
                     }
                 } else if (payload?.type === "subscribed" && payload.channelId === currentChannelId) {
@@ -9034,6 +9122,8 @@
                     const name = payload.type === "server_channels_changed"
                         ? "omexi:server-channels-changed" : "omexi:server-overview-changed";
                     window.dispatchEvent(new CustomEvent(name, { detail: payload }));
+                } else if (payload?.type === "roles_changed") {
+                    window.dispatchEvent(new CustomEvent("omexi:roles-changed", { detail: payload }));
                 } else if (payload?.type === "server_membership_changed") {
                     window.dispatchEvent(new CustomEvent("omexi:server-membership-changed", {
                         detail: { serverId: payload.serverId }
@@ -9080,6 +9170,7 @@
         });
 
         const subscribeToChannel = (channelId) => {
+            if (channelId === currentChannelId && !canChat("read_messages")) return;
             pendingChannelId = channelId;
             if (!socket || socket.readyState !== 1) {
                 return;
@@ -9103,6 +9194,7 @@
         };
 
         const showEmptyDmState = () => {
+            setChatPermissions(null);
             unsubscribeFromChannel();
             dmSettings.clear();
             currentFocus = "";
@@ -9310,10 +9402,14 @@
         };
 
         const sendMessage = async () => {
-            if (!dmInputField || !currentFocus) {
+            if (!dmInputField || !currentFocus || !canChat("send_messages")) {
                 return;
             }
             const { text, codeBlock, sameAttachment, sameText } = chatAttachments.submission();
+            if (codeBlock && !canChat("attach_code")) {
+                showToast("Your roles changed. Remove the code block to send this message.", "error");
+                return;
+            }
             if (!text && !codeBlock) {
                 return;
             }
@@ -9458,6 +9554,41 @@
 
         let activeServerChannel = null;
         let groupChatBeforeServer = null;
+        window.addEventListener("omexi:socket-open", () => {
+            // Recheck cached invite access after a disconnect.
+            if (groupMembershipsAvailable) void loadGroups({ refresh: true });
+        });
+        window.addEventListener("omexi:roles-changed", ({ detail: { scope, id, permissions } }) => {
+            if (scope === "groups") {
+                const group = getGroupById(id);
+                if (groupChatBeforeServer?.groupId === id && !permissions.read_messages) groupChatBeforeServer = null;
+                if (sharedGroupId === id && !permissions.invite) document.getElementById("server-invite-dialog").close();
+                if (group && JSON.stringify(group.permissions) !== JSON.stringify(permissions)) {
+                    const needsInvite = permissions.invite && !group.invite_code;
+                    group.permissions = permissions;
+                    if (!permissions.invite) group.invite_code = null;
+                    renderGroups(groupsList);
+                    cacheGroupMembershipChange();
+                    if (needsInvite) void loadGroups({ refresh: true });
+                }
+                if (activeGroup?.id !== id) return;
+                activeGroup.permissions = permissions;
+                if (!permissions.invite) activeGroup.invite_code = null;
+                syncGroupSettingsAccess();
+                if (currentFocus !== GROUPS_KEY || !currentChannelId) return;
+            } else if (scope !== "servers" || activeServerChannel?.serverId !== id) return;
+
+            if (JSON.stringify(chatPermissions) === JSON.stringify(permissions)) return;
+            permissionRevision++;
+            const wasReadable = canChat("read_messages");
+            setChatPermissions(permissions);
+            if (wasReadable !== permissions.read_messages) {
+                channelLoadRevision++;
+                channelRefreshVersion++;
+                if (permissions.read_messages) subscribeToChannel(currentChannelId);
+            }
+            renderMessages(currentMessages, { preserveScroll: true });
+        });
         let restoreDmOnReturn = false;
 
         window.addEventListener("omexi:view-changing", ({ detail }) => {
@@ -9474,6 +9605,7 @@
         });
 
         const resetChannelConversation = () => {
+            setChatPermissions(null);
             resetDmInput();
             closeMessageActions();
             unsubscribeFromChannel();
@@ -9511,6 +9643,7 @@
             resetChannelConversation();
             activeServerChannel = channel;
             currentChannelId = channelId;
+            setChatPermissions(channel.permissions);
             currentFocus = `server-channel:${channelId}`;
             serverChatHost.append(chatThread, dmInput);
             serverChatHost.hidden = false;

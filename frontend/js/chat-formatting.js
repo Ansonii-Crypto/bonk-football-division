@@ -167,7 +167,27 @@
         return close;
     }
 
-    const api = Object.freeze({ formatSelection, render, mount });
+    // The server checks the same plain-text spans that the client turns into
+    // mention buttons. Code and backticks across separate captions stay literal.
+    function containsPing(body, block) {
+        if (!body.includes("<@")) return false;
+        let found = false;
+        const scan = (text) => render(text, () => "", (plain) => {
+            if (/<@[1-9]\d{0,15}>/.test(plain)) found = true;
+            return "";
+        });
+        if (block?.caption_lengths) {
+            let offset = 0;
+            for (const length of block.caption_lengths) {
+                if (!length) continue;
+                scan(body.slice(offset, offset + length));
+                offset += length + 1;
+            }
+        } else scan(body);
+        return found;
+    }
+
+    const api = Object.freeze({ formatSelection, render, mount, containsPing });
     if (typeof module === "object" && module.exports) module.exports = api;
     else window.omexiChatFormatting = api;
 })();

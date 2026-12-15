@@ -14,6 +14,9 @@ const { sendOtp, sendUsername, isSmtpConfigured } = require("./mailer");
 const { loginLimiter, registerLimiter, resetLimiter } = require("./rateLimit");
 const { requireAuth, requirePageAuth, requireRecentAuth } = require("./auth");
 const { initServers, mountServerRoutes } = require("./servers");
+const { initRoles, mountRoleRoutes, permissionsFor, permissionsForChannel,
+    effectivePermissions, roleGrantsSql, channelPermissionSql } = require("./roles");
+const { containsPing } = require("../../frontend/js/chat-formatting");
 const { mountFriendCodeRoutes } = require("./friendCodes");
 const { allocateInviteCode, normalizeGroupInvite } = require("./inviteCodes");
 const { mountMentionRoutes, resolveMentions } = require("./mentions");
@@ -434,26 +437,14 @@ const ensureGroupInviteCode = (groupId) => withWriteTransaction(async (write, re
     return inviteCode;
 });
 
-const channelMembershipSql = `
-    SELECT channel.type FROM channels AS channel WHERE channel.id = ?1 AND (
-        (channel.type = 'dm' AND EXISTS (
-            SELECT 1 FROM dm_participants WHERE channel_id = channel.id AND user_id = ?2
-        )) OR (channel.type = 'group' AND EXISTS (
-            SELECT 1 FROM group_members WHERE group_id = channel.group_id AND user_id = ?2
-        )) OR (channel.type = 'server' AND EXISTS (
-            SELECT 1 FROM server_channels
-            JOIN server_members ON server_members.server_id = server_channels.server_id
-            WHERE server_channels.id = channel.server_channel_id AND server_members.user_id = ?2
-        ))
-    )
-`;
-const getChannelMembership = (userId, channelId) => get(channelMembershipSql, [channelId, userId]);
-const isChannelMember = async (userId, channelId) => Boolean(await getChannelMembership(userId, channelId));
-mountMentionRoutes(app, isChannelMember);
+const canReadChannel = async (userId, channelId) => (await permissionsForChannel(channelId, userId)).read_messages;
+mountMentionRoutes(app, canReadChannel);
+mountRoleRoutes(app, notifyRolesChanged);
 
 const channelRooms = new Map();
 const activeSocketUsers = new Map();
-let serverMembershipRevision = 0;
+let membershipRevision = 0;
+let pendingRoleChanges = Promise.resolve();
 
 const markUserConnected = (userId) => {
     const key = String(userId || "");
@@ -501,7 +492,7 @@ const removeFromRoom = (channelId, ws) => {
 };
 
 function notifyServerRemoval({ serverId, userIds, channelIds }) {
-    serverMembershipRevision += 1;
+    membershipRevision += 1;
     const affected = new Set(userIds);
     const revokedRooms = new Set(channelIds.map(String));
     const notice = JSON.stringify({ type: "server_membership_changed", serverId });
@@ -521,7 +512,7 @@ function onlineUserIds() {
 async function notifyServerChange(event, deletedRoomId) {
     if (deletedRoomId) {
         // Recheck any pending subscription and release every socket in the deleted chat.
-        serverMembershipRevision += 1;
+        membershipRevision += 1;
         for (const client of channelRooms.get(String(deletedRoomId)) || []) removeFromRoom(deletedRoomId, client);
     }
     if (!activeSocketUsers.size) return;
@@ -536,7 +527,45 @@ async function notifyServerChange(event, deletedRoomId) {
     }
 }
 
-const broadcastToRoom = (channelId, payload) => {
+// Only send the recipient's effective permissions. Revoke read subscriptions
+// before delivering any messages queued while the permission query ran.
+async function updateRoleSubscribers({ scope, id, userId }) {
+    const group = scope === "groups";
+    const parent = group ? "group_id" : "server_id";
+    const members = group ? "group_members" : "server_members";
+    const [rows, rooms] = await Promise.all([
+        all(`SELECT m.user_id, p.owner_user_id, ${roleGrantsSql(scope, "p.id", "m.user_id")} AS grants
+             FROM ${members} m JOIN ${scope} p ON p.id = m.${parent}
+             WHERE p.id = ? AND m.user_id IN (SELECT value FROM json_each(?))`,
+            [id, JSON.stringify(userId ? [userId] : onlineUserIds())]),
+        all(group ? "SELECT id FROM channels WHERE group_id = ?"
+            : "SELECT id FROM channels WHERE server_channel_id IN (SELECT id FROM server_channels WHERE server_id = ?)", [id])
+    ]);
+    const affected = new Map(rows.map((row) => [row.user_id,
+        effectivePermissions(scope, row.user_id === row.owner_user_id, row.grants)]));
+    for (const client of wss.clients) {
+        const permissions = affected.get(client.userId);
+        if (!permissions || client.readyState !== 1) continue;
+        if (!permissions.read_messages) {
+            for (const room of rooms) removeFromRoom(room.id, client);
+        }
+        client.send(JSON.stringify({ type: "roles_changed", scope, id, permissions }));
+    }
+}
+
+function notifyRolesChanged(change) {
+    membershipRevision++;
+    if (!activeSocketUsers.size) return;
+    pendingRoleChanges = pendingRoleChanges.then(() => updateRoleSubscribers(change)).catch((error) => {
+        // Reconnect through the normal permission checks if a refresh fails.
+        console.error("Could not refresh role subscriptions", error);
+        for (const client of wss.clients) client.terminate();
+    });
+    return pendingRoleChanges;
+}
+
+const broadcastToRoom = async (channelId, payload) => {
+    await pendingRoleChanges;
     const room = channelRooms.get(String(channelId));
     if (!room) {
         return;
@@ -941,7 +970,7 @@ app.get("/api/groups", requireAuth, async (req, res) => {
         `SELECT g.id, g.name, g.invite_code, g.description, g.created_at, g.owner_user_id, g.banner_url, g.icon_url,
                 g.layout_json, g.gradient_mode, g.gradient_start, g.gradient_end, g.chat_background,
                 c.id AS channel_id,
-                COUNT(m.user_id) AS member_count
+                COUNT(m.user_id) AS member_count, ${roleGrantsSql("groups", "g.id", "gm.user_id")} AS grants
          FROM groups g
          JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = ?
          LEFT JOIN group_members m ON m.group_id = g.id
@@ -952,8 +981,9 @@ app.get("/api/groups", requireAuth, async (req, res) => {
     );
     const groups = [];
     for (const row of rows) {
-        let inviteCode = row.invite_code;
-        if (!inviteCode) {
+        const permissions = effectivePermissions("groups", row.owner_user_id === req.user.id, row.grants);
+        let inviteCode = permissions.invite ? row.invite_code : null;
+        if (permissions.invite && !inviteCode) {
             inviteCode = await ensureGroupInviteCode(row.id);
         }
         let channelId = row.channel_id;
@@ -968,6 +998,7 @@ app.get("/api/groups", requireAuth, async (req, res) => {
             id: row.id,
             name: row.name,
             invite_code: inviteCode,
+            permissions,
             description: row.description || "",
             created_at: row.created_at,
             is_owner: row.owner_user_id === req.user.id,
@@ -1008,6 +1039,7 @@ app.post("/api/groups", requireAuth, async (req, res) => {
             id: created.groupId,
             name,
             invite_code: created.inviteCode,
+            permissions: effectivePermissions("groups", true),
             description: "",
             created_at: createdAt,
             is_owner: true,
@@ -1078,11 +1110,13 @@ app.post("/api/groups/join", requireAuth, async (req, res) => {
         channel = { id: channelResult.lastID };
     }
 
+    const permissions = await permissionsFor("groups", group.id, req.user.id);
     return res.json({
         group: {
             id: group.id,
             name: group.name,
-            invite_code: group.invite_code,
+            permissions,
+            invite_code: permissions.invite ? group.invite_code : null,
             description: group.description || "",
             created_at: group.created_at,
             is_owner: group.owner_user_id === req.user.id,
@@ -1525,8 +1559,9 @@ app.get("/api/channels/:id/messages", requireAuth, async (req, res) => {
     if (!Number.isFinite(channelId)) {
         return res.status(400).json({ error: "Invalid channel" });
     }
-    if (!(await isChannelMember(req.user.id, channelId))) {
-        return res.status(403).json({ error: "Forbidden" });
+    const permissions = await permissionsForChannel(channelId, req.user.id);
+    if (!permissions.read_messages) {
+        return res.status(403).json({ error: "You don't have permission to read this conversation.", permissions });
     }
 
     const limitParam = Number(req.query?.limit || 50);
@@ -1559,6 +1594,7 @@ app.get("/api/channels/:id/messages", requireAuth, async (req, res) => {
     const entries = await serializeChatEntries(messages.reverse(), (ids) => loadChannelReplyTargets(channelId, ids));
     await resolveMentions(channelId, entries);
     return res.json({
+        permissions,
         has_older: hasOlder,
         messages: entries.map(({ avatar_revision, avatar_type, avatar_crop_json, ...message }) => ({
             ...message,
@@ -1573,15 +1609,22 @@ app.get("/api/channels/:id/messages", requireAuth, async (req, res) => {
     });
 });
 
+const missingPermission = (permissions, required) => {
+    const key = required.find((key) => !permissions[key]);
+    if (!key) return null;
+    const actions = {
+        read_messages: "read this conversation", send_messages: "send messages", reply: "reply to messages",
+        attach_code: "attach code blocks", edit_own: "edit your messages", delete_own: "delete your messages"
+    };
+    if (key === "ping") return "Your roles allow silent mentions only. Use <!@userID> instead.";
+    return `You don't have permission to ${actions[key]} here.`;
+};
+
 app.post("/api/channels/:id/messages", requireAuth, async (req, res) => {
     const channelId = Number(req.params.id);
     if (!Number.isFinite(channelId)) {
         return res.status(400).json({ error: "Invalid channel" });
     }
-    if (!(await isChannelMember(req.user.id, channelId))) {
-        return res.status(403).json({ error: "Forbidden" });
-    }
-
     const rawBody = req.body?.body ?? "";
     if (typeof rawBody !== "string") {
         return res.status(400).json({ error: "Invalid message" });
@@ -1604,16 +1647,21 @@ app.post("/api/channels/:id/messages", requireAuth, async (req, res) => {
     const storedCodeBlock = codeBlock ? JSON.stringify(codeBlock) : null;
     const replyTargets = JSON.stringify(replyIds);
     const storedReplyIds = replyIds.length > 1 ? replyTargets : null;
+    const required = ["read_messages", "send_messages"];
+    if (replyIds.length) required.push("reply");
+    if (codeBlock) required.push("attach_code");
+    if (containsPing(body, codeBlock)) required.push("ping");
     const result = await run(
         `INSERT INTO messages (channel_id, user_id, body, created_at, reply_to_id, reply_to_ids, code_block)
          SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
-         WHERE EXISTS (${channelMembershipSql})
+         WHERE ${channelPermissionSql(required)}
            AND (SELECT COUNT(*) FROM messages WHERE channel_id = ?1 AND id IN (SELECT value FROM json_each(?8))) = ?9`,
         [channelId, req.user.id, body, createdAt, replyIds[0] ?? null, storedReplyIds, storedCodeBlock,
             replyTargets, replyIds.length]
     );
     if (!result.changes) {
-        if (!(await isChannelMember(req.user.id, channelId))) return res.status(403).json({ error: "Forbidden" });
+        const error = missingPermission(await permissionsForChannel(channelId, req.user.id), required);
+        if (error) return res.status(403).json({ error });
         return res.status(404).json({ error: "The original message is unavailable." });
     }
 
@@ -1643,7 +1691,7 @@ app.post("/api/channels/:id/messages", requireAuth, async (req, res) => {
         UPDATE dm_participants SET sidebar_state = 'open'
         WHERE channel_id = ? AND user_id != ? AND sidebar_state IS NULL
         RETURNING user_id`, [channelId, req.user.id]);
-    broadcastToRoom(channelId, { type: "message", message });
+    await broadcastToRoom(channelId, { type: "message", message });
     for (const participant of opened) broadcastToUser(participant.user_id, { type: "dm_list_changed" });
     return res.json({ message });
 });
@@ -1654,9 +1702,9 @@ app.patch("/api/channels/:id/messages/:messageId", requireAuth, async (req, res)
     if (!Number.isSafeInteger(channelId) || channelId <= 0 || !Number.isSafeInteger(messageId) || messageId <= 0) {
         return res.status(400).json({ error: "Invalid channel or message" });
     }
-    if (!(await isChannelMember(req.user.id, channelId))) {
-        return res.status(403).json({ error: "Forbidden" });
-    }
+    const required = ["read_messages", "edit_own"];
+    const error = missingPermission(await permissionsForChannel(channelId, req.user.id), required);
+    if (error) return res.status(403).json({ error });
     if (typeof req.body?.body !== "string") {
         return res.status(400).json({ error: "Invalid message" });
     }
@@ -1671,23 +1719,25 @@ app.patch("/api/channels/:id/messages/:messageId", requireAuth, async (req, res)
     const attachment = editCodeBlockCaptions(saved.code_block, saved.body, body, req.body.caption_lengths);
     if (!attachment) return res.status(400).json({ error: "Invalid code block caption layout" });
     if (!body && !attachment.codeBlock) return res.status(400).json({ error: "Message cannot be empty" });
+    if (containsPing(body, attachment.codeBlock)) required.push("ping");
 
     const updated = await get(
         `UPDATE messages SET body = ?3, code_block = ?4, updated_at = MAX(?5, COALESCE(updated_at, 0) + 1)
          WHERE id = ?6 AND channel_id = ?1 AND user_id = ?2 AND updated_at IS ?7
-           AND EXISTS (${channelMembershipSql})
+           AND ${channelPermissionSql(required)}
          RETURNING updated_at`,
         [channelId, req.user.id, body, attachment.storedCodeBlock, Date.now(), messageId, saved.updated_at]
     );
     if (!updated) {
-        if (!(await isChannelMember(req.user.id, channelId))) return res.status(403).json({ error: "Forbidden" });
+        const error = missingPermission(await permissionsForChannel(channelId, req.user.id), required);
+        if (error) return res.status(403).json({ error });
         return res.status(409).json({ error: "This message changed while you were editing it." });
     }
 
     const message = { id: messageId, channel_id: channelId, body, code_block: attachment.codeBlock, updated_at: updated.updated_at };
     if (saved.body?.includes("@")) message.mentions = [];
     await resolveMentions(channelId, [message]);
-    broadcastToRoom(channelId, { type: "message_edited", message });
+    await broadcastToRoom(channelId, { type: "message_edited", message });
     return res.json({ message });
 });
 
@@ -1697,19 +1747,18 @@ app.delete("/api/channels/:id/messages/:messageId", requireAuth, async (req, res
     if (!Number.isSafeInteger(channelId) || channelId <= 0 || !Number.isSafeInteger(messageId) || messageId <= 0) {
         return res.status(400).json({ error: "Invalid channel or message" });
     }
-    if (!(await isChannelMember(req.user.id, channelId))) {
-        return res.status(403).json({ error: "Forbidden" });
-    }
+    const required = ["read_messages", "delete_own"];
     const { changes } = await run(
         `DELETE FROM messages WHERE id = ?3 AND channel_id = ?1 AND user_id = ?2
-           AND EXISTS (${channelMembershipSql})`,
+           AND ${channelPermissionSql(required)}`,
         [channelId, req.user.id, messageId]
     );
     if (!changes) {
-        if (!(await isChannelMember(req.user.id, channelId))) return res.status(403).json({ error: "Forbidden" });
+        const error = missingPermission(await permissionsForChannel(channelId, req.user.id), required);
+        if (error) return res.status(403).json({ error });
         return res.status(404).json({ error: "Message not found" });
     }
-    broadcastToRoom(channelId, { type: "message_deleted", channelId, messageId });
+    await broadcastToRoom(channelId, { type: "message_deleted", channelId, messageId });
     return res.json({ ok: true });
 });
 
@@ -1961,7 +2010,7 @@ async function getPeerProfileAccess(viewerId, userId, channelId) {
         [viewerId, userId]
     );
     if (connected) return {};
-    if (!Number.isSafeInteger(channelId) || channelId < 1 || !(await isChannelMember(viewerId, channelId))) return null;
+    if (!Number.isSafeInteger(channelId) || channelId < 1 || !(await canReadChannel(viewerId, channelId))) return null;
     const author = await get("SELECT 1 FROM messages WHERE channel_id = ? AND user_id = ? LIMIT 1", [channelId, userId]);
     return author ? { channelId } : null;
 }
@@ -2062,7 +2111,7 @@ app.get("/api/channels/:id/avatars/:userId", requireAuth, async (req, res) => {
     const revision = req.query.v;
     if (!Number.isSafeInteger(channelId) || channelId < 1 || !Number.isSafeInteger(userId) || userId < 1 ||
         typeof revision !== "string" || !/^[0-9a-f-]{36}$/.test(revision)) return res.sendStatus(404);
-    if (!(await isChannelMember(req.user.id, channelId))) return res.sendStatus(403);
+    if (!(await canReadChannel(req.user.id, channelId))) return res.sendStatus(403);
 
     const image = await get(
         `SELECT content_type, content FROM user_profile_images
@@ -2411,15 +2460,15 @@ wss.on("connection", (ws) => {
             }
             const request = Symbol();
             ws.pendingSubscriptions.set(channelId, request);
-            let revision, membership;
+            let revision, allowed;
             do {
-                revision = serverMembershipRevision;
-                membership = await getChannelMembership(ws.userId, channelId);
+                revision = membershipRevision;
+                allowed = await canReadChannel(ws.userId, channelId);
                 if (ws.readyState !== 1 || ws.pendingSubscriptions.get(channelId) !== request) return;
-                // A leave or deletion can invalidate a membership check already in flight.
-            } while (membership?.type === "server" && revision !== serverMembershipRevision);
+                // A role change, departure or deletion can invalidate an in-flight check.
+            } while (revision !== membershipRevision);
             ws.pendingSubscriptions.delete(channelId);
-            if (!membership) {
+            if (!allowed) {
                 ws.send(JSON.stringify({ type: "error", message: "Forbidden" }));
                 return;
             }
@@ -2447,6 +2496,7 @@ wss.on("connection", (ws) => {
 const start = async () => {
     await init();
     await initServers();
+    await initRoles();
     app.get("*", (req, res, next) => {
         if (req.path.startsWith("/api")) {
             return next();

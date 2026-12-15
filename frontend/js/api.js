@@ -26,7 +26,26 @@ const apiFetch = async (path, options = {}) => {
     return data;
 };
 
+const rolePath = (scope, id) => `/api/${encodeURIComponent(scope)}/${encodeURIComponent(id)}/roles`;
+
 const api = {
+    getRoles(scope, id, { q, after, role_id } = {}) {
+        const query = new URLSearchParams();
+        if (q) query.set("q", q);
+        if (after) query.set("after", after);
+        if (role_id) query.set("role_id", role_id);
+        return apiFetch(`${rolePath(scope, id)}?${query}`, { cache: "no-store" });
+    },
+    createRole: (scope, id, payload) => apiFetch(rolePath(scope, id), {
+        method: "POST", body: JSON.stringify(payload)
+    }),
+    updateRole: (scope, id, roleId, payload) => apiFetch(`${rolePath(scope, id)}/${roleId}`, {
+        method: "PATCH", body: JSON.stringify(payload)
+    }),
+    deleteRole: (scope, id, roleId) => apiFetch(`${rolePath(scope, id)}/${roleId}`, { method: "DELETE" }),
+    setRoleMember: (scope, id, roleId, userId, assigned) => apiFetch(
+        `${rolePath(scope, id)}/${roleId}/members/${userId}`, { method: "PUT", body: JSON.stringify({ assigned }) }
+    ),
     register: (payload) => apiFetch("/api/register", { method: "POST", body: JSON.stringify(payload) }),
     login: (payload) => apiFetch("/api/login", { method: "POST", body: JSON.stringify(payload) }),
     logout: () => apiFetch("/api/logout", { method: "POST" }),

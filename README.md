@@ -49,13 +49,17 @@ The first command checks address restrictions, configuration persistence, fronte
 
 The groups test exercises creating and opening groups, the card settings, layer selection/order/visibility/locking, Undo/Redo, saving and reloading designs, cancelling changes, resetting one draft, and sending a group message. It uses separate temporary accounts and databases.
 
+## User settings
+
+**Account** contains your profile and security controls. **Appearance** covers message styles, ping highlights, the nameplate and profile backgrounds. **Privacy** covers friend codes, blocked code users and visibility. Use the section links within each category to jump directly to a setting.
+
 ## Friends, invites and menus
 
-Open **User settings → Friend code** to create, copy, replace or turn off a reusable 12-character code. Anyone with the code can become your friend immediately through **Friends → Add friend → Friend code**. Replacing or turning off the code invalidates the old one and keeps your existing friendships.
+Open **User settings → Privacy → Friend code** to create, copy, replace or turn off a reusable 12-character code. Anyone with the code can become your friend immediately through **Friends → Add friend → Friend code**. Replacing or turning off the code invalidates the old one and keeps your existing friendships.
 
 To prevent someone from using your code, enter their user ID or search by name in the same settings tab. Search suggestions come from your friends, requests, direct messages, groups and servers. Blocking a code user still allows ordinary friend requests.
 
-Choose **Invite** from a group card or chat. Server owners can invite people from a channel's invite icon or its right-click menu. Copy the code and share it with the recipient, who can choose **Join** under **Add group** or the server **+** button. New group and server invites contain eight case-sensitive letters and digits. Existing codes continue to work.
+With invite permission, choose **Invite** from a group card or chat, or use a server channel's invite icon or right-click menu. Copy the code and share it with the recipient, who can choose **Join** under **Add group** or the server **+** button. New group and server invites contain eight case-sensitive letters and digits. Existing codes continue to work.
 
 Right-click a server, channel or person for actions beside that item. Right-click an empty part of a chat for conversation actions, including **Jump to latest**. A message has its own menu. Keyboard users can open a focused item's menu with **Shift+F10**, move with the arrow keys, and close it with **Esc**.
 
@@ -65,9 +69,23 @@ Type `@` to find someone in the conversation. Use the arrow keys and Enter or Ta
 
 The saved text uses `<@userID>` for a ping and `<!@userID>` for a silent mention. Both open the person's profile. Code stays literal. Pings are visual. To add a background to messages that ping you, turn on **User settings → Appearance → Highlight messages that ping me** and choose a colour. This setting starts off and only affects your own view.
 
+## Group and server roles
+
+Owners can open **Roles** in group or server settings. Every member automatically has **Everyone** at priority 0. Its permissions are editable. Its name and priority are permanent. Use **New role** to choose a name and an unused priority from 1 to 255. Higher numbers appear first. Each group and server has its own 256 slots, including Everyone.
+
+| Switch | Effect |
+| --- | --- |
+| ✕ Deny | This role gives no grant for the action. Any grants from other roles still apply. |
+| / Inherit | Follow Everyone as it changes. On Everyone, this leaves the permission off. |
+| ✓ Allow | Grant this permission to members of the role. |
+
+For example, to create a read-only group with selected writers, leave **Read messages** on for Everyone and switch off **Send messages**. Create a Writers role, allow **Send messages**, then apply the change. Open **Members** and tick the people who should be able to post. Assignments save immediately. A higher-priority denial cannot cancel a grant.
+
+Roles can control reading, sending, replying, attaching code, pinging members, editing or deleting one's own messages, and sharing invites. Reading is required for chat actions. Sending is required for new replies and code attachments. Silent mentions remain available without ping permission. Servers also have separate create and delete channel permissions. The owner keeps all permissions. Only a message's author can edit or delete it individually.
+
 ## Server channels and Overview
 
-Server owners can use **+** beside **Text channels** to add a channel. Right-click a channel or open its **…** menu to delete it. Confirming deletion permanently removes its messages and invalidates its invites.
+Owners and members with the corresponding permission can use **+** beside **Text channels** to add a channel. Right-click a channel or open its **…** menu to delete it. Confirming deletion permanently removes its messages and invalidates its invites.
 
 Every server has a permanent **Overview**. It opens when there are no channels left. The server owner can use the settings gear beside the server name to choose which statistics members see and customise the background.
 

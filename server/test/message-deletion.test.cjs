@@ -14,7 +14,7 @@ const WebSocket = require("ws");
 async function startFixture(t) {
     const serverRoot = path.resolve(__dirname, "..");
     const fixture = await fs.mkdtemp(path.join(os.tmpdir(), "omexi-message-delete-"));
-    const source = path.join(fixture, "src");
+    const source = path.join(serverRoot, "src");
     let child;
     t.after(async () => {
         if (child && child.exitCode === null && child.signalCode === null) {
@@ -23,10 +23,6 @@ async function startFixture(t) {
             await exited;
         }
         await fs.rm(fixture, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
-    });
-    await fs.cp(path.join(serverRoot, "src"), source, {
-        recursive: true,
-        filter: (entry) => entry === path.join(serverRoot, "src") || (entry.endsWith(".js") && !entry.includes(".bak."))
     });
     const reservation = net.createServer();
     reservation.listen(0, "127.0.0.1");
@@ -37,6 +33,7 @@ async function startFixture(t) {
         cwd: fixture,
         env: {
             ...process.env,
+            OMEXI_DATA_DIR: fixture,
             PORT: String(port),
             NODE_ENV: "test",
             NODE_PATH: path.join(serverRoot, "node_modules"),
@@ -958,6 +955,102 @@ test("conversations preserve history and replies while only senders can delete",
         assert.equal(roster.find(person => person.id === recipient.id).profile_surfaces.mention_highlight, undefined);
         assert.equal((await change(null)).status, 200);
         assert.equal((await profile(member)).profile_surfaces.mention_highlight, undefined);
+    });
+
+    await t.test("role changes enforce individual chat permissions and revoke live reads in both kinds of space", async (t) => {
+        const ownerId = (await request("me", { cookie: owner })).body.user.id;
+        const memberId = (await request("me", { cookie: member })).body.user.id;
+        const viewer = await socketFor(t, url, member);
+        const unrelated = await socketFor(t, url, outsider);
+        const ping = `<@${ownerId}>`;
+        const silent = `<!@${ownerId}>`;
+        const code = { text: "print(1)", width: 50, position: "left" };
+
+        for (const scope of ["groups", "servers"]) {
+            const created = await post(scope, owner, { name: "Permission checks" });
+            const space = created.body.group || created.body.server;
+            const channelId = space.channel_id || space.channel.channel_id;
+            const messages = `channels/${channelId}/messages`;
+            const roles = `${scope}/${space.id}/roles`;
+            const join = () => post(scope + "/join", member, { invite_code: space.invite_code });
+            assert.equal((await join()).status, 200);
+            const everyone = (await request(roles, { cookie: owner })).body.roles[0];
+            const isChange = (event) => event.type === "roles_changed" && event.scope === scope && event.id === space.id;
+            const changeDefault = async (permissions) => {
+                const before = viewer.events.length;
+                const result = await patch(roles + "/" + everyone.id, owner, { permissions });
+                assert.equal(result.status, 200);
+                const live = await viewer.waitFor((event, i) => i >= before && isChange(event));
+                for (const [key, value] of Object.entries(permissions)) assert.equal(live.permissions[key], value === 1);
+            };
+            const subscribe = async (allowed) => {
+                const before = viewer.events.length;
+                viewer.subscribe(channelId);
+                await viewer.waitFor((event, i) => i >= before && (allowed
+                    ? event.type === "subscribed" && event.channelId === channelId
+                    : event.type === "error" && event.message === "Forbidden"));
+            };
+            await subscribe(true);
+            await changeDefault({ reply: -1, attach_code: -1, edit_own: -1, delete_own: -1, ping: -1, invite: -1 });
+            if (scope === "groups") {
+                const listed = async (cookie) => (await request(scope, { cookie })).body.groups.find((item) => item.id === space.id);
+                assert.equal((await listed(member)).invite_code, null);
+                assert.equal((await join()).body.group.invite_code, null);
+                assert.equal((await listed(owner)).invite_code, space.invite_code);
+            }
+            const original = (await post(messages, owner, { body: ping, code_block: code })).body.message;
+            await viewer.waitFor((event) => event.type === "message" && event.message.id === original.id);
+            const mine = (await post(messages, member, { body: silent })).body.message;
+            const path = messages + "/" + mine.id;
+            assert.equal((await post(messages, member, { body: "Reply", reply_to_id: original.id })).status, 403);
+            assert.equal((await post(messages, member, { body: "Code", code_block: code })).status, 403);
+            assert.equal((await post(messages, member, { body: "**" + ping + "**" })).status, 403);
+            assert.equal((await post(messages, member, { body: "`" + ping + "`" })).status, 200);
+            assert.equal((await patch(path, member, { body: "Changed" })).status, 403);
+            assert.equal((await remove(path, member)).status, 403);
+            await changeDefault({ edit_own: 1 });
+            assert.equal((await patch(path, member, { body: ping })).status, 403);
+            assert.equal((await patch(path, member, { body: "Silent " + silent })).status, 200);
+            await changeDefault({ send_messages: -1 });
+            assert.equal((await post(messages, member, { body: "Blocked" })).status, 403);
+            assert.equal((await request(messages, { cookie: member })).status, 200);
+
+            await changeDefault({ read_messages: -1, send_messages: 1 });
+            assert.equal((await request(messages, { cookie: member })).status, 403);
+            assert.equal((await request(`channels/${channelId}/mentions`, { cookie: member })).status, 403);
+            assert.equal((await post(messages, member, { body: "Blind send" })).status, 403);
+            assert.equal((await patch(path, member, { body: "Blind edit" })).status, 403);
+            const hidden = (await post(messages, owner, { body: "Only readers see this" })).body.message;
+            assert.equal((await patch(messages + "/" + hidden.id, owner, { body: "Changed while revoked" })).status, 200);
+            assert.equal((await remove(messages + "/" + hidden.id, owner)).status, 200);
+            // The failed subscription is a barrier after all three broadcasts.
+            await subscribe(false);
+            assert.ok(!viewer.events.some((event) => event.message?.id === hidden.id || event.messageId === hidden.id));
+            const dm = "channels/" + dmId + "/messages";
+            const privateMessage = await post(dm, member, { body: ping, code_block: code });
+            assert.equal(privateMessage.status, 200);
+            assert.equal((await remove(dm + "/" + privateMessage.body.message.id, member)).status, 200);
+
+            const { role } = (await post(roles, owner, { name: "Contributor", priority: 14,
+                permissions: { read_messages: 1, attach_code: 1, reply: 1, delete_own: 1, ping: 1 } })).body;
+            const before = viewer.events.length;
+            const grant = await request(`${roles}/${role.id}/members/${memberId}`, {
+                method: "PUT", cookie: owner, data: { assigned: true }
+            });
+            assert.equal(grant.status, 200);
+            await viewer.waitFor((event, i) => i >= before && isChange(event) && event.permissions.read_messages);
+            await subscribe(true);
+            const restored = await post(messages, member, { body: ping, code_block: code, reply_to_id: original.id });
+            assert.equal(restored.status, 200);
+            await viewer.waitFor((event) => event.type === "message" && event.message.id === restored.body.message.id);
+            assert.equal((await remove(path, owner)).status, 404);
+            assert.equal((await remove(path, member)).status, 200);
+            const beforeDelete = viewer.events.length;
+            assert.equal((await remove(roles + "/" + role.id, owner)).status, 200);
+            await viewer.waitFor((event, i) => i >= beforeDelete && isChange(event) && !event.permissions.read_messages);
+            assert.equal((await request(messages, { cookie: member })).status, 403);
+            assert.ok(!unrelated.events.some(isChange));
+        }
     });
 
     await t.test("up to four replies persist in selection order and survive deletion of an original", async () => {

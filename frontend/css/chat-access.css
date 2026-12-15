@@ -1,0 +1,41 @@
+.dm-input[data-read-only] > :not(.chat-access-note),
+.dm-input[data-no-access],
+.dm-input[data-no-code]:not(:has(.chat-draft-fields.has-code)) [data-chat-attachment-control],
+.dm-panel [data-groups-invite][hidden] {
+    display: none !important;
+}
+.dm-input[data-no-code]:not(:has(.chat-draft-fields.has-code)) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.chat-access-note {
+    grid-column: 1 / -1;
+    padding: 12px;
+    margin: 0;
+    color: #796756;
+    font-size: 13px;
+    text-align: center;
+}
+.chat-access-empty {
+    width: min(360px, 92%);
+    box-sizing: border-box;
+    margin: auto;
+    text-align: center;
+    padding: 24px;
+    color: #594536;
+    background: #fffcf8;
+    border: 1px solid #e9dfd7;
+    border-radius: 15px;
+}
+.chat-access-empty svg {
+    margin: 0 auto 10px;
+    width: 26px;
+    height: 26px;
+    stroke: #b4572c;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    fill: none;
+}
+.chat-access-empty h3 { margin: 0; font-size: 17px; }
+.chat-access-empty p { margin: 5px 0 0; font-size: 13px; color: #796756; }
+.dm-thread:has(.chat-access-empty) .dm-thread-content { display: flex; min-height: 100%; }
+.mention-chooser [data-silent]:disabled { cursor: default; }

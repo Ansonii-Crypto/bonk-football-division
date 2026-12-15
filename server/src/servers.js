@@ -1,6 +1,7 @@
 const { allocateInviteCode, shortInvitePattern } = require("./inviteCodes");
 const { all, get, run, withWriteTransaction, migrateServerChatChannels } = require("./db");
 const { requireAuth } = require("./auth");
+const { roleGrantsSql, effectivePermissions, permissionsFor } = require("./roles");
 const { readInlineImage, readProfileSurfaces, validateGroupChatBackground } = require("./validate");
 
 const defaultChannelName = "general";
@@ -151,13 +152,15 @@ function findInvitedChannel(read, code) {
 
 function toServer(row, userId) {
     const isOwner = row.owner_user_id === userId;
+    const permissions = effectivePermissions("servers", isOwner, row.grants);
     return {
         id: row.id,
         name: row.name,
         icon_url: row.has_icon ? "/api/servers/" + row.id + "/icon" : "",
         channel: row.server_channel_id ? { id: row.server_channel_id, name: row.channel_name, channel_id: row.channel_id } : null,
         is_owner: isOwner,
-        ...(isOwner && row.server_channel_id && { invite_code: row.invite_code })
+        permissions,
+        ...(permissions.invite && row.server_channel_id && { invite_code: row.invite_code })
     };
 }
 
@@ -190,11 +193,14 @@ async function readServerChatIds(read, serverId) {
     return JSON.parse(row.ids);
 }
 
-function ownerUpdate(serverId, userId, operation) {
+function serverUpdate(serverId, userId, permission, operation) {
     return withWriteTransaction(async (write, read) => {
         const member = await readServerMembership(read, serverId, userId);
         if (!member?.member_id) return { status: 404, error: "Server not found." };
-        if (member.owner_user_id !== userId) return { status: 403, error: "Only the server owner can make this change." };
+        if (member.owner_user_id !== userId &&
+            (!permission || !(await permissionsFor("servers", serverId, userId, read))[permission])) {
+            return { status: 403, error: "You don't have permission to make this change." };
+        }
         return operation(write, read);
     });
 }
@@ -223,7 +229,7 @@ async function serverOverview(read, serverId, userId, onlineUserIds) {
 function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerProfileImage, isUserOnline, onlineUserIds }) {
     app.get("/api/servers", requireAuth, async (req, res) => {
         const servers = await all(`
-            SELECT ${serverFields}
+            SELECT ${serverFields}, ${roleGrantsSql("servers", "servers.id", "server_members.user_id")} AS grants
             FROM server_members
             JOIN servers ON servers.id = server_members.server_id
             ${firstChannel}
@@ -282,8 +288,9 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
                 ON CONFLICT(server_id, user_id) DO NOTHING;
             `, [invited.server_id, req.user.id, Date.now()]);
             const server = await read(`
-                SELECT ${serverFields} FROM servers ${firstChannel} WHERE servers.id = ?;
-            `, [invited.server_id]);
+                SELECT ${serverFields}, ${roleGrantsSql("servers", "servers.id", "?2")} AS grants
+                FROM servers ${firstChannel} WHERE servers.id = ?1;
+            `, [invited.server_id, req.user.id]);
             return { server, channel: { id: invited.id, name: invited.name, channel_id: invited.channel_id } };
         });
         if (!joined) {
@@ -354,7 +361,8 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
             ORDER BY server_channels.id
         `, [req.params.id, req.user.id]);
         if (!channels.length) return res.status(404).json({ error: "Server not found." });
-        return res.json({ channels: channels.filter((channel) => channel.channel_id !== null) });
+        const permissions = await permissionsFor("servers", req.params.id, req.user.id);
+        return res.json({ channels: channels.filter((channel) => channel.channel_id !== null), permissions });
     });
 
     app.post("/api/servers/:id/channels", requireAuth, async (req, res) => {
@@ -362,7 +370,7 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         if (!Number.isSafeInteger(serverId) || serverId < 1) return res.status(404).json({ error: "Server not found." });
         const name = channelName(req.body?.name);
         if (!name) return res.status(400).json({ error: "Use up to 48 letters, numbers, spaces or hyphens in the channel name." });
-        const result = await ownerUpdate(serverId, req.user.id, async (write, read) => {
+        const result = await serverUpdate(serverId, req.user.id, "create_channels", async (write, read) => {
             if (await read("SELECT 1 FROM server_channels WHERE server_id = ? AND name = ?", [serverId, name])) {
                 return { status: 409, error: "A channel with that name already exists." };
             }
@@ -382,7 +390,7 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         if (!Number.isSafeInteger(serverId) || serverId < 1 || !Number.isSafeInteger(channelId) || channelId < 1) {
             return res.status(404).json({ error: "Channel not found." });
         }
-        const result = await ownerUpdate(serverId, req.user.id, async (write, read) => {
+        const result = await serverUpdate(serverId, req.user.id, "delete_channels", async (write, read) => {
             const row = await read(`
                 SELECT chat.id, channel.id = (SELECT MIN(id) FROM server_channels WHERE server_id = ?1) AS is_first
                 FROM server_channels channel JOIN channels chat ON chat.server_channel_id = channel.id
@@ -410,7 +418,7 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         if (!Number.isSafeInteger(serverId) || serverId < 1) return res.status(404).json({ error: "Server not found." });
         const settings = overviewSettings(req.body);
         if (!settings) return res.status(400).json({ error: "Check the selected statistics and background." });
-        const result = await ownerUpdate(serverId, req.user.id, async (write, read) => {
+        const result = await serverUpdate(serverId, req.user.id, null, async (write, read) => {
             await write("UPDATE servers SET overview_settings = ? WHERE id = ?", [JSON.stringify(settings), serverId]);
             return serverOverview(read, serverId, req.user.id, onlineUserIds);
         });
@@ -425,17 +433,14 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         if (!Number.isSafeInteger(serverId) || serverId < 1 || !Number.isSafeInteger(channelId) || channelId < 1) {
             return res.status(404).json({ error: "Channel not found." });
         }
-        const result = await withWriteTransaction(async (write, read) => {
+        const result = await serverUpdate(serverId, req.user.id, "invite", async (write, read) => {
             const channel = await read(`
-                SELECT servers.owner_user_id, invite.code
+                SELECT invite.code
                 FROM server_channels AS channel
-                JOIN servers ON servers.id = channel.server_id
-                JOIN server_members AS member ON member.server_id = servers.id AND member.user_id = ?
                 LEFT JOIN server_channel_invites AS invite ON invite.server_channel_id = channel.id
                 WHERE channel.server_id = ? AND channel.id = ?;
-            `, [req.user.id, serverId, channelId]);
+            `, [serverId, channelId]);
             if (!channel) return { status: 404, error: "Channel not found." };
-            if (channel.owner_user_id !== req.user.id) return { status: 403, error: "Only the server owner can invite people." };
             if (channel.code) return { code: channel.code };
             const code = await allocateInviteCode(read);
             await saveChannelInvite(write, channelId, code);

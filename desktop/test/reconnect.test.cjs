@@ -70,6 +70,8 @@ function createHarness(html) {
     'clearTimeout', 'renderMessages', 'loadFriendRequestState', 'loadDmConversations', 'friendCode', 'Math', `
       let socket = null, subscribedChannelId = null, pendingChannelId = null;
       let currentChannelId = 42;
+      let permissionRevision = 0;
+      const canChat = () => true;
       let currentFocus = "";
       const NOTES_KEY = "notes";
       let currentMessages = [{ id: 1, channel_id: 42, body: 'old' }];

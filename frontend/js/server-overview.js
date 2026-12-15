@@ -11,6 +11,11 @@
         const refreshButton = workspace.querySelector("[data-server-overview-refresh]");
         const empty = page.querySelector("[data-server-overview-empty]");
         const dialog = document.getElementById("server-settings-dialog");
+        const roles = document.getElementById("manage-roles-button").content.firstElementChild.cloneNode(true);
+        dialog.querySelector("h2").after(roles);
+        roles.addEventListener("click", () => {
+            if (server?.is_owner) window.omexiRoles.open({ scope: "servers", id: server.id, name: server.name }, roles);
+        });
         const form = dialog.querySelector("form");
         const formContent = dialog.querySelector("[data-server-settings-panel]");
         const formStatus = dialog.querySelector("[data-server-settings-status]");
@@ -97,9 +102,9 @@
                 pageRevision++;
                 return;
             }
-            empty.querySelector("[data-server-empty-copy]").textContent = server.is_owner
+            empty.querySelector("[data-server-empty-copy]").textContent = server.is_owner || server.permissions?.create_channels
                 ? "Create a channel to start a conversation with your members."
-                : "New channels will appear in the sidebar when the owner creates them.";
+                : "New channels will appear in the sidebar when they’re created.";
             if (opened) page.scrollTop = 0;
             void refresh();
         }
@@ -124,6 +129,7 @@
 
         function lock(value) {
             saving = value;
+            roles.disabled = value;
             for (const control of [...checkboxes, ...closes]) control.disabled = value;
             editor.setLocked(value);
             submit.disabled = value;

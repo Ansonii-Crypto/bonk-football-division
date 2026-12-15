@@ -72,6 +72,7 @@
 
     let servers = new Map();
     let selectedServer = null;
+    const permits = (key) => Boolean(selectedServer?.is_owner || selectedServer?.permissions?.[key]);
     let draft = null;
     let lastView = "home";
     let listRevision = 0;
@@ -203,10 +204,10 @@
             label: "Channel actions", anchor: row, trigger,
             actions: {
                 "open-channel": channel.id !== selectedChannel?.id && (() => selectChannel(channel)),
-                invite: selectedServer.is_owner && (() => openChannelInvite(channel)),
+                invite: permits("invite") && (() => openChannelInvite(channel)),
                 "copy-channel-name": () => window.omexiContextMenu.copy(channel.name),
                 "copy-channel-id": () => window.omexiContextMenu.copy(channel.id),
-                "delete-channel": selectedServer.is_owner && (() => confirmDelete(selectedServer, trigger, channel))
+                "delete-channel": permits("delete_channels") && (() => confirmDelete(selectedServer, trigger, channel))
             }
         });
     }
@@ -241,7 +242,7 @@
         if (selectedServer && !channel) overviewLink.setAttribute("aria-current", "page");
         else overviewLink.removeAttribute("aria-current");
         settings.hidden = !selectedServer?.is_owner;
-        for (const button of createButtons) button.hidden = !selectedServer?.is_owner;
+        for (const button of createButtons) button.hidden = !permits("create_channels");
         overview.sync(selectedServer, !channel, channels.length);
         if (selectedChannel?.channel_id === channel?.channel_id) return;
         closeMemberProfile();
@@ -251,7 +252,7 @@
             else button.removeAttribute("aria-current");
         }
         window.dispatchEvent(new CustomEvent("omexi:server-chat", {
-            detail: channel ? { ...channel, serverId: selectedServer.id } : null
+            detail: channel ? { ...channel, serverId: selectedServer.id, permissions: selectedServer.permissions } : null
         }));
     }
 
@@ -298,7 +299,7 @@
             name.textContent = channel.name;
             button.append(marker, name);
             row.append(button);
-            if (selectedServer?.is_owner) {
+            if (permits("invite")) {
                 const invite = channelInviteButton.content.firstElementChild.cloneNode(true);
                 invite.dataset.serverInviteOpen = channel.id;
                 invite.title = "Invite to #" + channel.name;
@@ -325,7 +326,9 @@
         try {
             const result = await api.getServerChannels(serverId);
             if (revision !== channelRevision || selectedServer?.id !== serverId) return;
-            if (channels.length === result.channels.length &&
+            const changed = result.permissions && JSON.stringify(result.permissions) !== JSON.stringify(selectedServer.permissions);
+            if (changed) selectedServer.permissions = result.permissions;
+            if (!changed && channels.length === result.channels.length &&
                 channels.every((channel, index) => channel.channel_id === result.channels[index].channel_id)) return;
             showChannels(result.channels);
         } catch {
@@ -334,7 +337,7 @@
     }
 
     function openChannelInvite(channel) {
-        if (!selectedServer?.is_owner) return;
+        if (!permits("invite")) return;
         const serverId = selectedServer.id;
         inviteChannelId = channel.id;
         return window.omexiInvites.share("#" + channel.name, async () => {
@@ -723,7 +726,7 @@
     const invalidChannelName = "Use letters, numbers, spaces or hyphens in the channel name.";
     for (const button of createButtons) {
         button.addEventListener("click", () => {
-            if (!selectedServer?.is_owner || createDialog.open) return;
+            if (!permits("create_channels") || createDialog.open) return;
             createForm.reset();
             createError.hidden = true;
             createDialog.showModal();
@@ -736,7 +739,7 @@
     createForm.elements.channel.addEventListener("input", () => { createError.hidden = true; });
     createForm.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (!selectedServer?.is_owner || createSubmit.disabled) return;
+        if (!permits("create_channels") || createSubmit.disabled) return;
         const serverId = selectedServer.id;
         const input = createForm.elements.channel;
         const name = normalizeChannelName(input.value);
@@ -768,6 +771,19 @@
     overviewLink.addEventListener("click", () => selectChannel(null));
     inviteDialog.addEventListener("close", () => { inviteChannelId = null; });
     window.addEventListener("omexi:server-channels-changed", (event) => channelsChanged(event.detail));
+    window.addEventListener("omexi:roles-changed", ({ detail: { scope, id, permissions } }) => {
+        if (scope !== "servers") return;
+        const previous = selectedServer?.permissions;
+        const server = servers.get(String(id));
+        if (server) server.permissions = permissions;
+        if (selectedServer?.id !== id) return;
+        selectedServer.permissions = permissions;
+        if (["invite", "create_channels", "delete_channels"].every(key => previous?.[key] === permissions[key])) return;
+        if (!permits("invite") && inviteChannelId) inviteDialog.close();
+        if (!permits("create_channels") && createDialog.open) createDialog.close();
+        if (!permits("delete_channels") && deleteTarget?.channel) deleteDialog.close();
+        showChannels(channels);
+    });
     window.addEventListener("omexi:socket-open", () => {
         if (selectedServer) void loadChannels(selectedServer.id);
         void overview.refresh();

@@ -10,6 +10,9 @@
     const savedAvatarImage = modal.querySelector("[data-user-settings-avatar-image]");
     const draftAvatarImage = modal.querySelector("[data-user-settings-avatar-preview]");
     const handle = modal.querySelector("[data-user-settings-identity]");
+    const categories = modal.querySelector(".user-settings-tabs");
+    const shortcuts = modal.querySelector("[data-user-settings-shortcuts]");
+    const content = modal.querySelector(".user-settings-content");
     const paletteButtons = new Map();
     const mediaStatus = modal.querySelector("[data-user-media-status]");
     const mediaPreview = modal.querySelector(".user-settings-media-preview");
@@ -36,6 +39,37 @@
         Forest: ["#F1F5EB", "#76995F", "#426842", "#213721", "#ADC687"],
         Dusk: ["#F6F0FA", "#9D81B1", "#694F83", "#352743", "#BF9BC6"]
     };
+
+    const compact = window.matchMedia("(max-width: 760px)");
+    function syncOrientation() {
+        categories.setAttribute("aria-orientation", compact.matches ? "horizontal" : "vertical");
+    }
+    compact.addEventListener("change", syncOrientation);
+    syncOrientation();
+
+    function jumpTo(target) {
+        const control = target.querySelector("input") || target;
+        if (control.tabIndex < 0) control.tabIndex = -1;
+        const focus = () => control.focus({ preventScroll: true });
+        // Validation can point to a field that stays locked until saving finishes.
+        if (control.disabled) requestAnimationFrame(focus);
+        else focus();
+        target.scrollIntoView({ block: "start" });
+    }
+
+    function showCategory(panel, target) {
+        // Keep new section shortcuts in sync with the panel's reading order.
+        shortcuts.replaceChildren(...Array.from(panel.querySelectorAll("[data-settings-section]"), section => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = section.dataset.settingsSection;
+            button.setAttribute("aria-controls", section.id);
+            button.addEventListener("click", () => jumpTo(section));
+            return button;
+        }));
+        if (target) jumpTo(target);
+        else content.scrollTop = 0;
+    }
 
     function bindPalettes(select) {
         if (!presetHost || paletteButtons.size) return;
@@ -296,6 +330,7 @@
 
     function onOpen(trigger) {
         opener = trigger instanceof HTMLElement ? trigger : document.activeElement;
+        content.scrollTop = 0;
         modal.querySelector('[data-user-settings-tab][aria-selected="true"]')?.focus();
         if (needsMediaRefresh) void loadProfileImages();
     }
@@ -324,7 +359,7 @@
     });
 
     window.omexiUserSettings = {
-        bindPalettes, syncIdentity, syncPalette, onOpen, onClose, setMediaLocked, saveMedia, getAvatar,
+        bindPalettes, syncIdentity, syncPalette, onOpen, onClose, showCategory, setMediaLocked, saveMedia, getAvatar,
         cropBackground, applyAvatarRadius,
         isMediaPreparing: () => mediaPreparing
     };

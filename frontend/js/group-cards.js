@@ -47,7 +47,7 @@
                     <div class="groups-card-icon" aria-hidden="true"></div>
                     <p class="groups-card-name">${escapeHtml(name)}</p>
                     <p class="groups-card-meta">${members}</p>
-                    <button class="groups-card-invite" data-group-card-invite type="button" aria-label="Share invite to ${escapeHtml(name)}">Share invite</button>
+                    ${group?.permissions?.invite === false ? "" : `<button class="groups-card-invite" data-group-card-invite type="button" aria-label="Share invite to ${escapeHtml(name)}">Share invite</button>`}
                 </div>
                 </div>
             </div>
@@ -63,7 +63,7 @@
             </div>
             <footer class="groups-card-footer">
                 <button class="groups-card-enter" data-group-card-enter type="button" aria-label="Open ${escapeHtml(name)}">Open group <span aria-hidden="true">&#8594;</span></button>
-                <button class="groups-card-share" data-group-card-invite type="button" aria-label="Share invite to ${escapeHtml(name)}">Invite</button>
+                ${group?.permissions?.invite === false ? "" : `<button class="groups-card-share" data-group-card-invite type="button" aria-label="Share invite to ${escapeHtml(name)}">Invite</button>`}
                 ${group?.is_owner === true ? `<button class="groups-card-settings" data-group-card-settings type="button" aria-label="Settings for ${escapeHtml(name)}" title="Group settings">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.8 3-.7 2.2-2 .9-2.1-.5L3 9l1.5 1.7v2.6L3 15l2 3.4 2.1-.5 2 .9.7 2.2h4.4l.7-2.2 2-.9 2.1.5 2-3.4-1.5-1.7v-2.6L21 9l-2-3.4-2.1.5-2-.9-.7-2.2Z" /><circle cx="12" cy="12" r="3" /></svg>
                 </button>` : ""}

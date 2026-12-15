@@ -431,8 +431,10 @@ async function run() {
       const preview = document.querySelector('[data-group-media-preview]');
       return preview.getAttribute('src') === ${JSON.stringify(dataUrl)} && preview.naturalWidth > 0;
     })()`), 'new icon preview loads');
+    // The cropper encodes and measures the selected GIF after the preview loads.
+    await until(() => evaluate('!document.querySelector("[data-group-media-apply]").disabled'), 'icon crop is ready');
     await click('[data-group-media-apply]');
-    assert.equal(await modalOpen('[data-group-media-modal]'), false, 'using the image returns to settings');
+    await until(async () => !(await modalOpen('[data-group-media-modal]')), 'using the image returns to settings');
     assert.ok((await backgroundImage('.group-settings-hero-icon')).includes(dataUrl));
   };
 
