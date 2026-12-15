@@ -242,6 +242,88 @@ async function serverOverview(read, serverId, userId, onlineUserIds) {
     };
 }
 
+const memberSorts = {
+    joined_desc: ["joined_at", "DESC"],
+    joined_asc: ["joined_at", "ASC"],
+    messages_desc: ["message_count", "DESC"],
+    messages_asc: ["message_count", "ASC"]
+};
+
+const memberUsername = "COALESCE(NULLIF(users.public_username, ''), users.username)";
+function memberNameFilter(search, parameter) {
+    if (!search) return "";
+    if (/^\d+$/.test(search)) return `AND server_members.user_id = ${parameter}`;
+    return `AND (instr(lower(${memberUsername} || '#' || users.discriminator), lower(${parameter})) > 0
+             OR instr(lower(users.display_name), lower(${parameter})) > 0)`;
+}
+
+const nonnegativeInteger = value => typeof value === "string" && /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
+
+// Only used by the moderation directory. Page IDs first so the regular roster
+// doesn't load private role assignments or calculate anyone's activity.
+async function filteredMembers(serverId, search, query) {
+    const { sort = "joined_desc", after = "0" } = query;
+    if (typeof sort !== "string" || !Object.hasOwn(memberSorts, sort)) return { status: 400, error: "Invalid member order." };
+    const [column, direction] = memberSorts[sort];
+    const [order, value, user] = typeof after === "string" ? after.split(":") : [];
+    if (after !== "0" && (order !== sort || !nonnegativeInteger(value) || !nonnegativeInteger(user) ||
+        Number(user) === 0 || after !== `${order}:${value}:${user}`)) return { status: 400, error: "Invalid member cursor." };
+    const keys = ["role_id", "joined_from", "joined_before", "min_messages", "max_messages"];
+    if (keys.some(key => query[key] !== undefined && !nonnegativeInteger(query[key]))) {
+        return { status: 400, error: "Member filters must be whole, non-negative numbers." };
+    }
+    const [roleId, from, before, min, max] = keys.map(key => query[key] === undefined ? null : Number(query[key]));
+    if (before !== null && before <= (from ?? 0)) return { status: 400, error: "Check the join date range." };
+    if (max !== null && max < (min ?? 0)) return { status: 400, error: "Check the message count range." };
+    const roles = await all("SELECT id, name, priority FROM roles WHERE server_id = ? ORDER BY priority DESC", [serverId]);
+    const role = roles.find(item => item.id === roleId);
+    if (roleId && !role) return { status: 404, error: "Role not found." };
+    // Everyone is implicit. A zero filter selects members with no additional roles.
+    const roleFilter = roleId === 0 || role?.priority
+        ? `AND ${roleId === 0 ? "NOT" : ""} EXISTS (
+            SELECT 1 FROM role_members rm WHERE rm.server_id = ?1 AND rm.user_id = server_members.user_id
+                AND (?3 = 0 OR rm.role_id = ?3))` : "";
+    // A join-date page only needs counts for its own rows. Filtering or sorting
+    // on activity needs one server-wide tally, including members with no posts.
+    const tally = column === "message_count" || min > 0 || max !== null;
+    const rows = await all(`
+        WITH chats AS MATERIALIZED (
+            SELECT c.id FROM server_channels sc JOIN channels c ON c.server_channel_id = sc.id
+            WHERE sc.server_id = ?1
+        ), activity AS (
+            -- Avoid scanning every server and private chat in user_id order for GROUP BY.
+            SELECT user_id, COUNT(*) AS posts FROM messages INDEXED BY idx_messages_channel_id
+            WHERE channel_id IN chats GROUP BY user_id
+        ), matches AS MATERIALIZED (
+            SELECT server_members.user_id, server_members.joined_at
+                ${tally ? ", COALESCE(activity.posts, 0) AS message_count" : ""}
+            FROM server_members
+            ${search ? "JOIN users ON users.id = server_members.user_id" : ""}
+            ${tally ? "LEFT JOIN activity ON activity.user_id = server_members.user_id" : ""}
+            WHERE server_members.server_id = ?1
+              AND (?4 IS NULL OR server_members.joined_at >= ?4)
+              AND (?5 IS NULL OR server_members.joined_at < ?5)
+              ${memberNameFilter(search, "?2")} ${roleFilter}
+              ${tally ? "AND COALESCE(activity.posts, 0) >= ?6 AND (?7 IS NULL OR COALESCE(activity.posts, 0) <= ?7)" : ""}
+        ), page AS MATERIALIZED (
+            SELECT * FROM matches WHERE ?8 IS NULL OR (${column}, user_id) ${direction === "ASC" ? ">" : "<"} (?8, ?9)
+            ORDER BY ${column} ${direction}, user_id ${direction} LIMIT ?10
+        )
+        SELECT page.user_id, page.joined_at, totals.matched_count,
+            ${tally ? "page.message_count" : "(SELECT COUNT(*) FROM messages WHERE user_id = page.user_id AND channel_id IN chats)"} AS message_count,
+            (SELECT json_group_array(role_id) FROM role_members WHERE server_id = ?1 AND user_id = page.user_id) AS role_ids
+        FROM (SELECT COUNT(*) AS matched_count FROM matches) totals LEFT JOIN page ON true
+        ORDER BY page.${column} ${direction}, page.user_id ${direction}
+    `, [serverId, search, roleId, from, before, min ?? 0, max, value ? Number(value) : null,
+        user ? Number(user) : null, membersPageSize + 1]);
+    const page = rows[0].user_id === null ? [] : rows.slice(0, membersPageSize);
+    const last = page.at(-1);
+    return {
+        page, roles, matched_count: rows[0].matched_count,
+        next_cursor: rows.length > membersPageSize ? `${sort}:${last[column]}:${last.user_id}` : null
+    };
+}
+
 function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerProfileImage, isUserOnline, onlineUserIds }) {
     app.get("/api/servers", requireAuth, async (req, res) => {
         const servers = await all(`
@@ -482,17 +564,11 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         return res.json({ invite_code: result.code });
     });
 
-    app.get("/api/servers/:id/members", requireAuth, async (req, res) => {
-        const after = Number(req.query.after ?? 0);
-        if (!Number.isSafeInteger(after) || after < 0) return res.status(400).json({ error: "Invalid member cursor." });
+    async function listMembers(req, res, settings) {
+        res.set("Cache-Control", "private, no-store");
         const { q = "" } = req.query;
         if (typeof q !== "string" || q.length > 80) return res.status(400).json({ error: "Invalid member search." });
         const search = q.trim();
-        const username = "COALESCE(NULLIF(users.public_username, ''), users.username)";
-        const filter = !search ? "" : /^\d+$/.test(search)
-            ? "AND server_members.user_id = ?7"
-            : `AND (instr(lower(${username} || '#' || users.discriminator), lower(?7)) > 0
-                    OR instr(lower(users.display_name), lower(?7)) > 0)`;
         const membership = await get(`
             SELECT membership.user_id AS id, s.owner_user_id, membership.user_id = s.owner_user_id AS is_owner,
                 CASE WHEN membership.user_id = s.owner_user_id THEN 256
@@ -503,9 +579,24 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
             WHERE membership.server_id = ? AND membership.user_id = ?;
         `, [req.params.id, req.user.id]);
         if (!membership) return res.status(404).json({ error: "Server not found." });
-        const canTimeout = effectivePermissions("servers", membership.is_owner, membership.grants).timeout_members;
+        const rights = effectivePermissions("servers", membership.is_owner, membership.grants);
+        const canTimeout = rights.timeout_members;
+        let directory, filter, cursor;
+        if (settings) {
+            if (!(rights.warn_members || canTimeout || rights.kick_members || rights.ban_members)) {
+                return res.status(403).json({ error: "You don’t have permission to manage members in this server." });
+            }
+            directory = await filteredMembers(req.params.id, search, req.query);
+            if (directory.error) return res.status(directory.status).json({ error: directory.error });
+            filter = "AND server_members.user_id IN (SELECT value FROM json_each(?2))";
+            cursor = JSON.stringify(directory.page.map(row => row.user_id));
+        } else {
+            cursor = Number(req.query.after ?? 0);
+            if (!Number.isSafeInteger(cursor) || cursor < 0) return res.status(400).json({ error: "Invalid member cursor." });
+            filter = "AND server_members.user_id > ?2 " + memberNameFilter(search, "?7");
+        }
         const rows = await all(`
-            SELECT users.id, ${username} AS username,
+            SELECT users.id, ${memberUsername} AS username,
                    users.display_name, users.discriminator, users.status_text, users.profile_surfaces,
                    CASE WHEN users.id = ?3 THEN 256 ELSE ${prioritySql("server_members.server_id", "users.id")} END AS priority,
                    t.until AS timeout_until, ${issuerFields},
@@ -517,9 +608,9 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
             LEFT JOIN server_timeouts t ON t.server_id = server_members.server_id AND t.user_id = users.id
                 AND t.until > ?4 AND (?5 OR t.user_id = ?6)
             LEFT JOIN server_moderation_log history ON history.id = t.log_id
-            WHERE server_members.server_id = ?1 AND server_members.user_id > ?2 ${filter}
+            WHERE server_members.server_id = ?1 ${filter}
             ORDER BY server_members.user_id LIMIT ?8;
-        `, [req.params.id, after, membership.owner_user_id, Date.now(), canTimeout, req.user.id, search, membersPageSize + 1]);
+        `, [req.params.id, cursor, membership.owner_user_id, Date.now(), canTimeout, req.user.id, search, membersPageSize + 1]);
         const members = rows.slice(0, membersPageSize).map(({ avatar_revision, avatar_type, avatar_crop_json, profile_surfaces,
             actor_id, actor_priority, current_priority, ...member }) => ({
             ...member,
@@ -535,10 +626,27 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
                 })
             }
         }));
-        return res.set("Cache-Control", "private, no-store").json({
+        if (directory) {
+            const { page, ...info } = directory;
+            const byId = new Map(members.map(member => [member.id, member]));
+            const results = [];
+            for (const row of page) {
+                const member = byId.get(row.user_id);
+                if (!member) continue; // Left between the search and the profile lookup.
+                const assigned = new Set(JSON.parse(row.role_ids));
+                results.push({
+                    ...member, joined_at: row.joined_at, message_count: row.message_count,
+                    roles: info.roles.filter(role => assigned.has(role.id))
+                });
+            }
+            return res.json({ ...info, members: results, member_count: membership.member_count });
+        }
+        return res.json({
             members, member_count: membership.member_count, next_cursor: rows.length > membersPageSize ? members.at(-1).id : null
         });
-    });
+    }
+    app.get("/api/servers/:id/members", requireAuth, (req, res, next) => listMembers(req, res, false).catch(next));
+    app.get("/api/servers/:id/moderation/members", requireAuth, (req, res, next) => listMembers(req, res, true).catch(next));
 }
 
 module.exports = { initServers, mountServerRoutes };

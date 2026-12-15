@@ -117,6 +117,13 @@ test("server moderation is local to each server and governed by its owner", { ti
         await api(outsider, mod + "/log", "GET", undefined, 404);
         await api(moderator, mod, "PATCH", { rules: "Override" }, 403);
         await api(owner, mod, "PATCH", { rules: "x".repeat(4001) }, 400);
+        const fenced = text => "**Examples**\n```html\n" + text + "\n```";
+        await api(owner, mod, "PATCH", { rules: fenced("x".repeat(8001)) }, 400);
+        const sample = fenced("<p>".padEnd(8000, "x"));
+        await api(owner, mod, "PATCH", { rules: sample });
+        assert.equal((await api(member, mod)).rules, sample);
+        await api(owner, mod, "PATCH", { rules: "x".repeat(4001) + "\n" + sample }, 400);
+        assert.equal((await api(member, mod)).rules, sample);
         const rules = "1. Keep spoilers in their own channel.\n2. Be kind.";
         assert.equal((await api(owner, mod, "PATCH", { rules })).rules, rules);
         const view = await api(member, mod);

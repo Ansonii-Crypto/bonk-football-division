@@ -120,6 +120,8 @@ const api = {
     deleteServerChannel: (serverId, channelId) => apiFetch(
         `/api/servers/${encodeURIComponent(serverId)}/channels/${encodeURIComponent(channelId)}`, { method: "DELETE" }
     ),
+    getRuleAttachments: (serverId, before) =>
+        apiFetch(`/api/servers/${encodeURIComponent(serverId)}/rule-attachments${before ? "?before=" + encodeURIComponent(before) : ""}`, { cache: "no-store" }),
     getServerRules: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/rules`, { cache: "no-store" }),
     getServerOverview: (serverId) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/overview`, { cache: "no-store" }),
     updateServerOverview: (serverId, settings) => apiFetch(`/api/servers/${encodeURIComponent(serverId)}/overview`, {
@@ -131,6 +133,10 @@ const api = {
     ),
     getServerMembers: (serverId, after = 0, q = "") => apiFetch(
         `/api/servers/${encodeURIComponent(serverId)}/members?after=${encodeURIComponent(after)}${q ? "&q=" + encodeURIComponent(q) : ""}`,
+        { cache: "no-store" }
+    ),
+    getModerationMembers: (id, filters = {}) => apiFetch(
+        moderationPath(id) + "/members?" + new URLSearchParams(filters),
         { cache: "no-store" }
     ),
     getModeration: id => apiFetch(moderationPath(id), { cache: "no-store" }),

@@ -845,6 +845,54 @@ test("conversations preserve history and replies while only senders can delete",
         assert.equal((await post("notes", owner, { code_block: { ...code, text: " \n\t" } })).status, 400);
     });
 
+    await t.test("only the owner can page through this server's code attachments for rules", async () => {
+        const { server } = (await post("servers", owner, { name: "Rule sources" })).body;
+        const endpoint = `servers/${server.id}/rule-attachments`;
+        const channels = `servers/${server.id}/channels`;
+        const second = (await post(channels, owner, { name: "Workshop" })).body.channel;
+        const messages = channel => `channels/${channel.channel_id}/messages`;
+        assert.equal((await post("servers/join", member, { invite_code: server.invite_code })).status, 200);
+        assert.equal((await request(endpoint)).status, 401);
+        assert.equal((await request(endpoint, { cookie: outsider })).status, 404);
+        assert.equal((await request(endpoint, { cookie: member })).status, 403);
+        for (const value of ["", "0", "-1", "1.5", "9007199254740992", "4&before=5"]) {
+            assert.equal((await request(endpoint + "?before=" + value, { cookie: owner })).status, 400);
+        }
+
+        const other = (await post("servers", owner, { name: "Other server" })).body.server;
+        const foreign = { text: "Only in the other server", width: 50 };
+        assert.equal((await post(messages(other.channel), owner, { code_block: foreign })).status, 200);
+        assert.equal((await post(messages(server.channel), owner, { body: "Ordinary message" })).status, 200);
+        assert.deepEqual((await request(endpoint, { cookie: owner })).body, { attachments: [], next_cursor: null });
+
+        const expected = [];
+        for (let i = 0; i < 14; i++) {
+            const channel = i % 2 ? second : server.channel;
+            const text = `  print(${i})\n`;
+            const code = { text, width: 50, caption_lengths: [4, 4, 0, 0] };
+            if (i % 2) code.language = "python";
+            const sent = await post(messages(channel), i % 2 ? member : owner, { body: "Body\nNote", code_block: code });
+            assert.equal(sent.status, 200);
+            const { id, created_at } = sent.body.message;
+            expected.unshift({ id, created_at, channel_name: channel.name, language: code.language || "text",
+                username: i % 2 ? "message-member" : "message-owner", text });
+        }
+        const page = await fetch(`${url}/api/${endpoint}`, { headers: { Cookie: owner } });
+        assert.equal(page.status, 200);
+        assert.equal(page.headers.get("cache-control"), "private, no-store");
+        const cursor = expected[11].id;
+        assert.deepEqual(await page.json(), { attachments: expected.slice(0, 12), next_cursor: cursor });
+        assert.equal((await remove(`${messages(server.channel)}/${cursor}`, owner)).status, 200);
+        const older = await request(`${endpoint}?before=${cursor}`, { cookie: owner });
+        assert.deepEqual(older.body, { attachments: expected.slice(12), next_cursor: null });
+        assert.equal((await remove(`${channels}/${second.id}`, owner)).status, 200);
+        assert.deepEqual((await request(endpoint, { cookie: owner })).body, {
+            attachments: expected.filter(row => row.channel_name === server.channel.name && row.id !== cursor), next_cursor: null
+        });
+        assert.equal((await remove(`servers/${server.id}`, owner)).status, 200);
+        assert.equal((await request(endpoint, { cookie: owner })).status, 404);
+    });
+
     await t.test("inline code persists the caption and side notes as one message", async () => {
         const parts = ["Above \u{1F44B}", "Left\nMore left", "Right\nMore right", "Below"];
         const body = parts.join("\n");

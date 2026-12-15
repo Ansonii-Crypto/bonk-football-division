@@ -20,11 +20,18 @@
         kick: "M11 4H5v16h6m-1-8h11m-5-5 5 5-5 5",
         ban: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12",
         unban: "M5 12l5 5L20 6",
+        filters: "M3 7h5m4 0h9M3 17h9m4 0h5M8 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0m4 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
         search: "M16.5 10a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0m-2 5L21 21"
     };
     const icon = key => `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
         stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`;
     const date = timestamp => new Date(timestamp).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const joinedDate = new Intl.DateTimeFormat([], { dateStyle: "medium" });
+    function localMidnight(value, nextDay = false) {
+        const [year, month, day] = value.split("-").map(Number);
+        // Moving the calendar date also handles local days with 23 or 25 hours.
+        return Math.max(0, new Date(year, month - 1, day + Number(nextDay)).getTime());
+    }
     const handle = member => `${member.username}#${member.discriminator}`;
     const activeTimeout = member => member.timeout_until > Date.now();
     function pages(server) {
@@ -36,7 +43,7 @@
         return result;
     }
 
-    // All interpolated markup is static. Names, rules and reasons are always plain text.
+    // Interpolated markup is static. Names and moderation reasons stay plain text.
     function identity(member) {
         const card = document.createElement("span");
         card.className = "mod-identity";
@@ -63,21 +70,37 @@
                 <section class="mod-rules" hidden>
                     <div class="mod-notice" hidden></div>
                     <div data-mod-reader dir="auto"></div>
-                    <div class="mod-rule-editor" hidden>
-                        <label for="mod-rules-text">Server rules</label>
-                        <p id="mod-rules-copy">Every member can read these rules. Only the server owner can change them.</p>
-                        <textarea id="mod-rules-text" data-mod-rules maxlength="4000" rows="10"
-                            aria-describedby="mod-rules-copy" dir="auto" placeholder="Write the rules for this server here…"></textarea>
-                        <small data-mod-count></small>
-                    </div>
+                    <div class="mod-rule-editor" hidden></div>
                 </section>
                 <section class="mod-directory" hidden>
                     <div class="mod-directory-head">
-                        <h3></h3><p></p>
-                        <div class="mod-filter">
-                            ${icon("search")}
-                            <input type="text" data-mod-search aria-label="Find a member" placeholder="Search by name or user ID" maxlength="80" autocomplete="off">
-                            <button type="button" data-mod-clear aria-label="Clear search" hidden>${icon("close")}</button>
+                        <div class="mod-directory-title">
+                            <h3></h3><span data-mod-total role="status"></span>
+                            <button type="button" data-mod-reset hidden>Reset all</button>
+                        </div>
+                        <p></p>
+                        <div class="mod-member-tools" hidden>
+                            <div class="mod-filter">
+                                ${icon("search")}
+                                <input type="text" data-mod-search aria-label="Find a member" placeholder="Search by name or user ID" maxlength="80" autocomplete="off">
+                                <button type="button" data-mod-clear aria-label="Clear search" hidden>${icon("close")}</button>
+                            </div>
+                            <select data-mod-sort aria-label="Sort members">
+                                <option value="joined_desc">Latest join date</option>
+                                <option value="joined_asc">Earliest join date</option>
+                                <option value="messages_desc">Most messages</option>
+                                <option value="messages_asc">Fewest messages</option>
+                            </select>
+                            <button type="button" data-mod-filters-toggle aria-expanded="false" aria-controls="mod-member-filters">
+                                ${icon("filters")}<span>Filters</span>
+                            </button>
+                            <div id="mod-member-filters" data-mod-filters hidden>
+                                <label>Role<select data-mod-filter="role_id"><option value="">All roles</option></select></label>
+                                <label>Joined from<input type="date" data-mod-filter="joined_from" min="1970-01-01" max="9999-12-31"></label>
+                                <label>Joined through<input type="date" data-mod-filter="joined_before" min="1970-01-01" max="9999-12-31"></label>
+                                <label>Min messages<input type="number" data-mod-filter="min_messages" min="0" max="9007199254740991" inputmode="numeric" placeholder="0"></label>
+                                <label>Max messages<input type="number" data-mod-filter="max_messages" min="0" max="9007199254740991" inputmode="numeric" placeholder="Any"></label>
+                            </div>
                         </div>
                     </div>
                     <div class="mod-scroll">
@@ -101,13 +124,21 @@
         const find = selector => panel.querySelector(selector);
         const rules = find(".mod-rules");
         const reader = find("[data-mod-reader]");
-        const editor = find("[data-mod-rules]");
+        const ruleEditor = window.omexiServerRules.mount(find(".mod-rule-editor"), server.id);
+        const editor = ruleEditor.field;
         const directory = find(".mod-directory");
         const detail = find(".mod-detail");
         const items = find(".mod-items");
         const empty = find("[data-mod-empty]");
         const search = find("[data-mod-search]");
         const clear = find("[data-mod-clear]");
+        const sort = find("[data-mod-sort]");
+        const filters = find("[data-mod-filters]");
+        const toggle = find("[data-mod-filters-toggle]");
+        const reset = find("[data-mod-reset]");
+        const total = find("[data-mod-total]");
+        const fields = [...filters.querySelectorAll("[data-mod-filter]")];
+        const role = find('[data-mod-filter="role_id"]');
         const more = find("[data-mod-more]");
         const back = find("[data-mod-back]");
         const feedback = find(".mod-feedback");
@@ -124,7 +155,7 @@
         const busy = () => saving || Boolean(confirmBox);
 
         function syncDraft() {
-            find("[data-mod-count]").textContent = `${editor.value.length.toLocaleString()} / 4,000`;
+            find("[data-mod-save]").disabled = !ruleEditor.sync();
             find(".mod-footer").hidden = !dirty() || page !== "rules";
             if (panel.hasAttribute("data-modified") !== dirty()) {
                 panel.toggleAttribute("data-modified", dirty());
@@ -139,6 +170,7 @@
 
         function destroy() {
             destroyed = true;
+            ruleEditor.destroy();
             loading++;
             listing++;
             clearTimeout(timer);
@@ -194,6 +226,22 @@
             row.dataset.modMember = member.id;
             row.disabled = !eligible(member);
             row.append(identity(member));
+            // Show the matching role even when it isn't this member's highest role.
+            const roles = document.createElement("span");
+            roles.className = "mod-member-roles";
+            const match = member.roles.find(item => String(item.id) === role.value) || member.roles[0];
+            const badge = document.createElement("span");
+            badge.textContent = match?.name || "Everyone";
+            roles.append(badge);
+            roles.title = member.roles.map(item => item.name).join(", ");
+            if (member.roles.length > 1) roles.append(`+${member.roles.length - 1}`);
+            const stats = document.createElement("span");
+            stats.className = "mod-member-stats";
+            stats.innerHTML = "<small></small><small></small>";
+            stats.firstElementChild.textContent = `Joined ${joinedDate.format(member.joined_at)}`;
+            stats.firstElementChild.title = date(member.joined_at);
+            stats.lastElementChild.textContent = `${member.message_count.toLocaleString()} ${member.message_count === 1 ? "message" : "messages"}`;
+            row.append(roles, stats);
             const label = document.createElement("small");
             label.textContent = member.is_owner ? "Owner" : row.disabled ? "Protected" : activeTimeout(member) ? "Timed out" : "Manage";
             if (activeTimeout(member)) label.title = `Until ${date(member.timeout_until)}`;
@@ -226,6 +274,35 @@
             return row;
         }
 
+        function memberQuery() {
+            const params = { sort: sort.value };
+            if (search.value.trim()) params.q = search.value.trim();
+            if (cursor) params.after = cursor;
+            for (const field of fields) {
+                if (!field.validity.valid) {
+                    throw new Error(field.type === "date" ? "Enter a valid join date." : "Use whole message counts of zero or more.");
+                }
+                if (!field.value) continue;
+                const key = field.dataset.modFilter;
+                params[key] = field.type === "date" ? localMidnight(field.value, key === "joined_before") : Number(field.value);
+            }
+            if (params.joined_from >= params.joined_before) throw new Error("The first join date must be on or before the last date.");
+            if (params.min_messages > params.max_messages) throw new Error("The minimum message count cannot exceed the maximum.");
+            return params;
+        }
+
+        function updateRoleOptions(roles) {
+            // Leave the select alone if a search completes while it is open.
+            if (role.options.length === roles.length + 2 && roles.every((item, index) => {
+                const option = role.options[index + 2];
+                return option.value === String(item.id) && option.text === item.name;
+            })) return;
+            const selectedId = role.value;
+            role.replaceChildren(new Option("All roles", ""), new Option("No extra roles", "0"),
+                ...roles.map(item => new Option(item.name, item.id)));
+            role.value = selectedId;
+        }
+
         async function list({ append = false, target = null } = {}) {
             const request = ++listing;
             if (!append) {
@@ -235,10 +312,12 @@
             }
             more.hidden = true;
             empty.textContent = "Loading…";
+            const members = page === "members";
+            let query;
             try {
-                const members = page === "members";
+                if (members) query = target ? { q: String(target) } : memberQuery();
                 const result = members
-                    ? await api.getServerMembers(server.id, cursor || 0, target ? String(target) : search.value.trim())
+                    ? await api.getModerationMembers(server.id, query)
                     : await api.getModerationEntries(server.id, page, cursor);
                 if (request !== listing) return;
                 const rows = members ? result.members : result.entries;
@@ -248,6 +327,12 @@
                     else message("This member has left the server.", true);
                     return list();
                 }
+                if (members) {
+                    if (!append) updateRoleOptions(result.roles);
+                    const { member_count, matched_count } = result;
+                    total.textContent = matched_count === member_count ? member_count.toLocaleString()
+                        : `${matched_count.toLocaleString()} of ${member_count.toLocaleString()}`;
+                }
                 items.append(...rows.map(members ? memberRow : entryRow));
                 cursor = result.next_cursor;
                 more.hidden = !cursor;
@@ -256,7 +341,14 @@
                     : page === "bans" ? "No active bans." : "No moderation actions yet.";
             } catch (reason) {
                 if (request !== listing) return;
+                if (reason.status === 404 && query?.role_id) {
+                    // A role can disappear while the owner is editing another tab.
+                    role.value = "";
+                    filter();
+                    return;
+                }
                 empty.textContent = reason.message || "Could not load this list.";
+                if (members && !query) return; // Fix invalid ranges in the filter fields.
                 more.hidden = false;
                 more.textContent = "Try again";
             }
@@ -273,6 +365,7 @@
             rules.hidden = page !== "rules";
             directory.hidden = page === "rules";
             detail.hidden = true;
+            directory.scrollTop = 0;
             syncDraft();
             if (!rules.hidden) {
                 rules.scrollTop = 0;
@@ -285,7 +378,9 @@
                 bans: "Lifting a ban allows the member to return with a new or existing invite.",
                 log: "Actions taken in this server, newest first."
             }[page];
-            find(".mod-filter").hidden = page !== "members";
+            total.textContent = "";
+            reset.hidden = page !== "members" || !hasFilters();
+            find(".mod-member-tools").hidden = page !== "members";
             void list({ target });
         }
 
@@ -323,7 +418,7 @@
                 info = result;
                 if (!keep) editor.value = info.is_owner ? info.rules : "";
                 reader.hidden = info.is_owner;
-                reader.textContent = info.rules || "The owner hasn’t published any rules for this server yet.";
+                if (!info.is_owner) window.omexiRuleFormat.render(reader, info.rules);
                 find(".mod-rule-editor").hidden = !info.is_owner;
                 const notice = rules.querySelector(".mod-notice");
                 notice.hidden = !activeTimeout(info);
@@ -432,7 +527,7 @@
         }
 
         async function saveRules() {
-            if (saving || !dirty()) return;
+            if (saving || !dirty() || !ruleEditor.sync()) return;
             saving = panel.inert = true;
             loading++;
             message();
@@ -446,12 +541,24 @@
                 message(reason.message || "Could not save the rules. Please try again.", true);
             } finally {
                 saving = panel.inert = false;
-                if (!destroyed && !container.hidden) editor.focus();
+                if (!destroyed && !container.hidden && !editor.hidden) editor.focus();
             }
+        }
+
+        function activeFilters() {
+            return fields.filter(field => field.value || !field.validity.valid).length;
+        }
+
+        function hasFilters() {
+            return Boolean(search.value || sort.selectedIndex || activeFilters());
         }
 
         function filter() {
             clear.hidden = !search.value;
+            reset.hidden = !hasFilters();
+            total.textContent = "";
+            const count = activeFilters();
+            toggle.querySelector("span").textContent = count ? `Filters (${count})` : "Filters";
             listing++;
             items.replaceChildren();
             more.hidden = true;
@@ -465,12 +572,24 @@
         find("[data-mod-save]").addEventListener("click", saveRules);
         find("[data-mod-discard]").addEventListener("click", () => {
             editor.value = info.rules;
+            ruleEditor.reset();
             editor.focus();
             message();
             syncDraft();
         });
         more.addEventListener("click", () => void list({ append: true }));
-        search.addEventListener("input", filter);
+        find(".mod-member-tools").addEventListener("input", filter);
+        toggle.addEventListener("click", () => {
+            filters.hidden = !filters.hidden;
+            toggle.setAttribute("aria-expanded", String(!filters.hidden));
+        });
+        reset.addEventListener("click", () => {
+            search.value = "";
+            sort.selectedIndex = 0;
+            for (const field of fields) field.value = "";
+            search.focus();
+            filter();
+        });
         clear.addEventListener("click", () => {
             search.value = "";
             search.focus();

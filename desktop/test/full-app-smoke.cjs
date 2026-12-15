@@ -328,6 +328,16 @@ async function run() {
   await until(() => evaluate("!document.querySelector('[data-mod-save]').getClientRects().length && !document.querySelector('.mod-panel').inert"), 'publishing server rules');
   await settingsTab('members');
   await until(() => evaluate("!!document.querySelector('[data-mod-member]')?.disabled"), 'owner protected from moderation');
+  await click('[data-mod-filters-toggle]');
+  const filterMessages = (minimum) => evaluate(`(() => {
+    const min = document.querySelector('[data-mod-filter="min_messages"]');
+    min.value = ${JSON.stringify(minimum)};
+    min.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await filterMessages('1');
+  await until(() => evaluate("!document.querySelector('[data-mod-member]') && document.querySelector('[data-mod-total]').textContent.includes('0')"), 'members with no posts excluded');
+  await click('[data-mod-reset]');
+  await until(() => evaluate("!!document.querySelector('.mod-member-stats')?.textContent.includes('0 messages')"), 'reset restores zero-message members');
   await closeSettings();
   const published = () => evaluate(`document.querySelector('[data-server-rules-copy]').textContent === ${JSON.stringify(serverRules)}`);
   await until(published, 'updated rules reach open reader');
@@ -336,7 +346,40 @@ async function run() {
   await click('[data-server-channel-action="rules"]');
   await until(readingRules, 'channel link opens the read-only page');
   await until(published, 'channel link shows persisted rules');
-  console.log('PASS: shared Rules page, separate editing in settings, live updates and protected owner');
+  console.log('PASS: shared Rules page, separate editing in settings, member filters and protected owner');
+  await click('[data-server-channel]');
+  await until(() => evaluate("!!document.querySelector('.server-chat .dm-input textarea')?.getClientRects().length"), 'channel for importing a draft');
+  await click('[data-chat-attachment-toggle]');
+  await click('[data-chat-attachment-add-code]');
+  const draftSample = 'const snippet = "<img> **sample**";';
+  await evaluate(`(() => {
+    const field = document.querySelector('[data-chat-code-input]');
+    field.value = ${JSON.stringify(draftSample)};
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await click('[data-chat-code-use]');
+  await click('[data-server-settings]');
+  await settingsTab('rules');
+  await until(() => evaluate("!!document.querySelector('[data-mod-rules]')?.getClientRects().length"), 'editable rules');
+  await evaluate("document.querySelector('[data-mod-rules]').setSelectionRange(3, 6)");
+  await click('[data-rule-format="bold"]');
+  await evaluate("document.querySelector('[data-mod-rules]').setSelectionRange(9999, 9999)");
+  await click('[data-rule-import]');
+  await click('[data-rule-source="draft"]');
+  await click('[data-rule-preview]');
+  const checkRules = selector => evaluate(`(() => {
+    const root = document.querySelector(${JSON.stringify(selector)});
+    return root?.querySelector('strong')?.textContent === 'Ask' &&
+      root.querySelector('pre code')?.textContent === ${JSON.stringify(draftSample)} && !root.querySelector('img');
+  })()`);
+  assert.ok(await checkRules('[data-rule-preview-body]'), 'preview escapes code and formats the prose');
+  await click('[data-mod-save]');
+  await until(() => evaluate("document.querySelector('.mod-footer').hidden && !document.querySelector('.mod-panel').inert"), 'saving formatted rules');
+  await closeSettings();
+  assert.ok(await evaluate("document.querySelector('[data-chat-code-draft]').getClientRects().length > 0"), 'draft remains attached in chat');
+  await click('[data-server-rules-open]');
+  await until(() => checkRules('[data-server-rules-copy]'), 'published rules match preview');
+  console.log('PASS: formatting and draft import into server rules preserve the chat draft and render safely');
   const createChannel = async (name, expected, trigger = '[data-server-channel-create]') => {
     await click(trigger);
     await evaluate(`(() => {

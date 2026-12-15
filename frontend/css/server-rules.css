@@ -1,0 +1,131 @@
+/* Source and preview share the same editing space and member-facing renderer. */
+.rules-head, .rule-tools, .rule-inline-tools, #rule-languages, .rule-counts {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.rules-head, .rule-counts { justify-content: space-between; }
+.rules-head { gap: 12px; }
+.rule-tools, #rule-languages { flex-wrap: wrap; }
+.rule-tools { margin-top: 16px; }
+.rule-inline-tools {
+    gap: 0;
+    border: 1px solid #e6d3c4;
+    border-radius: 8px;
+    background: white;
+}
+.mod-rule-editor :is(.rules-head, .rule-tools, #rule-languages) button {
+    height: 32px;
+    padding: 5px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.mod-rule-editor .rule-inline-tools button {
+    width: 34px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    font: 14px Georgia, serif;
+}
+.mod-rule-editor .rule-inline-tools button:last-child { font: 600 12px Consolas, monospace; }
+.mod-rule-editor .rule-tools svg { width: 15px; height: 15px; flex-basis: 15px; }
+.mod-rule-editor button:is([aria-expanded="true"], [aria-pressed="true"]) {
+    color: #903f1f;
+    background: #f8e5d6;
+    border-color: #d69b78;
+}
+#rule-languages, #rule-imports {
+    flex-shrink: 0;
+    padding: 10px;
+    margin-top: 8px;
+    border-radius: 10px;
+    border: 1px solid var(--mod-line);
+    background: var(--mod-faint);
+}
+#rule-imports {
+    max-height: clamp(160px, 32vh, 270px);
+    padding: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+.rule-sources { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+.rule-sources:not(:empty), [data-rule-more], #rule-imports [role="status"]:not(:empty) { margin-top: 10px; }
+.mod-rule-editor .rule-sources button {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 10px;
+    padding: 9px 12px;
+}
+.rule-sources :is(strong, span, code) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    min-width: 0;
+}
+.rule-sources span { color: var(--mod-muted); font-weight: 400; }
+.rule-sources code { flex-basis: 100%; color: #523c31; font-weight: normal; }
+.mod-rule-editor :is(textarea, .rule-preview) {
+    flex: 1;
+    min-height: 160px;
+    padding: 14px;
+    margin: 10px 0 6px;
+    line-height: 1.65;
+    tab-size: 4;
+}
+.rule-preview {
+    outline-offset: -2px;
+    border: 1px solid var(--mod-line);
+    border-radius: 8px;
+    font-size: .95rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    scrollbar-width: thin;
+}
+.rule-counts { flex-wrap: wrap; min-height: 18px; }
+.rule-counts small { font-size: 11px; }
+.mod-rule-editor .rule-issue { color: #9c3735; }
+.mod-rule-editor .rule-issue:empty, .rule-counts small:empty { display: none; }
+.rule-counts [data-mod-count] { margin-left: auto; }
+.rule-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rule-text code {
+    background: #70422612;
+    color: #763e27;
+    border-radius: 4px;
+    padding: .08em .28em;
+    font: .93em Consolas, monospace;
+}
+.rule-code {
+    border-radius: 9px;
+    border: 1px solid #e6d9ce;
+    overflow: hidden;
+    background: #fbf6f0;
+    min-width: 0;
+    white-space: normal;
+}
+.rule-code + *, * + .rule-code { margin-top: 12px; }
+.rule-code > div {
+    background: #f6ede4;
+    padding: 6px 12px;
+    color: #80533d;
+    font: 600 11px/1.5 "Segoe UI", system-ui, sans-serif;
+}
+.rule-code .chat-code-block {
+    margin: 0;
+    width: 100%;
+    max-height: min(42vh, 360px);
+    padding: 12px;
+    font-size: 13px;
+    border: 0;
+    background: transparent;
+    border-radius: 0;
+    overflow: auto;
+}
+@media (max-width: 540px) {
+    .mod-rule-editor .rule-inline-tools { flex-basis: 100%; }
+    .mod-rule-editor .rule-inline-tools button, .mod-rule-editor .rule-tools > button { flex: 1; }
+    .mod-rule-editor .rule-tools { margin-top: 9px; }
+    .rule-counts [data-mod-count] { text-align: left; }
+}

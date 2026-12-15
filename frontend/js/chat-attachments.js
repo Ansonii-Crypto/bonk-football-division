@@ -36,10 +36,16 @@
         return "";
     }
 
-    function bindCodeInput(field, languageInput, caret) {
+    function bindCodeInput(field, languageInput, caret, locate = null) {
+        const region = () => locate ? locate() : { language: languageInput.value, bodyStart: 0 };
         const updateCaret = () => {
             const offset = field.selectionDirection === "backward" ? field.selectionStart : field.selectionEnd;
-            const lines = field.value.slice(0, offset).split("\n");
+            const block = region();
+            if (!block) {
+                caret.textContent = "";
+                return;
+            }
+            const lines = field.value.slice(block.bodyStart, offset).split("\n");
             const column = Array.from(lines.at(-1)).length + 1;
             caret.textContent = "Line " + lines.length + ", column " + column;
         };
@@ -64,15 +70,17 @@
         field.addEventListener("keydown", (event) => {
             if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
             if (event.key !== "Tab" && event.key !== "Enter") return;
-            const before = field.value.slice(0, field.selectionStart);
+            const block = region();
+            if (!block) return;
+            const before = field.value.slice(block.bodyStart, field.selectionStart);
             const line = before.slice(before.lastIndexOf("\n") + 1);
             if (event.key === "Tab" && !event.shiftKey) {
                 let column = 0;
                 for (const character of line) column += character === "\t" ? indentWidth - column % indentWidth : 1;
                 event.preventDefault();
                 replaceSelection(event, " ".repeat(indentWidth - column % indentWidth));
-            } else if (event.key === "Enter" && languageInput.value !== "text") {
-                const language = languageInput.value;
+            } else if (event.key === "Enter" && block.language !== "text") {
+                const language = block.language;
                 const indent = line.match(/^[\t ]*/)[0];
                 const trimmed = line.trimEnd();
                 const closer = language === "html"
@@ -88,9 +96,10 @@
         });
 
         field.addEventListener("beforeinput", (event) => {
-            if (languageInput.value !== "html" || event.isComposing || event.inputType !== "insertText" ||
+            const block = region();
+            if (block?.language !== "html" || event.isComposing || event.inputType !== "insertText" ||
                 event.data !== ">" || field.selectionStart !== field.selectionEnd) return;
-            const before = field.value.slice(0, field.selectionStart);
+            const before = field.value.slice(block.bodyStart, field.selectionStart);
             const closer = htmlClosingTag(before);
             if (!closer || field.value.slice(field.selectionEnd).trimStart().toLowerCase().startsWith(closer.toLowerCase())) return;
             replaceSelection(event, ">" + closer, 1);
@@ -520,6 +529,9 @@
         window.addEventListener("resize", positionPreview);
 
         return {
+            currentCode() {
+                return draft ? { language: codeLanguage(draft), text: draft.text } : null;
+            },
             edit(editorRoot, body, block) {
                 body = typeof body === "string" ? body : "";
                 if (!isCodeBlock(block)) {
@@ -646,5 +658,5 @@
         return `<div class="${classes.join(" ")}" style="--chat-code-width:${block.width}%">${content}</div>`;
     }
 
-    window.omexiChatAttachments = Object.freeze({ mount, render, isCodeBlock });
+    window.omexiChatAttachments = Object.freeze({ mount, render, isCodeBlock, codeMarkup, bindCodeInput });
 })();

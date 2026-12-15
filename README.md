@@ -95,7 +95,11 @@ Roles can control reading, sending, replying, attaching code, pinging members, e
 
 ## Server rules and moderation
 
-Select **Rules** beside **Overview** in the channel list or **Server rules** at the beginning of a channel. Everyone sees the same read-only page. The owner can publish up to 4,000 characters of plain text in **Server settings → Rules**. The page updates when the owner saves. Each server sets its own rules. No action here affects another server, a group or a direct message.
+Select **Rules** beside **Overview** in the channel list or **Server rules** at the beginning of a channel. Everyone sees the same read-only page. Owners can write rules in **Server settings → Rules**. Use the formatting buttons for **bold**, *italics*, strikethrough and inline code. Select text first to wrap it, or choose a format and start typing. **Preview** shows what members will see. **Save changes** publishes the draft and updates the open rules page. Each server sets its own rules. No action here affects another server, a group or a direct message.
+
+Use **Code block** to choose plain text, HTML, CSS, JavaScript or Python. Place your cursor inside an existing block to change its language. **Import** shows the current channel’s attached draft and code from messages in this server. Selecting an attachment copies its code and language at the cursor. Captions and side notes stay in chat. Later edits or deletions of the original message leave the published example intact. Rules allow 4,000 characters of text and formatting, 8,000 per code block and 36,000 overall.
+
+In **Server settings → Members**, search by name or user ID, then open **Filters** to combine a role, a local join date range and minimum or maximum message counts. Both dates are inclusive. Role filters match all assigned roles, including those below the highest one. Use **No extra roles** to find members with only Everyone and a maximum of **0** to find members with no remaining posts. Sort by join date or message count. The list uses the latest join date and only counts messages still in this server. It’s available to owners and moderators with member action permissions.
 
 To delegate, go to **Server settings → Roles → Member moderation**. Each of the five permissions starts off. Grant only the ones you want, save the role, then assign it to members. The owner always has access. A moderator needs the relevant permission and a higher role priority than the member they act on. Nobody can moderate the owner.
 

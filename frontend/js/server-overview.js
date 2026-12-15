@@ -126,8 +126,7 @@
         }
 
         function displayRules(result) {
-            rulesCopy.textContent = result.rules || "The owner hasn’t published any rules yet.";
-            rulesCopy.classList.toggle("is-empty", !result.rules);
+            window.omexiRuleFormat.render(rulesCopy, result.rules);
             setBackground(rulesPage, result.background);
             rulesStatus.textContent = "";
         }

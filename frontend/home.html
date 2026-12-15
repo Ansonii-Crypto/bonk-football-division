@@ -32,7 +32,8 @@
         <link rel="stylesheet" href="css/colour-picker.css?v=2" />
         <link rel="stylesheet" href="css/server-rail.css?v=8" />
         <link rel="stylesheet" href="css/server-chat.css?v=9" />
-        <link rel="stylesheet" href="css/server-moderation.css?v=2" />
+        <link rel="stylesheet" href="css/server-moderation.css?v=3" />
+        <link rel="stylesheet" href="css/server-rules.css?v=1" />
         <link rel="stylesheet" href="css/dm-settings.css?v=1" />
         <link rel="stylesheet" href="css/actions.css?v=1" />
         <link rel="stylesheet" href="css/mentions.css?v=1" />
@@ -1859,7 +1860,7 @@
         <script src="/js/group-card-templates.js?v=1"></script>
         <script src="/js/chat-formatting.js?v=3"></script>
         <script src="/vendor/prism.js?v=1.30.0" data-manual></script>
-        <script src="/js/chat-attachments.js?v=9"></script>
+        <script src="/js/chat-attachments.js?v=10"></script>
         <script src="/js/mentions.js?v=2"></script>
         <script src="/js/roles.js?v=5"></script>
         <script src="/js/group-cards.js?v=3"></script>
@@ -1877,9 +1878,11 @@
         <script src="/js/user-settings.js?v=11"></script>
         <script src="/js/chat-avatar.js?v=4"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
-        <script src="/js/api.js?v=19" defer></script>
-        <script src="/js/server-overview.js?v=4" defer></script>
-        <script src="/js/server-moderation.js?v=2" defer></script>
+        <script src="/js/api.js?v=20" defer></script>
+        <script src="/js/rule-format.js?v=1" defer></script>
+        <script src="/js/server-rules.js?v=1" defer></script>
+        <script src="/js/server-overview.js?v=5" defer></script>
+        <script src="/js/server-moderation.js?v=3" defer></script>
         <script src="/js/server-notices.js?v=1" defer></script>
         <script src="/js/server-rail.js?v=15" defer></script>
         <script src="../js/main.js?v=12" defer></script>
@@ -9783,6 +9786,9 @@
         };
 
         let activeServerChannel = null;
+        // A rules import takes a copy and never sends or clears the chat draft.
+        window.omexiCurrentServerCode = serverId =>
+            activeServerChannel?.serverId === serverId ? chatAttachments.currentCode() : null;
         let groupChatBeforeServer = null;
         window.addEventListener("omexi:removed-from-server", ({ detail }) => {
             showToast(detail.action === "ban" ? "You were banned from " + detail.name + "." : "You were removed from " + detail.name + ".", "error");

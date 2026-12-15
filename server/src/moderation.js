@@ -1,6 +1,7 @@
 const { all, get, withWriteTransaction } = require("./db");
 const { requireAuth } = require("./auth");
 const { permissionsFor } = require("./roles");
+const ruleFormat = require("../../frontend/js/rule-format");
 
 const actions = {
     warn: "warn_members",
@@ -150,8 +151,10 @@ function record({ write, serverId, actor }, action, target, reason = "", until =
 async function saveRules(context) {
     const { actor, serverId, body, write } = context;
     if (!actor.is_owner) return forbidden;
-    if (!isText(body?.rules, 4000)) return { status: 400, error: "Use up to 4,000 characters for server rules." };
-    const rules = body.rules.trim();
+    if (!isText(body?.rules, ruleFormat.maxLength)) return { status: 400, error: "Invalid or oversized server rules." };
+    const rules = body.rules.replace(/\r\n?/g, "\n").trim();
+    const { issue } = ruleFormat.parse(rules);
+    if (issue) return { status: 400, error: issue };
     await write(`INSERT INTO server_rules(server_id, rules) VALUES (?, ?)
         ON CONFLICT(server_id) DO UPDATE SET rules = excluded.rules`, [serverId, rules]);
     await record(context, "rules");

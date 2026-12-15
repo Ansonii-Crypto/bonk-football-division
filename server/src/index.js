@@ -1541,6 +1541,47 @@ const readStoredCodeBlock = (storedCode, caption) => {
     }
 };
 
+app.get("/api/servers/:id/rule-attachments", requireAuth, async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const serverId = Number(req.params.id);
+    if (!Number.isSafeInteger(serverId) || serverId < 1 || String(serverId) !== req.params.id) {
+        return res.status(404).json({ error: "Server not found." });
+    }
+    const server = await get(`
+        SELECT s.owner_user_id FROM servers s
+        JOIN server_members sm ON sm.server_id = s.id
+        WHERE s.id = ? AND sm.user_id = ?
+    `, [serverId, req.user.id]);
+    if (!server) return res.status(404).json({ error: "Server not found." });
+    if (server.owner_user_id !== req.user.id) {
+        return res.status(403).json({ error: "Only the server owner can import code into rules." });
+    }
+
+    const { before } = req.query;
+    if (before !== undefined && (typeof before !== "string" || !/^[1-9]\d*$/.test(before) || !Number.isSafeInteger(Number(before)))) {
+        return res.status(400).json({ error: "Invalid page cursor." });
+    }
+    const pageSize = 12;
+    const rows = await all(`
+        SELECT m.id, sc.name AS channel_name, m.created_at, m.code_block,
+               COALESCE(NULLIF(u.public_username, ''), u.username) AS username
+        FROM server_channels sc
+        JOIN channels c ON c.server_channel_id = sc.id AND c.type = 'server'
+        JOIN messages m ON m.channel_id = c.id
+        JOIN users u ON u.id = m.user_id
+        WHERE sc.server_id = ? AND m.code_block IS NOT NULL AND m.id < ?
+        ORDER BY m.id DESC LIMIT ?
+    `, [serverId, Number(before ?? Number.MAX_SAFE_INTEGER), pageSize + 1]);
+    const attachments = [];
+    for (const { code_block, ...source } of rows.slice(0, pageSize)) {
+        // Rule imports need the code alone. Leave captions and side notes in chat.
+        const block = readStoredCodeBlock(code_block, "");
+        if (block) attachments.push({ ...source, language: block.language ?? "text", text: block.text });
+    }
+    // Advance past damaged attachments as well as the ones we could display.
+    return res.json({ attachments, next_cursor: rows.length > pageSize ? rows[pageSize - 1].id : null });
+});
+
 const editCodeBlockCaptions = (storedCode, oldCaption, caption, captionLengths) => {
     const block = readStoredCodeBlock(storedCode, oldCaption);
     const lengths = captionLengths === undefined ? block?.caption_lengths : captionLengths;
