@@ -19,6 +19,7 @@ function createHarness(html) {
   const events = new Map();
   const requests = [];
   const friendRefreshes = [];
+  const codeRefreshes = [];
   const dmRefreshes = [];
   let timerId = 0;
   let failConstructor = false;
@@ -64,7 +65,7 @@ function createHarness(html) {
   const math = Object.create(Math);
   math.random = () => 0.5;
   const control = new Function('window', 'navigator', 'WebSocket', 'api', 'setTimeout',
-    'clearTimeout', 'renderMessages', 'loadFriendRequestState', 'loadDmConversations', 'Math', `
+    'clearTimeout', 'renderMessages', 'loadFriendRequestState', 'loadDmConversations', 'friendCode', 'Math', `
       let socket = null, subscribedChannelId = null, pendingChannelId = null;
       let currentChannelId = 42;
       let currentFocus = "";
@@ -87,10 +88,11 @@ function createHarness(html) {
       const id = ++timerId;
       timers.set(id, { callback, delay });
       return id;
-    }, (id) => timers.delete(id), () => {}, () => friendRefreshes.push(true), () => dmRefreshes.push(true), math);
+    }, (id) => timers.delete(id), () => {}, () => friendRefreshes.push(true), () => dmRefreshes.push(true),
+    { sync: () => codeRefreshes.push(true) }, math);
 
   return {
-    control, sockets, timers, requests, friendRefreshes, dmRefreshes, navigator,
+    control, sockets, timers, requests, friendRefreshes, codeRefreshes, dmRefreshes, navigator,
     event: (name) => { for (const listener of events.get(name) || []) listener(); },
     runTimer: () => {
       assert.equal(timers.size, 1);
@@ -109,6 +111,9 @@ test('home.html: friend and DM state refresh on (re)connection and on their even
   harness.control.connectSocket();
   harness.sockets[0].emit('open');
   assert.equal(harness.friendRefreshes.length, 1);
+  assert.equal(harness.codeRefreshes.length, 1);
+  harness.sockets[0].emit('message', { data: JSON.stringify({ type: 'friend_code_changed' }) });
+  assert.equal(harness.codeRefreshes.length, 2);
   assert.equal(harness.dmRefreshes.length, 1);
   harness.sockets[0].emit('message', { data: JSON.stringify({ type: 'friends_changed' }) });
   assert.equal(harness.friendRefreshes.length, 2);
@@ -119,6 +124,7 @@ test('home.html: friend and DM state refresh on (re)connection and on their even
   harness.runTimer();
   harness.sockets[1].emit('open');
   assert.equal(harness.friendRefreshes.length, 3);
+  assert.equal(harness.codeRefreshes.length, 3);
   assert.equal(harness.dmRefreshes.length, 3);
 });
 

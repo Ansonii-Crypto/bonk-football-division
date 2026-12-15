@@ -9,19 +9,21 @@
         </style>
         <link rel="stylesheet" href="css/main.css?v=9" />
         <link rel="stylesheet" href="css/chat-formatting.css?v=5" />
-        <link rel="stylesheet" href="css/chat-attachments.css?v=10" />
-        <link rel="stylesheet" href="css/context-menu.css?v=1" />
+        <link rel="stylesheet" href="css/chat-attachments.css?v=11" />
+        <link rel="stylesheet" href="css/context-menu.css?v=2" />
         <link rel="stylesheet" href="css/group-cards.css?v=5" />
         <link rel="stylesheet" href="css/group-chat.css?v=7" />
         <link rel="stylesheet" href="css/profile-surfaces.css?v=1" />
+        <link rel="stylesheet" href="css/friend-code.css?v=1" />
         <link rel="stylesheet" href="css/chat-panels.css?v=5" />
         <link rel="stylesheet" href="css/dm-sidebar.css?v=2" />
-        <link rel="stylesheet" href="css/group-editor.css?v=5" />
-        <link rel="stylesheet" href="css/user-settings.css?v=10" />
-        <link rel="stylesheet" href="css/colour-picker.css?v=1" />
-        <link rel="stylesheet" href="css/server-rail.css?v=7" />
+        <link rel="stylesheet" href="css/group-editor.css?v=6" />
+        <link rel="stylesheet" href="css/user-settings.css?v=11" />
+        <link rel="stylesheet" href="css/colour-picker.css?v=2" />
+        <link rel="stylesheet" href="css/server-rail.css?v=8" />
         <link rel="stylesheet" href="css/server-chat.css?v=5" />
         <link rel="stylesheet" href="css/dm-settings.css?v=1" />
+        <link rel="stylesheet" href="css/actions.css?v=1" />
     </head>
     <body class="home-body" data-auth-pending>
         <div class="page home">
@@ -305,7 +307,7 @@
                                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
                                             <span>Groups</span>
                                         </button>
-                                        <button class="dm-header-invite" type="button" data-groups-invite aria-label="Copy group invite" title="Copy group invite">
+                                        <button class="dm-header-invite" type="button" data-groups-invite aria-label="Invite to group" title="Invite to group" aria-haspopup="dialog" aria-controls="server-invite-dialog">
                                             <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chat-invite-icon" /></svg>
                                             <span>Invite</span>
                                         </button>
@@ -326,7 +328,7 @@
                                         </svg>
                                     </button>
                                 </div>
-                            <div class="dm-thread">
+                            <div class="dm-thread" tabindex="0" role="region" aria-label="Conversation history" aria-keyshortcuts="Shift+F10">
                                 <div class="dm-message">
                                     <span class="dm-user-avatar-mini" aria-hidden="true"></span>
                                     <div class="dm-message-body">
@@ -391,8 +393,11 @@
                                         <div class="friends-request-composer" id="friend-request-composer" data-friend-request-composer hidden>
                                             <div class="friends-request-intro">
                                                 <p class="friends-request-kicker">New connection</p>
-                                                <h3 class="friends-request-heading">Send a friend request</h3>
-                                                <p class="friends-request-copy">Type an Omexi handle or quicksend someone from your shared spaces.</p>
+                                                <h3 class="friends-request-heading">Add a friend</h3>
+                                            </div>
+                                            <div class="friend-code-modes" role="group" aria-label="How to add a friend">
+                                                <button type="button" aria-pressed="true" data-friend-add-mode="request">Send request</button>
+                                                <button type="button" aria-pressed="false" data-friend-add-mode="code">Friend code</button>
                                             </div>
                                             <form class="friends-request-form" data-friend-request-form>
                                                 <label class="friends-request-label" for="friend-request-input">Friend handle</label>
@@ -401,6 +406,15 @@
                                                     <button class="friends-request-send" type="submit" data-friend-request-submit>Send request</button>
                                                 </div>
                                                 <p class="friends-request-helper" id="friend-request-helper" data-friend-request-helper>Use a username or full handle like <code>zimble#0001</code>.</p>
+                                            </form>
+                                            <form class="friends-request-form" data-friend-code-redeem hidden>
+                                                <label class="friends-request-label" for="friend-code-input">Their friend code</label>
+                                                <div class="friends-request-row">
+                                                    <input class="friends-request-input" id="friend-code-input" type="text" placeholder="Enter a 12-character code" aria-describedby="friend-code-helper" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" required />
+                                                    <button class="friends-request-send" type="submit">Add friend</button>
+                                                </div>
+                                                <p class="friends-request-helper" id="friend-code-helper" role="status">Codes are case-sensitive. You’ll become friends immediately.</p>
+                                                <button class="friend-code-link" type="button" data-friend-code-manage>Manage my friend code</button>
                                             </form>
                                             <div class="friends-request-suggestions">
                                                 <div class="friends-request-header">
@@ -685,6 +699,7 @@
                             <div class="user-settings-tabs" role="tablist" aria-label="User settings tabs">
                                 <button class="user-settings-tab is-active" type="button" role="tab" id="user-settings-tab-overview" aria-selected="true" aria-controls="user-settings-panel-overview" tabindex="0" data-user-settings-tab="overview">Profile</button>
                                 <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-appearance" aria-selected="false" aria-controls="user-settings-panel-appearance" tabindex="-1" data-user-settings-tab="appearance">Appearance</button>
+                                <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-friend-code" aria-selected="false" aria-controls="user-settings-panel-friend-code" tabindex="-1" data-user-settings-tab="friend-code">Friend code</button>
                                 <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-privacy" aria-selected="false" aria-controls="user-settings-panel-privacy" tabindex="-1" data-user-settings-tab="privacy">Privacy</button>
                                 <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-security" aria-selected="false" aria-controls="user-settings-panel-security" tabindex="-1" data-user-settings-tab="security">Security</button>
                             </div>
@@ -707,16 +722,14 @@
                                                 <button class="user-settings-media-button" type="button" data-user-media-upload="avatar" disabled>Upload avatar</button>
                                                 <button class="user-settings-media-button" type="button" data-user-media-crop="avatar" hidden>Crop avatar</button>
                                                 <button class="user-settings-media-button" type="button" data-user-media-remove="avatar" hidden>Remove avatar</button>
-                                                <input type="file" data-user-media-file="avatar" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
                                             </div>
                                             <div class="user-settings-media-option">
                                                 <button class="user-settings-media-button" type="button" data-user-media-upload="banner" disabled>Upload banner</button>
                                                 <button class="user-settings-media-button" type="button" data-user-media-crop="banner" hidden>Crop banner</button>
                                                 <button class="user-settings-media-button" type="button" data-user-media-remove="banner" hidden>Remove banner</button>
-                                                <input type="file" data-user-media-file="banner" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
                                             </div>
                                         </div>
-                                        <p class="user-settings-copy">PNG, JPEG, GIF or WebP. Up to 4 MB per image.</p>
+                                        <p class="user-settings-copy">PNG, JPEG, GIF or WebP. Up to 4 MB per image after cropping.</p>
                                         <p class="user-settings-copy user-settings-media-status" role="status" data-user-media-status></p>
                                     </section>
                                     <div class="user-settings-row">
@@ -911,6 +924,46 @@
                                         <button class="user-settings-save" type="button" data-user-settings-save>Save changes</button>
                                     </div>
                                 </div>
+                                <div class="user-settings-panel" id="user-settings-panel-friend-code" role="tabpanel" aria-labelledby="user-settings-tab-friend-code" data-user-settings-panel="friend-code" hidden>
+                                    <div class="user-settings-header">
+                                        <h3 class="user-settings-title">Friend code</h3>
+                                        <p class="user-settings-copy">Anyone you share your code with can add you instantly in Friends → Add friend → Friend code. Share it only with people you trust.</p>
+                                    </div>
+                                    <section class="friend-code-card" aria-labelledby="friend-code-title">
+                                        <div class="friend-code-row">
+                                            <h4 class="user-settings-label" id="friend-code-title">Your code</h4>
+                                            <span class="friend-code-state" data-friend-code-state>Loading…</span>
+                                        </div>
+                                        <div class="friend-code-row" data-friend-code-active hidden>
+                                            <input class="user-settings-input" data-friend-code-value aria-label="Your friend code" readonly />
+                                            <button type="button" class="user-settings-link" data-friend-code-copy>Copy code</button>
+                                        </div>
+                                        <div class="friend-code-actions">
+                                            <button type="button" class="user-settings-link" data-friend-code-create hidden>Create code</button>
+                                            <button type="button" class="user-settings-media-button" data-friend-code-replace hidden>Replace code</button>
+                                            <button type="button" class="user-settings-media-button" data-friend-code-disable hidden>Turn off</button>
+                                            <button type="button" class="user-settings-media-button" data-friend-code-retry hidden>Retry</button>
+                                        </div>
+                                        <div data-friend-code-confirm hidden>
+                                            <p class="user-settings-copy">Your old code will stop working immediately. Your friends and blocked users will stay the same.</p>
+                                            <div class="friend-code-actions">
+                                                <button type="button" class="user-settings-media-button" data-friend-code-cancel>Cancel</button>
+                                                <button type="button" class="user-settings-link" data-friend-code-accept>Confirm</button>
+                                            </div>
+                                        </div>
+                                    </section>
+                                    <p class="user-settings-copy friend-code-feedback" data-friend-code-feedback role="status"></p>
+                                    <section class="user-settings-row" aria-labelledby="friend-code-block-title">
+                                        <h4 class="user-settings-label" id="friend-code-block-title">Blocked from using your code</h4>
+                                        <p class="user-settings-copy">Search people from your conversations, requests and shared spaces, or enter a user ID. This only affects your code. People can still send ordinary friend requests.</p>
+                                        <form class="friend-code-row" data-friend-code-block-form>
+                                            <input class="user-settings-input" type="search" aria-label="Search by name, handle or user ID" placeholder="Search by name, handle or user ID" data-friend-code-search autocomplete="off" maxlength="64" disabled />
+                                            <button type="submit" class="user-settings-media-button" data-friend-code-block-id hidden>Block ID</button>
+                                        </form>
+                                        <div class="friend-code-list" data-friend-code-results aria-live="polite"></div>
+                                        <div class="friend-code-list" data-friend-code-blocks></div>
+                                    </section>
+                                </div>
                                 <div class="user-settings-panel" id="user-settings-panel-privacy" role="tabpanel" aria-labelledby="user-settings-tab-privacy" data-user-settings-panel="privacy" hidden>
                                     <div class="user-settings-header">
                                         <h3 class="user-settings-title">Privacy</h3>
@@ -931,37 +984,6 @@
                                     </div>
                                     <a class="user-settings-link" href="/settings.html">Manage password and sessions</a>
                                 </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="group-modal" data-group-modal aria-hidden="true">
-                        <button class="group-modal-scrim" type="button" data-group-close aria-label="Close group options"></button>
-                        <div class="group-modal-card" role="dialog" aria-modal="true" aria-label="Group options">
-                            <p class="group-modal-title">Add group</p>
-                            <div class="group-modal-actions">
-                                <button class="group-modal-action" type="button" data-group-create>Create group</button>
-                                <button class="group-modal-action" type="button" data-group-join>Join group</button>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="group-modal" data-group-join-modal aria-hidden="true">
-                        <button class="group-modal-scrim" type="button" data-group-join-close aria-label="Close join group"></button>
-                        <div class="group-modal-card" role="dialog" aria-modal="true" aria-label="Join group">
-                            <p class="group-modal-title">Join group</p>
-                            <div class="group-modal-row">
-                                <input class="group-modal-input" type="text" placeholder="Invite code" aria-label="Group invite code" />
-                                <button class="group-modal-action" type="button" data-group-join-submit>Join</button>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="group-modal" data-group-create-modal aria-hidden="true">
-                        <button class="group-modal-scrim" type="button" data-group-create-close aria-label="Close create group"></button>
-                        <div class="group-modal-card" role="dialog" aria-modal="true" aria-label="Create group">
-                            <p class="group-modal-title">Create group</p>
-                            <div class="group-modal-icon" aria-hidden="true"></div>
-                            <div class="group-modal-row">
-                                <input class="group-modal-input" type="text" placeholder="Group name" aria-label="Group name" />
-                                <button class="group-modal-action" type="button" data-group-create-submit>Create</button>
                             </div>
                         </div>
                     </div>
@@ -1066,53 +1088,7 @@
                                 </div>
                                 <div class="group-settings-toolbar-actions">
                                     <button class="group-settings-action" type="button" data-group-settings-discard>Discard</button>
-                                    <button class="group-settings-action group-settings-toolbar-apply" type="button" data-group-settings-apply>Apply</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="group-media-modal" data-group-media-modal aria-hidden="true">
-                        <button class="group-media-scrim" type="button" data-group-media-close aria-label="Close media picker"></button>
-                        <div class="group-media-card" role="dialog" aria-modal="true" aria-label="Group media picker">
-                            <div class="group-media-header">
-                                <p class="group-media-title" data-group-media-title>Update media</p>
-                                <div class="group-media-tabs" role="tablist">
-                                    <button class="group-media-tab is-active" type="button" data-group-media-tab="upload">Upload</button>
-                                    <button class="group-media-tab" type="button" data-group-media-tab="paste">Paste / Drop</button>
-                                    <button class="group-media-tab" type="button" data-group-media-tab="link">Link</button>
-                                </div>
-                            </div>
-                            <div class="group-media-preview">
-                                <div class="group-media-preview-frame" data-group-media-frame>
-                                    <img class="group-media-preview-image" alt="" data-group-media-preview />
-                                    <div class="group-media-crop" data-group-media-crop>
-                                        <span class="group-media-handle" data-group-media-handle="nw"></span>
-                                        <span class="group-media-handle" data-group-media-handle="ne"></span>
-                                        <span class="group-media-handle" data-group-media-handle="sw"></span>
-                                        <span class="group-media-handle" data-group-media-handle="se"></span>
-                                    </div>
-                                </div>
-                                <p class="group-media-preview-label" data-group-media-preview-label>Preview</p>
-                                <div class="group-media-controls">
-                                    <button class="group-media-control" type="button" data-group-media-crop-toggle>Crop</button>
-                                    <button class="group-media-control" type="button" data-group-media-crop-apply>Apply crop</button>
-                                    <button class="group-media-control" type="button" data-group-media-apply>Use image</button>
-                                </div>
-                            </div>
-                            <div class="group-media-panels">
-                                <div class="group-media-panel is-active" data-group-media-panel="upload">
-                                    <input class="group-media-input" type="file" accept="image/*" data-group-media-file />
-                                </div>
-                                <div class="group-media-panel" data-group-media-panel="paste">
-                                    <div class="group-media-dropzone" data-group-media-dropzone>
-                                        <p>Drop an image here or paste (Ctrl+V).</p>
-                                    </div>
-                                </div>
-                                <div class="group-media-panel" data-group-media-panel="link">
-                                    <div class="group-media-input-group">
-                                        <input class="group-media-input" type="url" placeholder="Paste image URL" aria-label="Image URL" data-group-media-link />
-                                        <button class="group-media-reload" type="button" data-group-media-load>Load</button>
-                                    </div>
+                                    <button class="group-settings-action group-settings-toolbar-apply" type="button" data-group-settings-apply>Save changes</button>
                                 </div>
                             </div>
                         </div>
@@ -1125,7 +1101,7 @@
                                 <div class="group-layout-actions">
                                     <button class="group-layout-templates" type="button" data-group-layout-templates aria-expanded="false">Templates</button>
                                     <button class="group-layout-reset" type="button" data-group-layout-reset>Reset all</button>
-                                    <button class="group-layout-apply" type="button" data-group-layout-apply>Apply layout</button>
+                                    <button class="group-layout-apply" type="button" data-group-layout-apply>Save changes</button>
                                 </div>
                             </div>
                             <div class="group-layout-body">
@@ -1441,8 +1417,7 @@
                                         <div class="server-icon-upload">
                                             <span class="server-icon-preview" data-server-icon-preview aria-hidden="true"></span>
                                             <div>
-                                                <label class="server-dialog-action" for="server-create-icon">Choose image</label>
-                                                <input class="server-image-input" id="server-create-icon" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+                                                <button class="server-dialog-action" type="button" id="server-create-icon">Choose image</button>
                                                 <button class="server-dialog-action" type="button" data-server-remove-icon hidden>Remove</button>
                                             </div>
                                         </div>
@@ -1513,9 +1488,6 @@
             </div>
         </div>
 
-        <div class="dm-message-action-panel" id="server-actions" role="menu" aria-label="Server actions" aria-hidden="true">
-            <button class="dm-message-action" type="button" role="menuitem" tabindex="-1">Leave server</button>
-        </div>
         <template id="server-channel-invite-button">
             <button class="server-channel-invite" type="button" data-server-invite-open
                 aria-haspopup="dialog" aria-controls="server-invite-dialog">
@@ -1531,8 +1503,9 @@
                 <label for="server-invite-code">Invite code</label>
                 <div class="server-dialog-invite-row">
                     <input id="server-invite-code" spellcheck="false" readonly autofocus />
-                    <button class="server-dialog-action" type="button" data-server-copy>Copy</button>
+                    <button class="server-dialog-action server-dialog-action--primary" type="button" data-server-copy>Copy</button>
                 </div>
+                <p class="server-dialog-note">Share this code exactly as shown. Capital letters matter.</p>
                 <p class="server-dialog-status" data-server-copy-status role="status" hidden></p>
             </div>
         </dialog>
@@ -1555,10 +1528,19 @@
                 <button class="server-dialog-close" type="button" data-server-close aria-label="Close">×</button>
             </div>
             <div class="server-dialog-choices" data-server-panel="choose">
-                <button class="server-dialog-action" type="button" data-server-panel-target="create">Create</button>
-                <button class="server-dialog-action" type="button" data-server-panel-target="join">Join</button>
+                <button class="server-dialog-action" type="button" data-server-panel-target="create" data-group-create>Create</button>
+                <button class="server-dialog-action" type="button" data-server-panel-target="join" data-group-join>Join</button>
             </div>
-            <form class="server-dialog-panel" data-server-panel="join" hidden>
+            <form class="server-dialog-panel" data-server-panel="create" data-group-create-modal hidden>
+                <label for="group-create-name">Group name</label>
+                <input id="group-create-name" name="name" autocomplete="off" required maxlength="48" />
+                <p class="server-dialog-status" role="alert" hidden></p>
+                <div class="server-dialog-footer">
+                    <button class="server-dialog-action" type="button" data-server-panel-target="choose">Back</button>
+                    <button class="server-dialog-action server-dialog-action--primary" type="submit" data-group-create-submit>Create group</button>
+                </div>
+            </form>
+            <form class="server-dialog-panel" data-server-panel="join" data-group-join-modal hidden>
                 <label for="server-join-code">Invite code</label>
                 <input id="server-join-code" name="invite" autocapitalize="none" autocomplete="off" spellcheck="false"
                     aria-describedby="server-join-help" required />
@@ -1566,7 +1548,7 @@
                 <p class="server-dialog-status" data-server-error role="alert" hidden></p>
                 <div class="server-dialog-footer">
                     <button class="server-dialog-action" type="button" data-server-panel-target="choose">Back</button>
-                    <button class="server-dialog-action server-dialog-action--primary" type="submit">Join server</button>
+                    <button class="server-dialog-action server-dialog-action--primary" type="submit" data-group-join-submit>Join server</button>
                 </div>
             </form>
         </dialog>
@@ -1604,11 +1586,12 @@
                 <p class="server-dialog-status" data-dm-settings-error role="alert" hidden></p>
                 <div class="server-dialog-footer">
                     <button class="server-dialog-action" type="button" data-dm-settings-dismiss>Cancel</button>
-                    <button class="server-dialog-action server-dialog-action--primary" type="submit" disabled>Apply</button>
+                    <button class="server-dialog-action server-dialog-action--primary" type="submit" disabled>Save changes</button>
                 </div>
             </form>
         </dialog>
 
+        <script src="/js/context-menu.js?v=1"></script>
         <script src="/js/group-layout-model.js?v=1"></script>
         <script src="/js/group-card-templates.js?v=1"></script>
         <script src="/js/chat-formatting.js?v=1"></script>
@@ -1618,15 +1601,17 @@
         <script src="/js/group-memberships.js?v=2"></script>
         <script src="/js/colour-picker.js?v=2"></script>
         <script src="/js/group-chat-background.js?v=4"></script>
+        <script src="/js/invites.js?v=1"></script>
         <script src="/js/dm-settings.js?v=1"></script>
         <script src="/js/profile-surfaces.js?v=1"></script>
+        <script src="/js/friend-code.js?v=1"></script>
         <script src="/js/group-editor.js?v=4"></script>
-        <script src="/js/profile-crop.js?v=2"></script>
-        <script src="/js/user-settings.js?v=8"></script>
+        <script src="/js/profile-crop.js?v=3"></script>
+        <script src="/js/user-settings.js?v=9"></script>
         <script src="/js/chat-avatar.js?v=3"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
-        <script src="/js/api.js?v=13" defer></script>
-        <script src="/js/server-rail.js?v=8" defer></script>
+        <script src="/js/api.js?v=14" defer></script>
+        <script src="/js/server-rail.js?v=9" defer></script>
         <script src="../js/main.js?v=11" defer></script>
         <script>
     const setHomeCount = (name, count) => {
@@ -1944,18 +1929,6 @@
         const friendsSideOutgoingCount = document.querySelector("[data-friends-side-count='outgoing']");
         const groupsSearch = document.querySelector(".groups-search");
         const groupAddButtons = document.querySelectorAll("[data-group-add]");
-        const groupModal = document.querySelector("[data-group-modal]");
-        const groupModalClose = groupModal ? groupModal.querySelector("[data-group-close]") : null;
-        const groupCreateButtons = document.querySelectorAll("[data-group-create]");
-        const groupJoinButtons = document.querySelectorAll("[data-group-join]");
-        const groupJoinModal = document.querySelector("[data-group-join-modal]");
-        const groupJoinClose = groupJoinModal ? groupJoinModal.querySelector("[data-group-join-close]") : null;
-        const groupCreateModal = document.querySelector("[data-group-create-modal]");
-        const groupCreateClose = groupCreateModal ? groupCreateModal.querySelector("[data-group-create-close]") : null;
-        const groupJoinSubmit = groupJoinModal ? groupJoinModal.querySelector("[data-group-join-submit]") : null;
-        const groupCreateSubmit = groupCreateModal ? groupCreateModal.querySelector("[data-group-create-submit]") : null;
-        const groupJoinInput = groupJoinModal ? groupJoinModal.querySelector(".group-modal-input") : null;
-        const groupCreateInput = groupCreateModal ? groupCreateModal.querySelector(".group-modal-input") : null;
         const groupsPanel = document.querySelector("[data-groups-panel]");
         const groupsGrid = document.querySelector("[data-groups-grid]");
         const groupsEmpty = document.querySelector("[data-groups-empty]");
@@ -1975,22 +1948,6 @@
         const groupSettingsClose = groupSettingsModal ? groupSettingsModal.querySelector("[data-group-settings-close]") : null;
         const groupSettingsTabs = groupSettingsModal ? groupSettingsModal.querySelectorAll("[data-group-settings-tab]") : [];
         const groupSettingsPanels = groupSettingsModal ? groupSettingsModal.querySelectorAll("[data-group-settings-panel]") : [];
-        const groupMediaModal = document.querySelector("[data-group-media-modal]");
-        const groupMediaClose = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-close]") : null;
-        const groupMediaTabs = groupMediaModal ? groupMediaModal.querySelectorAll("[data-group-media-tab]") : [];
-        const groupMediaPanels = groupMediaModal ? groupMediaModal.querySelectorAll("[data-group-media-panel]") : [];
-        const groupMediaTitle = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-title]") : null;
-        const groupMediaFrame = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-frame]") : null;
-        const groupMediaPreview = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-preview]") : null;
-        const groupMediaPreviewLabel = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-preview-label]") : null;
-        const groupMediaFile = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-file]") : null;
-        const groupMediaLink = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-link]") : null;
-        const groupMediaLoad = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-load]") : null;
-        const groupMediaDropzone = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-dropzone]") : null;
-        const groupMediaCrop = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-crop]") : null;
-        const groupMediaCropToggle = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-crop-toggle]") : null;
-        const groupMediaCropApply = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-crop-apply]") : null;
-        const groupMediaApply = groupMediaModal ? groupMediaModal.querySelector("[data-group-media-apply]") : null;
         const groupMediaTriggers = document.querySelectorAll("[data-group-media-open]");
         const groupPreviewBanner = document.querySelector("[data-group-preview-banner]");
         const groupPreviewHero = document.querySelector(".group-preview-hero");
@@ -2230,17 +2187,8 @@
         const GROUP_MEMBERSHIPS_REFRESH_MS = 30_000;
         let activeGroupMembers = [];
         let activeGroup = null;
-        let groupMediaPreviewUrl = "";
-        let groupMediaPreviewCrop = null;
-        let groupMediaKind = "banner";
-        let groupMediaIsGif = false;
-        let groupMediaMimeType = "";
-        let groupMediaCropActive = false;
-        let groupMediaCropBox = { x: 0, y: 0, w: 0, h: 0 };
-        let groupMediaCropDrag = null;
         const groupMediaAssets = new Map();
         const groupSettingsMediaDraft = new Map();
-        let groupMediaReturnFocus = null;
         let groupLayoutDraft = null;
         let groupLayoutGesture = null;
         let groupLayoutSelectedKey = null;
@@ -2818,21 +2766,9 @@
             }
         };
 
-        const showGroupInvite = async (group) => {
-            const code = group?.invite_code;
-            if (!code) {
-                showToast("The invite is still unavailable. Try again once connected.", "error");
-                return;
-            }
-            if (navigator.clipboard?.writeText) {
-                try {
-                    await navigator.clipboard.writeText(code);
-                    return;
-                } catch (error) {
-                    // fallback below
-                }
-            }
-            window.prompt("Group invite code:", code);
+        const showGroupInvite = (group) => {
+            if (!group) return;
+            window.omexiInvites.share(group.name, () => group.invite_code || getGroupById(group.id)?.invite_code);
         };
 
         const getGroupById = (id) => groupsList.find((group) => String(group.id) === String(id));
@@ -3608,9 +3544,7 @@
             if (friendsAddButton) {
                 friendsAddButton.setAttribute("aria-expanded", friendRequestComposerOpen ? "true" : "false");
             }
-            if (friendRequestComposerOpen && friendRequestInput) {
-                friendRequestInput.focus();
-            }
+            friendCode.resetComposer();
         };
 
         const buildFriendListItemMarkup = (friend) => {
@@ -4091,6 +4025,7 @@
                 panel.classList.toggle("is-active", isActive);
                 panel.hidden = !isActive;
             });
+            friendCode.setVisible(value === "friend-code");
         };
 
         const normalizeMessageGroupPattern = (value) => {
@@ -4665,6 +4600,7 @@
             userSettingsModal.classList.remove("is-open");
             userSettingsModal.setAttribute("aria-hidden", "true");
             setUserSettingsTriggersExpanded(false);
+            friendCode.setVisible(false);
             userSettingsPatternDraft = messageGroupPattern;
             copyCurrentMessageGroupSurfaceColorsToDraft();
             syncUserSettingsPatternUi();
@@ -4689,6 +4625,12 @@
             setUserSettingsTriggersExpanded(true);
             window.omexiUserSettings?.onOpen(event?.currentTarget);
         };
+
+        const friendCode = window.omexiFriendCode.mount({
+            api,
+            onAdded: loadFriendRequestState,
+            openSettings: (event) => openUserSettingsModal(event, "friend-code")
+        });
 
         const applyUserSettings = async () => {
             if (!userSettingsNameInput || !userSettingsStatusInput) {
@@ -5011,64 +4953,6 @@
             profileOpener = null;
         };
 
-        const openGroupModal = () => {
-            if (!groupModal) {
-                return;
-            }
-            groupModal.classList.add("is-open");
-            groupModal.setAttribute("aria-hidden", "false");
-        };
-
-        const closeGroupModal = () => {
-            if (!groupModal) {
-                return;
-            }
-            groupModal.classList.remove("is-open");
-            groupModal.setAttribute("aria-hidden", "true");
-        };
-
-        const openGroupJoinModal = () => {
-            if (!groupJoinModal) {
-                return;
-            }
-            closeGroupModal();
-            groupJoinModal.classList.add("is-open");
-            groupJoinModal.setAttribute("aria-hidden", "false");
-            if (groupJoinInput) {
-                groupJoinInput.value = "";
-                groupJoinInput.focus();
-            }
-        };
-
-        const closeGroupJoinModal = () => {
-            if (!groupJoinModal) {
-                return;
-            }
-            groupJoinModal.classList.remove("is-open");
-            groupJoinModal.setAttribute("aria-hidden", "true");
-        };
-
-        const openGroupCreateModal = () => {
-            if (!groupCreateModal) {
-                return;
-            }
-            closeGroupModal();
-            groupCreateModal.classList.add("is-open");
-            groupCreateModal.setAttribute("aria-hidden", "false");
-            if (groupCreateInput) {
-                groupCreateInput.value = "";
-                groupCreateInput.focus();
-            }
-        };
-
-        const closeGroupCreateModal = () => {
-            if (!groupCreateModal) {
-                return;
-            }
-            groupCreateModal.classList.remove("is-open");
-            groupCreateModal.setAttribute("aria-hidden", "true");
-        };
-
         const setGroupSettingsTab = (value) => {
             groupSettingsTabs.forEach((tab) => {
                 const selected = tab.getAttribute("data-group-settings-tab") === value;
@@ -5102,7 +4986,7 @@
                 return;
             }
             if (activeGroup?.is_owner === true && getGroupSettingsChanges().dirty) {
-                groupSettingsNotice = "Apply or discard your changes before closing.";
+                groupSettingsNotice = "Save or discard your changes before closing.";
                 syncGroupSettingsToolbar();
                 (groupSettingsApply.disabled ? groupSettingsDiscard : groupSettingsApply).focus();
                 return;
@@ -5990,9 +5874,12 @@
 
         const resetGroupMediaChanges = () => groupSettingsMediaDraft.clear();
 
-        const stageGroupMediaChange = (kind, url, crop) => {
+        const stageGroupMediaChange = (kind, url, selection) => {
             const saved = getGroupMediaState();
             if (!saved || activeGroup?.is_owner !== true || !groupSettingsModal?.classList.contains("is-open")) return false;
+            // A full-image selection is the default. Replacing artwork alone
+            // should not create a custom card layout.
+            const crop = selection?.w === 1 && selection.h === 1 ? null : normalizeMediaCropRect(selection);
             const savedCrop = getLayoutMediaCrop(saved.layout, kind);
             if (saved[`${kind}Url`] === url && JSON.stringify(savedCrop) === JSON.stringify(crop)) {
                 groupSettingsMediaDraft.delete(kind);
@@ -6088,13 +5975,6 @@
             }
         };
 
-        const applyGroupMediaUpdate = () => {
-            const crop = normalizeMediaCropRect(groupMediaPreviewCrop);
-            if (groupMediaPreviewUrl && stageGroupMediaChange(groupMediaKind, groupMediaPreviewUrl, crop)) {
-                closeGroupMediaModal();
-            }
-        };
-
         const getGroupSettingsChanges = () => {
             if (!groupSettingsBaseline) return { dirty: false };
             const payload = {};
@@ -6121,7 +6001,7 @@
             groupSettingsDiscard.disabled = groupSettingsSaving;
             groupSettingsNameInput.setAttribute("aria-invalid", String(Boolean(draft.nameInvalid)));
             groupSettingsDescriptionInput.setAttribute("aria-invalid", String(Boolean(draft.descriptionInvalid)));
-            const status = groupSettingsSaving ? "Applying changes…" : draft.issue || groupSettingsNotice;
+            const status = groupSettingsSaving ? "Saving changes…" : draft.issue || groupSettingsNotice;
             if (groupSettingsStatus.textContent !== status) groupSettingsStatus.textContent = status;
         };
 
@@ -7693,380 +7573,6 @@
             }
         };
 
-        const setGroupMediaTab = (value) => {
-            groupMediaTabs.forEach((tab) => {
-                tab.classList.toggle("is-active", tab.getAttribute("data-group-media-tab") === value);
-            });
-            groupMediaPanels.forEach((panel) => {
-                panel.classList.toggle("is-active", panel.getAttribute("data-group-media-panel") === value);
-            });
-        };
-
-        const isGifMediaSource = (value) => {
-            const source = String(value || "").trim();
-            if (!source) {
-                return false;
-            }
-            if (/^data:image\/gif/i.test(source)) {
-                return true;
-            }
-            return /\.gif(?:$|[?#])/i.test(source);
-        };
-
-        const isGifMimeType = (value) => {
-            const mime = String(value || "").trim().toLowerCase();
-            return mime === "image/gif" || mime === "image/x-gif";
-        };
-
-        const parseDataUrlMimeType = (value) => {
-            const source = String(value || "").trim();
-            const match = source.match(/^data:([^;,]+)[;,]/i);
-            return match ? String(match[1] || "").toLowerCase() : "";
-        };
-
-        const isCurrentGroupMediaGif = () =>
-            groupMediaIsGif || isGifMediaSource(groupMediaPreviewUrl) || isGifMimeType(groupMediaMimeType);
-
-        const canCropGroupMedia = () => Boolean(groupMediaPreviewUrl);
-
-        const resetGroupMediaFrameBackground = () => {
-            if (!groupMediaFrame) {
-                return;
-            }
-            groupMediaFrame.style.backgroundImage = "";
-            groupMediaFrame.style.backgroundSize = "";
-            groupMediaFrame.style.backgroundPosition = "";
-            groupMediaFrame.style.backgroundRepeat = "";
-        };
-
-        const syncGroupMediaPreviewCropPresentation = () => {
-            if (!groupMediaPreview) {
-                return;
-            }
-            const crop = normalizeMediaCropRect(groupMediaPreviewCrop);
-            const showFrameCropPreview =
-                !groupMediaCropActive && Boolean(groupMediaPreviewUrl) && Boolean(crop) && isCurrentGroupMediaGif();
-            if (showFrameCropPreview && groupMediaFrame) {
-                const placement = getMediaBackgroundPlacement(crop);
-                groupMediaFrame.style.backgroundImage = `url("${groupMediaPreviewUrl}")`;
-                groupMediaFrame.style.backgroundSize = placement.size;
-                groupMediaFrame.style.backgroundPosition = placement.position;
-                groupMediaFrame.style.backgroundRepeat = "no-repeat";
-                groupMediaPreview.style.opacity = "0";
-            } else {
-                resetGroupMediaFrameBackground();
-                groupMediaPreview.style.opacity = "1";
-            }
-        };
-
-        const syncGroupMediaCropControls = () => {
-            const canCrop = canCropGroupMedia();
-            if (!canCrop && groupMediaCropActive) {
-                groupMediaCropActive = false;
-                if (groupMediaCrop) {
-                    groupMediaCrop.classList.remove("is-active");
-                }
-            }
-            if (groupMediaCropToggle) {
-                groupMediaCropToggle.disabled = !canCrop;
-                groupMediaCropToggle.textContent = canCrop && groupMediaCropActive ? "Cancel crop" : "Crop";
-                groupMediaCropToggle.title = "";
-            }
-            if (groupMediaCropApply) {
-                groupMediaCropApply.disabled = !canCrop || !groupMediaCropActive;
-                groupMediaCropApply.title = "";
-            }
-        };
-
-        const updateGroupMediaPreview = (url, options = {}) => {
-            if (typeof url !== "undefined") {
-                groupMediaPreviewUrl = typeof url === "string" ? url.trim() : url || "";
-            }
-            if (options.resetCrop) {
-                groupMediaPreviewCrop = null;
-            }
-            if (typeof options.mimeType === "string") {
-                groupMediaMimeType = options.mimeType.trim().toLowerCase();
-            } else if (typeof url !== "undefined") {
-                groupMediaMimeType = parseDataUrlMimeType(groupMediaPreviewUrl) || "";
-            }
-            if (typeof options.isGif === "boolean") {
-                groupMediaIsGif = options.isGif;
-            } else if (typeof url !== "undefined") {
-                groupMediaIsGif = isGifMediaSource(groupMediaPreviewUrl) || isGifMimeType(groupMediaMimeType);
-            }
-            if (!groupMediaPreview) {
-                syncGroupMediaCropControls();
-                return;
-            }
-            if (groupMediaPreviewUrl) {
-                groupMediaPreview.src = groupMediaPreviewUrl;
-                groupMediaPreview.style.display = "block";
-                if (groupMediaPreviewLabel) {
-                    groupMediaPreviewLabel.textContent = "Preview";
-                }
-                if (groupMediaCropActive) {
-                    requestAnimationFrame(() => {
-                        positionGroupMediaCrop();
-                    });
-                }
-            } else {
-                groupMediaPreview.removeAttribute("src");
-                groupMediaPreview.style.display = "none";
-                groupMediaIsGif = false;
-                groupMediaMimeType = "";
-                resetGroupMediaFrameBackground();
-                groupMediaPreview.style.opacity = "1";
-                if (groupMediaPreviewLabel) {
-                    groupMediaPreviewLabel.textContent = "No preview yet";
-                }
-            }
-            syncGroupMediaPreviewCropPresentation();
-            syncGroupMediaCropControls();
-        };
-
-        const readGroupMediaFile = (file) => {
-            if (!file) {
-                return;
-            }
-            const fileType = String(file.type || "").toLowerCase();
-            const isImageFile =
-                fileType.startsWith("image/") ||
-                /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(file.name || "");
-            if (!isImageFile) {
-                showToast("Please select an image file.", "error");
-                return;
-            }
-            if (groupMediaLink) {
-                groupMediaLink.value = "";
-            }
-            const isGif = fileType === "image/gif" || /\.gif$/i.test(file.name || "");
-            const reader = new FileReader();
-            reader.onload = () => {
-                updateGroupMediaPreview(reader.result, { isGif, resetCrop: true, mimeType: fileType });
-            };
-            reader.readAsDataURL(file);
-        };
-
-        const getGroupMediaRects = () => {
-            if (!groupMediaFrame || !groupMediaPreview) {
-                return null;
-            }
-            const frameRect = groupMediaFrame.getBoundingClientRect();
-            const imageRect = groupMediaPreview.getBoundingClientRect();
-            return {
-                frameRect,
-                imageRect,
-                imageOffsetX: imageRect.left - frameRect.left,
-                imageOffsetY: imageRect.top - frameRect.top
-            };
-        };
-
-        const getGroupMediaAspect = () => (groupMediaKind === "icon" ? 1 : 3);
-
-        const constrainGroupMediaSize = (w, h) => {
-            const rects = getGroupMediaRects();
-            if (!rects) {
-                return { w, h };
-            }
-            const { imageRect } = rects;
-            const aspect = getGroupMediaAspect();
-            const minW = 60;
-            let width = Math.max(w, minW);
-            let height = width / aspect;
-            const minH = minW / aspect;
-            if (height < minH) {
-                height = minH;
-                width = height * aspect;
-            }
-            const scale = Math.min(imageRect.width / width, imageRect.height / height, 1);
-            width *= scale;
-            height *= scale;
-            return { w: width, h: height };
-        };
-
-        const clampGroupMediaCrop = (x, y, w, h) => {
-            const rects = getGroupMediaRects();
-            if (!rects) {
-                return { x, y, w, h };
-            }
-            const size = constrainGroupMediaSize(w, h);
-            const { imageOffsetX, imageOffsetY, imageRect, frameRect } = rects;
-            const minX = imageOffsetX;
-            const minY = imageOffsetY;
-            const maxX = imageOffsetX + imageRect.width - size.w;
-            const maxY = imageOffsetY + imageRect.height - size.h;
-            const clampedX = Math.min(Math.max(x, minX), maxX);
-            const clampedY = Math.min(Math.max(y, minY), maxY);
-            return {
-                x: Number.isFinite(clampedX) ? clampedX : imageOffsetX,
-                y: Number.isFinite(clampedY) ? clampedY : imageOffsetY,
-                w: size.w,
-                h: size.h
-            };
-        };
-
-        const positionGroupMediaCrop = () => {
-            if (!groupMediaCrop || !groupMediaCropActive) {
-                return;
-            }
-            const rects = getGroupMediaRects();
-            if (!rects) {
-                return;
-            }
-            const { imageOffsetX, imageOffsetY, imageRect } = rects;
-            if (!groupMediaCropBox.w || !groupMediaCropBox.h) {
-                const aspect = getGroupMediaAspect();
-                let targetW = imageRect.width * 0.7;
-                let targetH = targetW / aspect;
-                if (targetH > imageRect.height * 0.7) {
-                    targetH = imageRect.height * 0.7;
-                    targetW = targetH * aspect;
-                }
-                const constrained = constrainGroupMediaSize(targetW, targetH);
-                groupMediaCropBox = {
-                    x: imageOffsetX + (imageRect.width - constrained.w) / 2,
-                    y: imageOffsetY + (imageRect.height - constrained.h) / 2,
-                    w: constrained.w,
-                    h: constrained.h
-                };
-            }
-            const clamped = clampGroupMediaCrop(groupMediaCropBox.x, groupMediaCropBox.y, groupMediaCropBox.w, groupMediaCropBox.h);
-            groupMediaCropBox = clamped;
-            groupMediaCrop.style.left = `${clamped.x}px`;
-            groupMediaCrop.style.top = `${clamped.y}px`;
-            groupMediaCrop.style.width = `${clamped.w}px`;
-            groupMediaCrop.style.height = `${clamped.h}px`;
-        };
-
-        const toggleGroupMediaCrop = () => {
-            if (!canCropGroupMedia()) {
-                syncGroupMediaCropControls();
-                return;
-            }
-            groupMediaCropActive = !groupMediaCropActive;
-            if (groupMediaCrop) {
-                groupMediaCrop.classList.toggle("is-active", groupMediaCropActive);
-            }
-            if (groupMediaCropActive) {
-                groupMediaCropBox = { x: 0, y: 0, w: 0, h: 0 };
-                syncGroupMediaPreviewCropPresentation();
-                positionGroupMediaCrop();
-            }
-            if (!groupMediaCropActive) {
-                syncGroupMediaPreviewCropPresentation();
-            }
-            syncGroupMediaCropControls();
-        };
-
-        const applyGroupMediaCrop = () => {
-            if (!groupMediaCropActive || !groupMediaPreview || !groupMediaPreviewUrl) {
-                return;
-            }
-            const rects = getGroupMediaRects();
-            if (!rects) {
-                return;
-            }
-            const { imageRect, imageOffsetX, imageOffsetY } = rects;
-            const scaleX = groupMediaPreview.naturalWidth / imageRect.width;
-            const scaleY = groupMediaPreview.naturalHeight / imageRect.height;
-            const cropX = (groupMediaCropBox.x - imageOffsetX) * scaleX;
-            const cropY = (groupMediaCropBox.y - imageOffsetY) * scaleY;
-            const cropW = groupMediaCropBox.w * scaleX;
-            const cropH = groupMediaCropBox.h * scaleY;
-            const normalizedCrop = normalizeMediaCropRect({
-                x: cropX / Math.max(1, groupMediaPreview.naturalWidth),
-                y: cropY / Math.max(1, groupMediaPreview.naturalHeight),
-                w: cropW / Math.max(1, groupMediaPreview.naturalWidth),
-                h: cropH / Math.max(1, groupMediaPreview.naturalHeight)
-            });
-            if (!normalizedCrop) {
-                return;
-            }
-            if (isCurrentGroupMediaGif()) {
-                groupMediaPreviewCrop = normalizedCrop;
-                toggleGroupMediaCrop();
-                showToast("GIF crop applied.", "success");
-                return;
-            }
-            groupMediaPreviewCrop = null;
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.max(1, Math.round(cropW));
-            canvas.height = Math.max(1, Math.round(cropH));
-            const context = canvas.getContext("2d");
-            if (!context) {
-                return;
-            }
-            context.drawImage(
-                groupMediaPreview,
-                cropX,
-                cropY,
-                cropW,
-                cropH,
-                0,
-                0,
-                canvas.width,
-                canvas.height
-            );
-            const dataUrl = canvas.toDataURL("image/png");
-            updateGroupMediaPreview(dataUrl, { isGif: false });
-            toggleGroupMediaCrop();
-        };
-
-        const openGroupMediaModal = (kind) => {
-            if (!groupMediaModal || activeGroup?.is_owner !== true) {
-                return;
-            }
-            groupMediaReturnFocus = document.activeElement;
-            groupMediaKind = kind || "banner";
-            if (groupMediaTitle) {
-                groupMediaTitle.textContent = groupMediaKind === "icon" ? "Update icon" : "Update banner";
-            }
-            if (groupMediaFrame) {
-                groupMediaFrame.classList.toggle("is-banner", groupMediaKind === "banner");
-                groupMediaFrame.classList.toggle("is-icon", groupMediaKind === "icon");
-            }
-            if (groupMediaFile) {
-                groupMediaFile.value = "";
-            }
-            if (groupMediaLink) {
-                groupMediaLink.value = "";
-            }
-            setGroupMediaTab("upload");
-            const state = getGroupSettingsMediaState();
-            const existing = state ? (groupMediaKind === "icon" ? state.iconUrl : state.bannerUrl) : "";
-            groupMediaPreviewCrop = normalizeMediaCropRect(state?.layout?.mediaCrop?.[groupMediaKind]);
-            groupMediaMimeType = parseDataUrlMimeType(existing) || "";
-            groupMediaIsGif = isGifMediaSource(existing) || isGifMimeType(groupMediaMimeType);
-            groupMediaPreviewUrl = existing || "";
-            updateGroupMediaPreview(existing || "");
-            groupMediaCropActive = false;
-            if (groupMediaCrop) {
-                groupMediaCrop.classList.remove("is-active");
-            }
-            syncGroupMediaCropControls();
-            groupMediaModal.classList.add("is-open");
-            groupMediaModal.setAttribute("aria-hidden", "false");
-            groupMediaModal.querySelector('[data-group-media-tab="upload"]')?.focus({ preventScroll: true });
-        };
-
-        const closeGroupMediaModal = () => {
-            if (!groupMediaModal) {
-                return;
-            }
-            groupMediaModal.classList.remove("is-open");
-            groupMediaModal.setAttribute("aria-hidden", "true");
-            resetGroupMediaFrameBackground();
-            if (groupMediaPreview) {
-                groupMediaPreview.style.opacity = "1";
-            }
-            if (groupMediaDropzone) {
-                groupMediaDropzone.classList.remove("is-active");
-            }
-            if (groupMediaReturnFocus?.isConnected) groupMediaReturnFocus.focus({ preventScroll: true });
-            groupMediaReturnFocus = null;
-        };
-
         const openFriends = () => {
             resetDmInput();
             closeGroups();
@@ -8216,50 +7722,19 @@
             cacheGroupMembershipChange();
         };
 
-        const handleGroupCreate = async () => {
-            if (!api || !groupCreateInput) {
-                return;
-            }
-            const name = groupCreateInput.value.trim();
-            if (!name) {
-                return;
-            }
-            try {
-                const result = await api.createGroup({ name });
-                const group = result?.group;
-                closeGroupCreateModal();
-                groupCreateInput.value = "";
+        const openGroupModal = () => {
+            const remember = async (request) => {
+                const { group } = await request;
                 addGroupMembership(group);
-                await loadGroups({ refresh: true });
-                if (group) {
-                    openGroupChat(group);
-                }
-            } catch (error) {
-                showToast(error?.message || "Could not create the group.", "error");
-            }
-        };
-
-        const handleGroupJoin = async () => {
-            if (!api || !groupJoinInput) {
-                return;
-            }
-            const inviteCode = groupJoinInput.value.trim();
-            if (!inviteCode) {
-                return;
-            }
-            try {
-                const result = await api.joinGroup({ invite_code: inviteCode });
-                const group = result?.group;
-                closeGroupJoinModal();
-                groupJoinInput.value = "";
-                addGroupMembership(group);
-                await loadGroups({ refresh: true });
-                if (group) {
-                    openGroupChat(group);
-                }
-            } catch (error) {
-                showToast(error?.message || "Could not join the group.", "error");
-            }
+                void loadGroups({ refresh: true });
+                return group;
+            };
+            window.omexiInvites.open({
+                kind: "group",
+                create: (name) => remember(api.createGroup({ name })),
+                join: (code) => remember(api.joinGroup({ invite_code: code })),
+                enter: (group) => openGroupChat(group)
+            });
         };
 
         const formatTimestamp = (value) => {
@@ -8667,14 +8142,14 @@
             const menuLine = activeMessageAction?.closest(".dm-message-line");
             const menuThread = menuLine?.closest(".dm-thread");
             const menuUid = menuLine?.dataset.messageId;
-            const pointer = pointerMenuPosition;
-            const focusedAction = messageActionPanel.contains(document.activeElement) ? document.activeElement : null;
+            const wasContextMenu = messageContextOpen;
+            const focusedAction = messageMenu.panel.contains(document.activeElement) ? document.activeElement : null;
             const focusedTrigger = activeMessageAction?.contains(document.activeElement);
             const focusedEdit = messageEditor?.element.contains(document.activeElement) ? document.activeElement : null;
             const focusedChannelAction = serverChatHost.contains(document.activeElement)
                 ? document.activeElement.getAttribute("data-server-channel-action") : null;
             preserveScroll ||= Boolean(menuUid || messageEditor) || (scrollOnlyAtBottom && !threadsFollowingBottom.has(chatThread));
-            closeMessageActions();
+            if (menuUid) closeMessageActions();
             const groups = [];
             const messagesByUid = new Map(messages.map((message) => [getMessageUid(message), message]));
             let current = null;
@@ -8844,7 +8319,7 @@
             if (menuUid) {
                 const nextAnchor = menuThread?.querySelector(`.dm-message-line[data-message-id="${CSS.escape(menuUid)}"] [data-action-wrapper]`);
                 if (nextAnchor) {
-                    openMessageActions(nextAnchor, false, pointer);
+                    openMessageActions(nextAnchor, false, wasContextMenu);
                     if (focusedAction && !focusedAction.hidden) focusedAction.focus({ preventScroll: true });
                     else if (focusedTrigger) nextAnchor.querySelector(".dm-message-actions")?.focus({ preventScroll: true });
                 }
@@ -8859,217 +8334,95 @@
         };
 
         let activeMessageAction = null;
-        let activePersonAction = null;
-        let pointerMenuPosition = null;
-        const MESSAGE_ACTION_PANEL_GAP = 6;
-        const MESSAGE_ACTION_PANEL_MARGIN = 8;
-        const messageActionPanel = document.createElement("div");
-        messageActionPanel.className = "dm-message-action-panel";
-        messageActionPanel.id = "message-actions";
-        messageActionPanel.setAttribute("role", "menu");
-        messageActionPanel.setAttribute("aria-label", "Message actions");
-        messageActionPanel.setAttribute("aria-hidden", "true");
-        messageActionPanel.innerHTML = `
-            <div class="dm-message-action-group" role="group">
-                <button type="button" role="menuitem" class="dm-message-action" data-action="reply" tabindex="-1">Reply</button>
-                <button type="button" role="menuitem" class="dm-message-action" data-action="view-profile" tabindex="-1">View profile</button>
-                <button type="button" role="menuitem" class="dm-message-action" data-action="direct-message" tabindex="-1">Direct message</button>
-            </div>
-            <div class="dm-message-action-separator" role="separator"></div>
-            <div class="dm-message-action-group" role="group">
-                <button type="button" role="menuitem" class="dm-message-action" data-action="copy-text" tabindex="-1">Copy text</button>
-                <button type="button" role="menuitem" class="dm-message-action" data-action="copy-id" tabindex="-1">Copy message ID</button>
-                <button type="button" role="menuitem" class="dm-message-action" data-action="copy-author-id" tabindex="-1">Copy author ID</button>
-                <button type="button" role="menuitem" class="dm-message-action" data-action="copy-handle" tabindex="-1">Copy handle</button>
-                <button type="button" role="menuitem" class="dm-message-action" data-action="copy-user-id" tabindex="-1">Copy user ID</button>
-            </div>
-            <div class="dm-message-action-separator" role="separator"></div>
-            <div class="dm-message-action-group" role="group">
-                <button type="button" role="menuitem" class="dm-message-action" data-action="edit" tabindex="-1">Edit</button>
-                <button type="button" role="menuitem" class="dm-message-action" data-action="personalise" tabindex="-1">Personalise</button>
-                <button type="button" role="menuitem" class="dm-message-action" data-action="delete" tabindex="-1">Delete</button>
-            </div>
-        `;
-        const messageActions = Object.fromEntries(Array.from(messageActionPanel.querySelectorAll("[data-action]"), (button) => [button.dataset.action, button]));
-        const actionGroups = messageActionPanel.querySelectorAll(".dm-message-action-group");
-        const actionSeparators = messageActionPanel.querySelectorAll('[role="separator"]');
-        const showMenuActions = (label, actions) => {
-            messageActionPanel.setAttribute("aria-label", label);
-            for (const [action, button] of Object.entries(messageActions)) button.hidden = !actions.includes(action);
-            let previousGroupVisible = false;
-            actionGroups.forEach((group, index) => {
-                group.hidden = !group.querySelector("button:not([hidden])");
-                if (index) actionSeparators[index - 1].hidden = group.hidden || !previousGroupVisible;
-                previousGroupVisible ||= !group.hidden;
-            });
-        };
-        document.body.appendChild(messageActionPanel);
-
-        const resetMessageActionWrapper = (wrapper) => {
-            if (!(wrapper instanceof HTMLElement)) {
-                return;
-            }
-            wrapper.classList.remove("is-open");
-            wrapper.querySelector(".dm-message-actions")?.setAttribute("aria-expanded", "false");
+        let messageContextOpen = false;
+        const messageMenu = window.omexiContextMenu.create("message-actions", [
+            { reply: "Reply", "view-profile": "View profile", "direct-message": "Direct message",
+              "jump-latest": "Jump to latest", "write-message": "Write a message", invite: "Invite people" },
+            { "copy-text": "Copy text", "copy-id": "Copy message ID", "copy-author-id": "Copy author ID",
+              "copy-handle": "Copy handle", "copy-user-id": "Copy user ID", "copy-channel-id": "Copy channel ID",
+              "copy-group-id": "Copy group ID" },
+            { edit: "Edit", personalise: "Personalise", delete: "Delete", "dm-settings": "DM settings",
+              "group-settings": "Group settings" }
+        ]);
+        const closeMessageActions = messageMenu.close;
+        const copyMenuValue = window.omexiContextMenu.copy;
+        const openMessageActions = (wrapper, focus = true, context = false) => {
             const line = wrapper.closest(".dm-message-line");
-            if (line) {
-                line.classList.remove("is-action-open", "is-action-hover");
-            }
-        };
-
-        const measureActionPanel = () => {
-            messageActionPanel.style.setProperty("--dm-message-action-panel-left", "0px");
-            messageActionPanel.style.setProperty("--dm-message-action-panel-top", "0px");
-            messageActionPanel.classList.add("is-open");
-            return messageActionPanel.getBoundingClientRect();
-        };
-
-        const placeActionPanel = (left, top, { width, height }) => {
-            const margin = MESSAGE_ACTION_PANEL_MARGIN;
-            left = Math.max(margin, Math.min(left, window.innerWidth - width - margin));
-            top = Math.max(margin, Math.min(top, window.innerHeight - height - margin));
-            messageActionPanel.style.setProperty("--dm-message-action-panel-left", Math.round(left) + "px");
-            messageActionPanel.style.setProperty("--dm-message-action-panel-top", Math.round(top) + "px");
-            messageActionPanel.setAttribute("aria-hidden", "false");
-        };
-
-        const positionMessageActionPanel = (wrapper) => {
-            if (pointerMenuPosition) {
-                const { x, y } = pointerMenuPosition;
-                placeActionPanel(x, y, measureActionPanel());
-                return;
-            }
-            if (!(wrapper instanceof HTMLElement)) {
-                return;
-            }
-            const button = wrapper.querySelector(".dm-message-actions");
-            if (!(button instanceof HTMLElement) || !wrapper.classList.contains("is-open")) {
-                return;
-            }
-            const buttonRect = button.getBoundingClientRect();
-            const panelRect = measureActionPanel();
-            const viewportHeight = window.innerHeight;
-            const openUp = buttonRect.bottom + MESSAGE_ACTION_PANEL_GAP + panelRect.height + MESSAGE_ACTION_PANEL_MARGIN > viewportHeight
-                && buttonRect.top - MESSAGE_ACTION_PANEL_GAP - panelRect.height - MESSAGE_ACTION_PANEL_MARGIN >= 0;
-            const top = openUp
-                ? buttonRect.top - panelRect.height - MESSAGE_ACTION_PANEL_GAP
-                : buttonRect.bottom + MESSAGE_ACTION_PANEL_GAP;
-            placeActionPanel(buttonRect.right - panelRect.width, top, panelRect);
-        };
-
-        const closeMessageActions = () => {
-            document.querySelectorAll(".dm-message-actions-wrapper.is-open").forEach((wrapper) => {
-                resetMessageActionWrapper(wrapper);
-            });
-            messageActionPanel.classList.remove("is-open");
-            messageActionPanel.style.removeProperty("--dm-message-action-panel-left");
-            messageActionPanel.style.removeProperty("--dm-message-action-panel-top");
-            messageActionPanel.setAttribute("aria-hidden", "true");
-            activeMessageAction = null;
-            activePersonAction = null;
-            pointerMenuPosition = null;
-        };
-
-        const openMessageActions = (wrapper, focusAction = false, pointer = null) => {
-            if (activeMessageAction && activeMessageAction !== wrapper) {
-                resetMessageActionWrapper(activeMessageAction);
-            }
-            const line = wrapper.closest(".dm-message-line");
-            const message = currentMessages[findMessageIndex(line?.dataset.messageId)];
-            if (!message) return;
-            activePersonAction = null;
-            pointerMenuPosition = pointer;
-            const isExample = Number.isInteger(message.mockIndex);
-            const actions = ["reply", "copy-text"];
-            if (Number.isSafeInteger(messageStorageId(message))) actions.push("copy-id");
-            if (!isExample && normalizeIdentityId(message.user_id)) actions.push("copy-author-id");
-            if (!messageEditor && canManageMessage(message)) actions.push("edit");
-            if (canDeleteMessage(message)) {
-                if (pointer) actions.push("personalise");
-                actions.push("delete");
-            }
-            showMenuActions("Message actions", actions);
-            wrapper.classList.add("is-open");
-            wrapper.querySelector(".dm-message-actions")?.setAttribute("aria-expanded", "true");
-            line?.classList.add("is-action-open");
-            activeMessageAction = wrapper;
-            positionMessageActionPanel(wrapper);
-            if (focusAction) messageActions.reply.focus({ preventScroll: true });
-        };
-
-        const copyMenuValue = async (value) => {
-            if (value == null) return;
-            const copied = await window.omexiCopyToClipboard(String(value));
-            showToast(copied ? "Copied to clipboard." : "Could not copy to the clipboard.", copied ? "success" : "error");
-        };
-
-        const openPersonActions = (person, pointer) => {
-            closeMessageActions();
-            activePersonAction = person;
-            pointerMenuPosition = pointer;
-            const identity = person.identity;
-            const actions = ["view-profile"];
-            if (canMessagePerson(identity)) actions.push("direct-message");
-            if (identity.username || identity.public_username) actions.push("copy-handle");
-            if (identity.userId || identity.user_id || identity.id) actions.push("copy-user-id");
-            showMenuActions("User actions", actions);
-            positionMessageActionPanel();
-            messageActions["view-profile"].focus({ preventScroll: true });
-        };
-
-        const handlePersonAction = (action, identity) => {
-            if (action === "view-profile") openProfileModal(identity);
-            else if (action === "direct-message") messagePerson(identity);
-            else if (action === "copy-handle") void copyMenuValue(formatHandle(identity.username || identity.public_username, identity.discriminator));
-            else if (action === "copy-user-id") void copyMenuValue(identity.userId || identity.user_id || identity.id);
-        };
-
-        const handleMessageAction = async (action, uid, opener) => {
+            const uid = line?.dataset.messageId;
             const message = currentMessages[findMessageIndex(uid)];
             if (!message) return;
-            if (action === "delete") {
-                void deleteMessageByUid(uid);
-            } else if (action === "edit") {
-                if (canManageMessage(message)) startEditingMessage(uid);
-            } else if (action === "reply") {
-                startReply(message);
-            } else if (action === "personalise" && canDeleteMessage(message)) {
-                openUserSettingsModal({ currentTarget: opener }, "appearance");
-            } else {
-                const value = {
-                    "copy-text": [message.body, message.code_block?.text].filter(Boolean).join("\n\n"),
-                    "copy-id": messageStorageId(message),
-                    "copy-author-id": Number.isInteger(message.mockIndex) ? null : message.user_id
-                }[action];
-                await copyMenuValue(value);
+            closeMessageActions();
+            const button = wrapper.querySelector(".dm-message-actions");
+            const actions = {
+                reply: () => startReply(message),
+                "copy-text": () => copyMenuValue([message.body, message.code_block?.text].filter(Boolean).join("\n\n"))
+            };
+            if (Number.isSafeInteger(messageStorageId(message))) actions["copy-id"] = () => copyMenuValue(messageStorageId(message));
+            if (!Number.isInteger(message.mockIndex) && normalizeIdentityId(message.user_id)) {
+                actions["copy-author-id"] = () => copyMenuValue(message.user_id);
             }
+            if (!messageEditor && canManageMessage(message)) actions.edit = () => startEditingMessage(uid);
+            if (canDeleteMessage(message)) {
+                if (context) actions.personalise = () => openUserSettingsModal({ currentTarget: button }, "appearance");
+                actions.delete = () => deleteMessageByUid(uid);
+            }
+            activeMessageAction = wrapper;
+            messageContextOpen = context;
+            wrapper.classList.add("is-open");
+            button.setAttribute("aria-expanded", "true");
+            line.classList.add("is-action-open");
+            messageMenu.open({
+                label: "Message actions", anchor: context ? line : button, trigger: button,
+                placement: context ? "overlay" : "dropdown", actions, focus,
+                onClose() {
+                    wrapper.classList.remove("is-open");
+                    button.setAttribute("aria-expanded", "false");
+                    line.classList.remove("is-action-open", "is-action-hover");
+                    activeMessageAction = null;
+                    messageContextOpen = false;
+                }
+            });
         };
 
-        const actionOpener = () => activePersonAction?.trigger || activeMessageAction?.querySelector(".dm-message-actions");
-        messageActionPanel.addEventListener("keydown", (event) => {
-            const buttons = Object.values(messageActions).filter((button) => !button.hidden);
-            const current = buttons.indexOf(document.activeElement);
-            if (event.key === "Escape" || event.key === "Tab") {
-                const opener = actionOpener();
-                closeMessageActions();
-                opener?.focus({ preventScroll: true });
-                if (event.key === "Escape") event.preventDefault();
-                event.stopPropagation();
-            } else if (event.key === "Home" || event.key === "End") {
-                event.preventDefault();
-                buttons.at(event.key === "Home" ? 0 : -1)?.focus({ preventScroll: true });
-            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                event.preventDefault();
-                const step = event.key === "ArrowDown" ? 1 : -1;
-                buttons[(current + buttons.length + step) % buttons.length]?.focus({ preventScroll: true });
-            }
-        });
+        const openPersonActions = ({ identity, trigger }) => {
+            const anchor = trigger.closest(".dm-user-row, .friends-item") || trigger;
+            const opener = trigger.closest(".dm-message-avatar")?.closest(".dm-message-group")?.querySelector(".dm-name-trigger") || trigger;
+            const username = identity.username || identity.public_username;
+            const id = identity.userId || identity.user_id || identity.id;
+            messageMenu.open({
+                label: "User actions", anchor, trigger: opener,
+                actions: {
+                    "view-profile": () => openProfileModal(identity, opener),
+                    "direct-message": canMessagePerson(identity) && (() => messagePerson(identity)),
+                    "copy-handle": username && (() => copyMenuValue(formatHandle(username, identity.discriminator))),
+                    "copy-user-id": id && (() => copyMenuValue(id))
+                }
+            });
+        };
 
-        document.addEventListener("contextmenu", (event) => {
-            if (event.defaultPrevented) {
-                closeMessageActions();
-                return;
+        const openHistoryActions = (thread) => {
+            const actions = {
+                "jump-latest": () => scrollThreadToBottom(thread),
+                "write-message": () => dmInputField.focus({ preventScroll: true }),
+                personalise: () => openUserSettingsModal({ currentTarget: thread }, "appearance")
+            };
+            if (activeServerChannel) {
+                const invite = document.querySelector('[data-server-invite-open="' + activeServerChannel.id + '"]');
+                if (invite) actions.invite = () => invite.click();
+                actions["copy-channel-id"] = () => copyMenuValue(activeServerChannel.id);
+            } else if (currentFocus === GROUPS_KEY && activeGroup) {
+                actions.invite = () => showGroupInvite(activeGroup);
+                actions["copy-group-id"] = () => copyMenuValue(activeGroup.id);
+                if (activeGroup.is_owner) actions["group-settings"] = openGroupSettingsModal;
+            } else if (activeDmContact) {
+                const settings = document.querySelector("[data-dm-settings-open]");
+                if (!settings.hidden) actions["dm-settings"] = () => settings.click();
             }
+            messageMenu.open({ label: "Conversation actions", anchor: thread, placement: "overlay", actions });
+        };
+
+        window.omexiContextMenu.bind(document, (event) => {
+            if (event.defaultPrevented) return;
             const target = event.target;
             if (!(target instanceof Element)) return;
             if (target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) {
@@ -9077,14 +8430,13 @@
                 return;
             }
             event.preventDefault();
-            const bounds = target.getBoundingClientRect();
-            const point = event.clientX || event.clientY
-                ? { x: event.clientX, y: event.clientY }
-                : { x: bounds.left, y: bounds.bottom };
             const person = findPersonTarget(target);
-            const wrapper = target.closest(".dm-message-line")?.querySelector("[data-action-wrapper]");
-            if (person) openPersonActions(person, point);
-            else if (wrapper) openMessageActions(wrapper, true, point);
+            const line = target.closest(".dm-message-line");
+            const wrapper = line?.querySelector("[data-action-wrapper]");
+            const thread = target.closest(".dm-thread");
+            if (person) openPersonActions(person);
+            else if (wrapper) openMessageActions(wrapper, true, true);
+            else if (thread && !line) openHistoryActions(thread);
             else closeMessageActions();
         });
 
@@ -9102,30 +8454,10 @@
             if (!(target instanceof Element)) {
                 return;
             }
-            const actionTrigger = messageActionPanel.contains(target) ? target.closest(".dm-message-action") : null;
-            if (actionTrigger) {
-                event.preventDefault();
-                if (actionTrigger.hidden) return;
-                const line = activeMessageAction?.closest(".dm-message-line");
-                const person = activePersonAction?.identity;
-                const opener = actionOpener();
-                const uid = line?.getAttribute("data-message-id");
-                const action = actionTrigger.dataset.action;
-                closeMessageActions();
-                if (!["reply", "edit", "view-profile", "direct-message", "personalise"].includes(action)) {
-                    opener?.focus({ preventScroll: true });
-                }
-                if (person) handlePersonAction(action, person);
-                else void handleMessageAction(action, uid, opener);
-                return;
-            }
             const replyTarget = target.closest("[data-reply-target]");
             if (replyTarget) {
                 closeMessageActions();
                 jumpToReply(replyTarget);
-                return;
-            }
-            if (messageActionPanel.contains(target)) {
                 return;
             }
             const wrapper = target.closest("[data-action-wrapper]");
@@ -9140,7 +8472,7 @@
             event.preventDefault();
             const isOpen = !wrapper.classList.contains("is-open");
             if (isOpen) {
-                openMessageActions(wrapper, event.detail === 0);
+                openMessageActions(wrapper);
             } else {
                 closeMessageActions();
             }
@@ -9172,16 +8504,7 @@
                         threadsFollowingBottom.delete(thread);
                     }
                 }
-                if (activeMessageAction) {
-                    positionMessageActionPanel(activeMessageAction);
-                }
             }, { passive: true });
-        });
-
-        window.addEventListener("resize", () => {
-            if (activeMessageAction || activePersonAction) {
-                positionMessageActionPanel(activeMessageAction);
-            }
         });
 
         document.addEventListener("keydown", (event) => {
@@ -9504,6 +8827,7 @@
                 }
                 socketReconnectAttempt = 0;
                 void loadFriendRequestState();
+                friendCode.sync();
                 void loadDmConversations();
                 if (currentChannelId) {
                     subscribeToChannel(currentChannelId);
@@ -9544,6 +8868,8 @@
                     if (applyMessageEdit(notesMessages, payload.note) && currentFocus === NOTES_KEY) renderNotes({ preserveScroll: true });
                 } else if (payload?.type === "friends_changed") {
                     void loadFriendRequestState();
+                } else if (payload?.type === "friend_code_changed") {
+                    friendCode.sync();
                 } else if (payload?.type === "server_membership_changed") {
                     window.dispatchEvent(new CustomEvent("omexi:server-membership-changed", {
                         detail: { serverId: payload.serverId }
@@ -10496,61 +9822,6 @@
                     }
                 });
             });
-            if (friendsAddButton) {
-                friendsAddButton.addEventListener("click", () => {
-                    resetFriendRequestHelper();
-                    setFriendsTab("pending");
-                    setFriendRequestComposerOpen(true);
-                    renderFriendSuggestions(friendRequestInput ? friendRequestInput.value || "" : "");
-                });
-            }
-            if (friendRequestForm) {
-                friendRequestForm.addEventListener("submit", async (event) => {
-                    event.preventDefault();
-                    await queueFriendRequest(friendRequestInput ? friendRequestInput.value : "");
-                });
-            }
-            if (friendSuggestionGrid) {
-                friendSuggestionGrid.addEventListener("click", (event) => {
-                    const target = event.target;
-                    if (!(target instanceof Element)) {
-                        return;
-                    }
-                    const cancelAction = target.closest("[data-friend-suggestion-cancel]");
-                    if (cancelAction) {
-                        const handle = cancelAction.getAttribute("data-friend-suggestion-cancel") || "";
-                        if (handle) {
-                            void cancelOutgoingFriendRequestByHandle(handle);
-                        }
-                        return;
-                    }
-                    const action = target.closest("[data-friend-suggestion-send]");
-                    if (!action) {
-                        return;
-                    }
-                    const handle = action.getAttribute("data-friend-suggestion-send") || "";
-                    void queueFriendRequest(handle);
-                });
-            }
-            [friendsPendingOutgoingList, friendsSideOutgoingList].forEach((list) => {
-                if (!list) {
-                    return;
-                }
-                list.addEventListener("click", (event) => {
-                    const target = event.target;
-                    if (!(target instanceof Element)) {
-                        return;
-                    }
-                    const cancelButton = target.closest("[data-friend-request-cancel]");
-                    if (!cancelButton) {
-                        return;
-                    }
-                    const requestId = cancelButton.getAttribute("data-friend-request-cancel");
-                    if (requestId) {
-                        void cancelOutgoingFriendRequest(requestId);
-                    }
-                });
-            });
             if (groupsSearch) {
                 groupsSearch.addEventListener("input", (event) => {
                     const value = event.target?.value || "";
@@ -10561,27 +9832,6 @@
             groupAddButtons.forEach((button) => {
                 button.addEventListener("click", openGroupModal);
             });
-            if (groupModalClose) {
-                groupModalClose.addEventListener("click", closeGroupModal);
-            }
-            groupCreateButtons.forEach((button) => {
-                button.addEventListener("click", openGroupCreateModal);
-            });
-            groupJoinButtons.forEach((button) => {
-                button.addEventListener("click", openGroupJoinModal);
-            });
-            if (groupJoinClose) {
-                groupJoinClose.addEventListener("click", closeGroupJoinModal);
-            }
-            if (groupCreateClose) {
-                groupCreateClose.addEventListener("click", closeGroupCreateModal);
-            }
-            if (groupCreateSubmit) {
-                groupCreateSubmit.addEventListener("click", handleGroupCreate);
-            }
-            if (groupJoinSubmit) {
-                groupJoinSubmit.addEventListener("click", handleGroupJoin);
-            }
             if (groupsPanel) {
                 window.omexiGroupCards.bind(groupsPanel, {
                     getGroup: getGroupById,
@@ -10640,183 +9890,18 @@
                 });
             });
             groupMediaTriggers.forEach((button) => {
-                button.addEventListener("click", () => {
-                    const kind = button.getAttribute("data-group-media-open") || "banner";
-                    openGroupMediaModal(kind);
-                });
-            });
-            if (groupMediaClose) {
-                groupMediaClose.addEventListener("click", closeGroupMediaModal);
-            }
-            groupMediaTabs.forEach((tab) => {
-                tab.addEventListener("click", () => {
-                    const value = tab.getAttribute("data-group-media-tab");
-                    if (value) {
-                        setGroupMediaTab(value);
-                    }
-                });
-            });
-            if (groupMediaFile) {
-                groupMediaFile.addEventListener("change", (event) => {
-                    const input = event.target;
-                    const file = input instanceof HTMLInputElement ? input.files?.[0] : null;
-                    if (file) {
-                        readGroupMediaFile(file);
-                    }
-                });
-            }
-            if (groupMediaLoad) {
-                groupMediaLoad.addEventListener("click", () => {
-                    const url = groupMediaLink ? groupMediaLink.value.trim() : "";
-                    updateGroupMediaPreview(url, { resetCrop: true });
-                });
-            }
-            if (groupMediaDropzone) {
-                groupMediaDropzone.addEventListener("dragover", (event) => {
-                    event.preventDefault();
-                    groupMediaDropzone.classList.add("is-active");
-                });
-                groupMediaDropzone.addEventListener("dragleave", () => {
-                    groupMediaDropzone.classList.remove("is-active");
-                });
-                groupMediaDropzone.addEventListener("drop", (event) => {
-                    event.preventDefault();
-                    groupMediaDropzone.classList.remove("is-active");
-                    const file = event.dataTransfer?.files?.[0];
-                    if (file) {
-                        readGroupMediaFile(file);
-                    }
-                });
-            }
-            if (groupMediaModal) {
-                if (groupMediaPreview) {
-                    groupMediaPreview.addEventListener("load", () => {
-                        syncGroupMediaPreviewCropPresentation();
-                        if (groupMediaCropActive) {
-                            positionGroupMediaCrop();
-                        }
+                button.addEventListener("click", async () => {
+                    if (!activeGroup?.is_owner) return;
+                    const groupId = activeGroup.id;
+                    const kind = button.dataset.groupMediaOpen;
+                    const state = getGroupSettingsMediaState();
+                    const picked = await window.omexiProfileCrop.open({
+                        mode: "group", kind, trigger: button,
+                        url: state?.[kind + "Url"], crop: getLayoutMediaCrop(state?.layout, kind)
                     });
-                }
-                groupMediaModal.addEventListener("paste", (event) => {
-                    const items = event.clipboardData?.items;
-                    if (!items) {
-                        return;
-                    }
-                    const item = Array.from(items).find((entry) => entry.type.startsWith("image/"));
-                    if (!item) {
-                        return;
-                    }
-                    const file = item.getAsFile();
-                    if (file) {
-                        readGroupMediaFile(file);
-                    }
+                    if (picked && activeGroup?.id === groupId) stageGroupMediaChange(kind, picked.url, picked.crop);
                 });
-            }
-            if (groupMediaCrop && groupMediaFrame) {
-                groupMediaCrop.addEventListener("pointerdown", (event) => {
-                    if (!groupMediaCropActive) {
-                        return;
-                    }
-                    const handle = event.target instanceof Element
-                        ? event.target.closest("[data-group-media-handle]")?.getAttribute("data-group-media-handle")
-                        : null;
-                    groupMediaCrop.setPointerCapture(event.pointerId);
-                    if (handle) {
-                        const anchorX = handle.includes("w")
-                            ? groupMediaCropBox.x + groupMediaCropBox.w
-                            : groupMediaCropBox.x;
-                        const anchorY = handle.includes("n")
-                            ? groupMediaCropBox.y + groupMediaCropBox.h
-                            : groupMediaCropBox.y;
-                        groupMediaCropDrag = {
-                            mode: "resize",
-                            handle,
-                            anchorX,
-                            anchorY
-                        };
-                    } else {
-                        groupMediaCropDrag = {
-                            mode: "move",
-                            startX: event.clientX,
-                            startY: event.clientY,
-                            originX: groupMediaCropBox.x,
-                            originY: groupMediaCropBox.y
-                        };
-                    }
-                });
-                groupMediaCrop.addEventListener("pointermove", (event) => {
-                    if (!groupMediaCropDrag) {
-                        return;
-                    }
-                    if (groupMediaCropDrag.mode === "resize") {
-                        const rects = getGroupMediaRects();
-                        if (!rects) {
-                            return;
-                        }
-                        const { frameRect } = rects;
-                        const pointerX = event.clientX - frameRect.left;
-                        const pointerY = event.clientY - frameRect.top;
-                        const proposedW = Math.abs(pointerX - groupMediaCropDrag.anchorX);
-                        const proposedH = Math.abs(pointerY - groupMediaCropDrag.anchorY);
-                        if (proposedW === 0 && proposedH === 0) {
-                            return;
-                        }
-                        const aspect = getGroupMediaAspect();
-                        let width = proposedW;
-                        let height = proposedH;
-                        if (proposedW / proposedH > aspect) {
-                            width = proposedH * aspect;
-                            height = proposedH;
-                        } else {
-                            width = proposedW;
-                            height = proposedW / aspect;
-                        }
-                        const size = constrainGroupMediaSize(width, height);
-                        let x = groupMediaCropDrag.anchorX;
-                        let y = groupMediaCropDrag.anchorY;
-                        if (groupMediaCropDrag.handle.includes("w")) {
-                            x = groupMediaCropDrag.anchorX - size.w;
-                        }
-                        if (groupMediaCropDrag.handle.includes("n")) {
-                            y = groupMediaCropDrag.anchorY - size.h;
-                        }
-                        groupMediaCropBox = clampGroupMediaCrop(x, y, size.w, size.h);
-                        positionGroupMediaCrop();
-                        return;
-                    }
-                    const deltaX = event.clientX - groupMediaCropDrag.startX;
-                    const deltaY = event.clientY - groupMediaCropDrag.startY;
-                    const nextX = groupMediaCropDrag.originX + deltaX;
-                    const nextY = groupMediaCropDrag.originY + deltaY;
-                    groupMediaCropBox = clampGroupMediaCrop(nextX, nextY, groupMediaCropBox.w, groupMediaCropBox.h);
-                    positionGroupMediaCrop();
-                });
-                groupMediaCrop.addEventListener("pointerup", (event) => {
-                    if (!groupMediaCropDrag) {
-                        return;
-                    }
-                    groupMediaCrop.releasePointerCapture(event.pointerId);
-                    groupMediaCropDrag = null;
-                });
-                groupMediaCrop.addEventListener("pointercancel", () => {
-                    groupMediaCropDrag = null;
-                });
-            }
-            if (groupMediaCropToggle) {
-                groupMediaCropToggle.addEventListener("click", () => {
-                    toggleGroupMediaCrop();
-                });
-            }
-            if (groupMediaCropApply) {
-                groupMediaCropApply.addEventListener("click", () => {
-                    applyGroupMediaCrop();
-                });
-            }
-            if (groupMediaApply) {
-                groupMediaApply.addEventListener("click", () => {
-                    applyGroupMediaUpdate();
-                });
-            }
+            });
             groupSettingsNameInput.addEventListener("input", markGroupSettingsEdited);
             groupSettingsDescriptionInput.addEventListener("input", markGroupSettingsEdited);
             groupSettingsDiscard.addEventListener("click", discardGroupSettingsChanges);
@@ -11496,9 +10581,6 @@
                 syncThreadPatternOffset(thread);
                 thread.addEventListener("scroll", () => {
                     syncThreadPatternOffset(thread);
-                    if (activeMessageAction) {
-                        positionMessageActionPanel(activeMessageAction);
-                    }
                 }, { passive: true });
                 thread.addEventListener("click", (event) => {
                     const target = event.target;
@@ -11525,25 +10607,20 @@
             document.addEventListener("keydown", (event) => {
                 if (event.key === "Escape") {
                     if (groupLayoutTemplatesOpen) { setGroupLayoutTemplatesOpen(false); return; }
-                    if (groupMediaModal?.classList.contains("is-open")) { closeGroupMediaModal(); return; }
                     if (groupLayoutModal?.classList.contains("is-open")) { closeGroupLayoutModal(); return; }
                     if (groupSettingsModal?.classList.contains("is-open")) { closeGroupSettingsModal(); return; }
                     if (selectedGroupMemberId !== null && groupMemberProfile.contains(document.activeElement)) {
                         closeGroupMemberProfile(true);
                         return;
                     }
-                    if (friendRequestComposerOpen) {
+                    if (friendRequestComposerOpen && !userSettingsModal?.classList.contains("is-open")) {
                         setFriendRequestComposerOpen(false);
                         resetFriendRequestHelper();
                     }
                     closeQuickStatusPanel();
                     closeUserSettingsModal();
                     closeProfileModal();
-                    closeGroupModal();
-                    closeGroupJoinModal();
-                    closeGroupCreateModal();
                     closeGroupSettingsModal();
-                    closeGroupMediaModal();
                     closeGroupLayoutModal();
                 }
             });
@@ -11608,7 +10685,6 @@
         });
         document.addEventListener("keydown", (event) => {
             const modal = groupLayoutTemplatePanel?.classList.contains("is-open") ? groupLayoutTemplatePanel
-                : groupMediaModal?.classList.contains("is-open") ? groupMediaModal
                 : groupLayoutModal?.classList.contains("is-open") ? groupLayoutModal
                 : groupSettingsModal?.classList.contains("is-open") ? groupSettingsModal : null;
             if (!modal) return;

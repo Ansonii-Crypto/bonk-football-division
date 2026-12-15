@@ -1,0 +1,59 @@
+/* Use one action style for settings, editor footers and confirmation dialogs. */
+:is(button, a):is(
+    [data-user-settings-save], .user-settings-link,
+    .group-settings-toolbar-actions button,
+    .group-layout-actions > .group-layout-apply, .group-editor-cancel,
+    .server-dialog-footer button, .server-dialog-action--primary,
+    .profile-crop-actions button, .omexi-colour-actions button,
+    .dm-message-edit-actions button, .chat-code-editor-actions button,
+    .security-form .primary
+) {
+    box-sizing: border-box;
+    min-height: 36px;
+    padding: 8px 15px;
+    border: 1px solid #e1d0c2;
+    border-radius: 8px;
+    background: #fffaf5;
+    color: #654535;
+    font: 600 13px/18px "Segoe UI", system-ui, sans-serif;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    box-shadow: none;
+    cursor: pointer;
+
+    &:not(:disabled):hover { background: #f6e8dc; }
+    &:focus-visible { outline: 2px solid #b45b36; outline-offset: 2px; }
+    &:disabled { opacity: .55; cursor: default; }
+
+    &:is(
+        [data-user-settings-save], .user-settings-link, [data-group-settings-apply],
+        [data-group-layout-apply], .server-dialog-action--primary, [data-profile-crop-use],
+        .omexi-colour-use, [data-edit-action="save"], [data-chat-code-use], .primary
+    ) {
+        border-color: #a24d2d;
+        background: #aa5331;
+        color: #fff;
+
+        &:not(:disabled):hover { background: #914224; border-color: #914224; }
+        &:not(:disabled):active { background: #7e381e; }
+    }
+}
+
+.server-dialog-panel :is(#server-invite-code, #server-join-code) {
+    font: 600 16px/20px Consolas, monospace;
+    letter-spacing: .1em;
+}
+
+.server-dialog-invite-row button {
+    min-height: 40px;
+    flex-shrink: 0;
+}
+
+.group-settings-toolbar {
+    flex-wrap: wrap;
+}
+
+.group-settings-toolbar-actions {
+    margin-inline-start: auto;
+}

@@ -138,9 +138,6 @@
 .group-settings-toolbar-status { margin: 0; color: #775b48; font-size: 11px; overflow-wrap: anywhere; }
 .group-settings-toolbar-status:not(:empty) { margin-top: 4px; }
 .group-settings-toolbar-actions { display: flex; gap: 8px; flex-shrink: 0; }
-.group-settings-redesigned .group-settings-toolbar-apply { background: #d87a52; border-color: #c66c46; color: #fffaf5; padding-inline: 19px; }
-.group-settings-redesigned .group-settings-toolbar-apply:hover { background: #c86c47; }
-.group-settings-redesigned .group-settings-toolbar button:disabled { opacity: .55; cursor: default; }
 .group-settings-redesigned .group-settings-card:has(.group-settings-toolbar:not([hidden])) .group-settings-content {
     padding-bottom: 102px;
     scroll-padding-bottom: 102px;
@@ -207,8 +204,6 @@
 .group-editor-mounted .group-layout-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .group-editor-mounted .group-layout-actions > button { border: 1px solid #ded5c9; background: #fffdfa; color: #6e6255; border-radius: 6px; padding: 9px 12px; font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 500; }
 .group-editor-mounted .group-layout-actions > button:hover { background: #f3ece3; }
-.group-editor-mounted .group-layout-actions > .group-layout-apply { background: #d87a52; color: #fffaf5; border-color: #c66c46; padding-inline: 16px; font-weight: 600; }
-.group-editor-mounted .group-layout-actions > .group-layout-apply:hover { background: #c86c47; }
 .group-editor-mounted .group-layout-actions > .group-layout-reset { background: transparent; border-color: transparent; color: #948575; }
 .group-editor-history { display: flex; align-items: center; padding-right: 10px; margin-right: 3px; border-right: 1px solid var(--editor-line); }
 .group-editor-mounted .group-layout-body { display: grid; grid-template-columns: 190px minmax(0, 1fr) 280px; gap: 0; min-height: 0; overflow: hidden; }

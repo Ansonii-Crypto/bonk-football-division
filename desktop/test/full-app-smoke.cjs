@@ -236,6 +236,39 @@ async function run() {
   await until(() => evaluate(`[...document.querySelectorAll('.server-orb--dm img')].filter(
     (icon) => icon.getAttribute('src') === '/images/direct-messages.svg' && icon.naturalWidth > 0
   ).length === 3`), 'custom DMs SVG loads in the welcome, chat, and server rails');
+  await evaluate(`window.omexiApi.createServer({ name: 'Menu test' }).then(() => {
+    window.dispatchEvent(new CustomEvent('omexi:server-membership-changed'));
+  })`);
+  const openAnchoredMenu = (selector, overlay = false) => evaluate(`(() => {
+    const target = document.querySelector(${JSON.stringify(selector)});
+    const anchor = (target.closest('.server-channel-row') || target).getBoundingClientRect();
+    return [1, innerWidth - 1].every((clientX) => {
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY: 1 });
+      target.dispatchEvent(event);
+      const [menu, extra] = document.querySelectorAll('.dm-message-action-panel.is-open');
+      if (!menu || extra || !event.defaultPrevented) return false;
+      const box = menu.getBoundingClientRect();
+      const centre = anchor.top + (anchor.height - box.height) / 2;
+      const top = Math.max(8, Math.min(centre, innerHeight - 8 - box.height));
+      const aligned = ${overlay}
+        ? Math.abs(box.left + box.right - anchor.left - anchor.right) <= 2
+        : box.left >= anchor.right && box.left - anchor.right <= 12;
+      return aligned && Math.abs(box.top - top) <= 1 && box.right <= innerWidth && box.bottom <= innerHeight;
+    });
+  })()`);
+  await until(() => evaluate(`Boolean(document.querySelector('.view.is-active [data-server-id]'))`), 'menu test server');
+  assert.ok(await openAnchoredMenu('.view.is-active [data-server-id]'), 'server actions follow the icon');
+  await click('#server-actions [data-action="open-server"]');
+  await until(() => evaluate(`Boolean(document.querySelector('.server-chat .dm-thread .server-channel-welcome'))`), 'menu test channel');
+  assert.ok(await openAnchoredMenu('[data-server-channel]'), 'channel actions sit beside the entire row');
+  assert.ok(await evaluate(`(() => {
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    return !document.querySelector('.dm-message-action-panel.is-open') && document.activeElement.matches('[data-server-channel]');
+  })()`), 'Escape returns focus to the channel');
+  assert.ok(await openAnchoredMenu('.server-chat .dm-thread', true), 'history actions centre on the visible conversation');
+  await click('#message-actions [data-action="write-message"]');
+  assert.ok(await evaluate(`document.activeElement.matches('.server-chat .dm-input textarea')`), 'history action focuses the channel composer');
+  console.log('PASS: server, channel and history menus follow their targets independently of pointer coordinates');
   const waitForProfileImages = () => until(() => evaluate(`Boolean(
     document.querySelector('[data-user-media-upload="avatar"]:enabled')
   )`), 'profile image controls');
@@ -263,7 +296,8 @@ async function run() {
     }
     const transfer = new DataTransfer();
     transfer.items.add(file);
-    const input = document.querySelector('[data-user-media-file="${kind}"]');
+    document.querySelector('[data-user-media-upload="${kind}"]').click();
+    const input = document.querySelector('[data-profile-crop-dialog][open] input[type=file]');
     input.files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
@@ -279,7 +313,7 @@ async function run() {
     return image && !image.hidden && image.naturalWidth > 0 ? image.getAttribute('src') : '';
   })()`);
   const profileImages = () => evaluate('window.omexiApi.getProfileImages().then(({ images }) => images)');
-  await click('[data-view-target="dm"]');
+  await click('.view.is-active .server-orb--dm');
   await until(() => evaluate(`Boolean(document.querySelector('[data-dm-user-button][data-dm-focus="user-avery"]'))`), 'example contacts are ready');
   await click('[data-dm-user-button][data-dm-focus="user-avery"]');
   await until(() => evaluate(`Boolean(document.querySelector(${JSON.stringify(messageAvatar)}))`), 'outgoing example avatar');

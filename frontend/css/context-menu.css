@@ -1,13 +1,49 @@
 .dm-message-action-panel {
-    max-width: calc(100vw - 16px);
+    box-sizing: border-box;
+    width: min(12rem, calc(100vw - 16px));
     max-height: calc(100vh - 16px);
-    overflow: auto;
+    padding: 5px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    background: #fffdfa;
+    border-color: #e6d8ca;
+    box-shadow: 0 8px 22px #4f372827;
     z-index: 1200;
+}
+
+.dm-message-action-panel .dm-message-action {
+    padding: 8px 10px;
+    border-radius: 7px;
+    color: #644d3e;
+    font: 600 .82rem / 1.3 "Segoe UI", system-ui, sans-serif;
+    text-transform: none;
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+}
+
+.dm-message-action-panel .dm-message-action:is(:hover, :focus-visible) {
+    background: #f1e4d8;
+    color: #864c32;
+}
+
+.dm-message-action-panel .dm-message-action:focus-visible {
+    outline: 2px solid #d87a52;
+    outline-offset: -2px;
+}
+
+.dm-message-action-panel .dm-message-action:is([data-action="delete"], [data-action="delete-server"], [data-action="leave-server"]) {
+    color: #ae392d;
+}
+
+.dm-message-action-panel .dm-message-action:is([data-action="delete"], [data-action="delete-server"], [data-action="leave-server"]):is(:hover, :focus-visible) {
+    background: #fbe5df;
 }
 
 .dm-message-action-group {
     display: flex;
     flex-direction: column;
+    flex: none;
 }
 
 .dm-message-action-separator {

@@ -57,6 +57,16 @@ const profileImageTypes = Object.keys(profileImageSignatures);
 const isValidProfileImage = (contentType, bytes) =>
     Buffer.isBuffer(bytes) && Object.hasOwn(profileImageSignatures, contentType) && profileImageSignatures[contentType](bytes);
 
+const maxImageBytes = 4 * 1024 * 1024;
+function readInlineImage(value) {
+    const match = typeof value === "string" && /^data:(image\/(?:png|jpeg|webp|gif));base64,/.exec(value);
+    if (!match || value.length - match[0].length > Math.ceil(maxImageBytes / 3) * 4) return null;
+    const encoded = value.slice(match[0].length);
+    const bytes = Buffer.from(encoded, "base64");
+    if (bytes.length > maxImageBytes || !isValidProfileImage(match[1], bytes) || bytes.toString("base64") !== encoded) return null;
+    return { bytes, type: match[1] };
+}
+
 const groupBackgroundPatterns = new Set(["solid", "gradient", "grid", "dots", "stripes"]);
 const groupBackgroundDefaultAngles = { gradient: 145, stripes: 45 };
 const validateGroupChatBackground = (value) => {
@@ -123,6 +133,8 @@ module.exports = {
     validatePassword,
     profileImageTypes,
     isValidProfileImage,
+    maxImageBytes,
+    readInlineImage,
     validateGroupChatBackground,
     readGroupChatBackground,
     validateProfileSurfaces,

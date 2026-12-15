@@ -13,9 +13,7 @@
     const paletteButtons = new Map();
     const mediaStatus = modal.querySelector("[data-user-media-status]");
     const mediaPreview = modal.querySelector(".user-settings-media-preview");
-    const mediaTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
     const media = Object.fromEntries(["avatar", "banner"].map((kind) => [kind, {
-        file: modal.querySelector(`[data-user-media-file="${kind}"]`),
         upload: modal.querySelector(`[data-user-media-upload="${kind}"]`),
         editCrop: modal.querySelector(`[data-user-media-crop="${kind}"]`),
         remove: modal.querySelector(`[data-user-media-remove="${kind}"]`),
@@ -185,44 +183,36 @@
         item.upload.focus({ preventScroll: true });
     }
 
-    async function stageMedia(kind, file, trigger) {
+    async function stageMedia(kind, trigger) {
         if (mediaPreparing || mediaLocked || !mediaApi) return;
         const item = media[kind];
         const current = item.draft || item;
-        const url = file ? URL.createObjectURL(file) : current.url;
-        if (!url) return;
+        const editing = trigger === item.editCrop;
         const revision = mediaRevision;
-        let retained = false;
         let failed = false;
         mediaPreparing = true;
         reportMedia("Loading preview…");
         syncMedia();
         try {
-            const preview = new Image();
-            await new Promise((resolve, reject) => {
-                preview.onload = resolve;
-                preview.onerror = () => reject(new Error("This image could not be opened."));
-                preview.src = url;
+            const result = await window.omexiProfileCrop.open({
+                kind, trigger, radius: current.crop?.radius,
+                file: editing ? item.draft?.file : null,
+                url: editing ? current.url : "",
+                crop: editing ? current.crop : null
             });
-            if (mediaRevision !== revision) return;
-            const crop = await window.omexiProfileCrop.open({
-                kind, url, width: preview.naturalWidth, height: preview.naturalHeight,
-                crop: file ? null : current.crop, radius: current.crop?.radius, trigger
-            });
-            if (!crop || mediaRevision !== revision) return;
-            if (file) clearMediaDraft(item);
-            const draftFile = file || current.file || null;
+            if (!result || mediaRevision !== revision) return;
+            const { crop, file: draftFile } = result;
+            const url = draftFile ? URL.createObjectURL(draftFile) : item.url;
+            clearMediaDraft(item);
             const sameCrop = item.crop && Object.keys(crop).every((key) => {
                 const saved = key === "radius" ? item.crop.radius ?? 50 : item.crop[key];
                 return Math.abs(crop[key] - saved) < .000001;
             });
             item.draft = !draftFile && sameCrop ? null : { file: draftFile, url, crop };
-            retained = Boolean(file);
         } catch (error) {
             failed = true;
             if (mediaRevision === revision) reportMedia(error.message, true);
         } finally {
-            if (file && !retained) URL.revokeObjectURL(url);
             if (mediaRevision === revision) {
                 mediaPreparing = false;
                 if (!failed) showPendingMedia();
@@ -299,23 +289,9 @@
     window.addEventListener("DOMContentLoaded", loadProfileImages);
 
     for (const [kind, item] of Object.entries(media)) {
-        item.upload.addEventListener("click", () => item.file.click());
-        item.editCrop.addEventListener("click", () => void stageMedia(kind, null, item.editCrop));
+        item.upload.addEventListener("click", () => void stageMedia(kind, item.upload));
+        item.editCrop.addEventListener("click", () => void stageMedia(kind, item.editCrop));
         item.remove.addEventListener("click", () => removeMedia(kind));
-        item.file.addEventListener("change", () => {
-            const file = item.file.files[0];
-            item.file.value = "";
-            if (!file) return;
-            if (!mediaTypes.has(file.type)) {
-                reportMedia("Choose a PNG, JPEG, GIF, or WebP image.", true);
-                return;
-            }
-            if (file.size > 4 * 1024 * 1024) {
-                reportMedia("Choose an image up to 4 MB.", true);
-                return;
-            }
-            void stageMedia(kind, file, item.upload);
-        });
     }
 
     function onOpen(trigger) {

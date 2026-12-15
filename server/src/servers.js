@@ -1,14 +1,10 @@
-const { randomInt } = require("node:crypto");
+const { allocateInviteCode, shortInvitePattern } = require("./inviteCodes");
 const { all, get, run, withWriteTransaction, migrateServerChatChannels } = require("./db");
 const { requireAuth } = require("./auth");
-const { isValidProfileImage, readProfileSurfaces } = require("./validate");
+const { readInlineImage, readProfileSurfaces } = require("./validate");
 
 const defaultChannelName = "general";
 const membersPageSize = 40;
-const iconDataPrefix = "data:image/png;base64,";
-const maxIconBytes = 256 * 1024;
-const inviteAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-const shortInvitePattern = /^[A-Za-z0-9]{8}$/;
 const legacyInvitePattern = /^[A-Fa-f0-9]{32}$/;
 
 const initServers = async () => {
@@ -87,14 +83,6 @@ const firstChannel = `
     LEFT JOIN channels AS chat ON chat.server_channel_id = channel.id
 `;
 
-async function allocateInviteCode(read) {
-    let code;
-    do {
-        code = Array.from({ length: 8 }, () => inviteAlphabet[randomInt(inviteAlphabet.length)]).join("");
-    } while (await read("SELECT 1 FROM server_channel_invites WHERE code = ?", [code]));
-    return code;
-}
-
 function saveChannelInvite(write, channelId, code) {
     return write("INSERT INTO server_channel_invites (server_channel_id, code) VALUES (?, ?)", [channelId, code]);
 }
@@ -130,15 +118,12 @@ function toServer(row, userId) {
 
 function readIcon(value) {
     if (value == null || value === "") return null;
-    if (typeof value !== "string" || !value.startsWith(iconDataPrefix) ||
-        value.length > iconDataPrefix.length + Math.ceil(maxIconBytes / 3) * 4) return undefined;
-    const encoded = value.slice(iconDataPrefix.length);
-    const icon = Buffer.from(encoded, "base64");
-    if (icon.length > maxIconBytes || icon.toString("base64") !== encoded || !isValidProfileImage("image/png", icon)) {
-        return undefined;
-    }
-    const width = icon.readUInt32BE(16);
-    return width > 0 && width <= 256 && icon.readUInt32BE(20) === width ? icon : undefined;
+    const image = readInlineImage(value);
+    if (!image || !["image/png", "image/gif"].includes(image.type)) return undefined;
+    const { bytes, type } = image;
+    const width = type === "image/png" ? bytes.readUInt32BE(16) : bytes.readUInt16LE(6);
+    const height = type === "image/png" ? bytes.readUInt32BE(20) : bytes.readUInt16LE(8);
+    return width > 0 && width <= 256 && height === width ? bytes : undefined;
 }
 
 function readServerMembership(read, serverId, userId) {
@@ -285,7 +270,8 @@ function mountServerRoutes(app, { notifyServerRemoval, peerProfileImage, isUserO
             WHERE servers.id = ? AND server_members.user_id = ?;
         `, [req.params.id, req.user.id]);
         if (!server?.icon) return res.status(404).end();
-        return res.type("png").set("Cache-Control", "private, no-cache").send(server.icon);
+        const type = server.icon.toString("ascii", 0, 3) === "GIF" ? "gif" : "png";
+        return res.type(type).set("Cache-Control", "private, no-cache").send(server.icon);
     });
 
     app.get("/api/servers/:id/channels", requireAuth, async (req, res) => {

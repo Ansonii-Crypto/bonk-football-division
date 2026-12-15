@@ -61,6 +61,17 @@ const api = {
     removeProfileImage: (kind) => apiFetch(`/api/me/profile-images/${kind}`, { method: "DELETE" }),
     updateMessageSurface: (payload) => apiFetch("/api/me/message-surface", { method: "PUT", body: JSON.stringify(payload) }),
     getFriends: () => apiFetch("/api/friends"),
+    getFriendCode: () => apiFetch("/api/me/friend-code", { cache: "no-store" }),
+    changeFriendCode: (previous, disable) => apiFetch("/api/me/friend-code", {
+        method: disable ? "DELETE" : "POST", body: JSON.stringify({ previous })
+    }),
+    searchFriendCodePeople: (query, signal) => apiFetch(
+        `/api/me/friend-code/people?q=${encodeURIComponent(query)}`, { cache: "no-store", signal }
+    ),
+    setFriendCodeBlock: (id, block) => apiFetch(`/api/me/friend-code/blocked/${encodeURIComponent(id)}`, {
+        method: block ? "PUT" : "DELETE"
+    }),
+    redeemFriendCode: (code) => apiFetch("/api/friends/code", { method: "POST", body: JSON.stringify({ code }) }),
     getFriendRequests: () => apiFetch("/api/friends/requests"),
     getFriendSuggestions: (limit = 6) => apiFetch(`/api/friends/suggestions?limit=${encodeURIComponent(limit)}`),
     createFriendRequest: (payload) => apiFetch("/api/friends/requests", { method: "POST", body: JSON.stringify(payload) }),

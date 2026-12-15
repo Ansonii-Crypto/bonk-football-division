@@ -1,0 +1,85 @@
+.friends-request-composer[hidden],
+.friends-request-composer [hidden],
+#user-settings-panel-friend-code [hidden] { display: none; }
+
+.friend-code-modes {
+    display: inline-flex;
+    justify-self: start;
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid #e7e0d7;
+    border-radius: 10px;
+    background: #f8f5f0;
+}
+.friend-code-modes button,
+.friend-code-link {
+    border: 0;
+    border-radius: 7px;
+    padding: 8px 12px;
+    background: transparent;
+    color: #6c645b;
+    font: 600 13px "Segoe UI", system-ui, sans-serif;
+    cursor: pointer;
+}
+.friend-code-modes button:hover { background: #f0e9df; }
+.friend-code-modes button[aria-pressed="true"] { background: #f4dfd0; color: #8d4427; }
+.friend-code-link { justify-self: start; padding: 3px 0; color: #8d4427; }
+.friend-code-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.friend-code-card {
+    display: grid;
+    gap: 14px;
+    padding: 18px;
+    background: #faf7f2;
+    border: 1px solid var(--account-line);
+    border-radius: 10px;
+}
+.friend-code-row,
+.friend-code-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.friend-code-row { justify-content: space-between; }
+.friend-code-row .user-settings-input { flex: 1 1 205px; }
+.friend-code-state {
+    border-radius: 12px;
+    padding: 4px 10px;
+    background: #ece7e1;
+    color: var(--account-muted);
+    font: 600 12px "Segoe UI", system-ui, sans-serif;
+}
+.friend-code-state[data-active] { background: #deeee3; color: #306744; }
+.user-settings-redesigned input[data-friend-code-value] {
+    font: 600 17px ui-monospace, Consolas, monospace;
+    letter-spacing: .12em;
+    padding-block: 8px;
+}
+.friend-code-actions [data-friend-code-disable] { color: #9c392c; }
+[data-friend-code-confirm] .friend-code-actions { margin-top: 10px; }
+.friend-code-feedback:empty,
+.friend-code-list:empty,
+.friend-code-actions:not(:has(button:not([hidden]))) { display: none; }
+.user-settings-redesigned .friend-code-feedback { margin-block: -8px; color: #306744; }
+.user-settings-redesigned .friend-code-feedback[data-error] { color: #9c392c; }
+.friend-code-list {
+    display: grid;
+    min-width: 0;
+    padding-inline: 14px;
+    border: 1px solid var(--account-line);
+    border-radius: 9px;
+}
+.friend-code-list[data-friend-code-results]:not(:empty) {
+    background: #faf7f2;
+    overflow-y: auto;
+    max-height: 224px;
+}
+.friend-code-list > * { padding-block: 10px; }
+.friend-code-list > * + * { border-top: 1px solid var(--account-line); }
+.friend-code-person { display: grid; gap: 3px; overflow-wrap: anywhere; flex: 1 1 140px; }
+.user-settings-redesigned .user-settings-tabs { overflow-y: auto; }
+@media (max-width: 760px) {
+    .user-settings-redesigned .user-settings-tabs { flex-wrap: wrap; }
+}

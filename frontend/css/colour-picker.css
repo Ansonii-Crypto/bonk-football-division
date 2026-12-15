@@ -136,8 +136,6 @@
 .omexi-colour-dialog input[aria-invalid="true"] { border-color: #a35040; }
 .omexi-colour-error { margin: 0; color: #934131; font-size: 11px; }
 .omexi-colour-actions { justify-content: flex-end; border-top: 1px solid #eee4da; }
-.omexi-colour-dialog .omexi-colour-use { border-color: #c06d47; background: #d27a52; color: #29170f; font-weight: 650; }
-.omexi-colour-dialog .omexi-colour-use:hover { background: #ca7149; }
 
 @media (max-width: 500px) {
     .omexi-colour-body { grid-template-columns: 1fr; gap: 14px; }

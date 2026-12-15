@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const sqlite3 = require("sqlite3").verbose();
+const { allocateInviteCode } = require("./inviteCodes");
 
 const dataDirectory = process.env.OMEXI_DATA_DIR ? path.resolve(process.env.OMEXI_DATA_DIR) : null;
 if (dataDirectory) {
@@ -109,7 +110,8 @@ const migrateServerChatChannels = async () => {
     }, { foreignKeys: false });
 };
 
-const createGroupForUser = ({ name, inviteCode, userId, createdAt }) => withWriteTransaction(async (write) => {
+const createGroupForUser = ({ name, userId, createdAt }) => withWriteTransaction(async (write, read) => {
+    const inviteCode = await allocateInviteCode(read);
     const group = await write(
         "INSERT INTO groups (name, invite_code, created_at, owner_user_id) VALUES (?, ?, ?, ?)",
         [name, inviteCode, createdAt, userId]
@@ -122,7 +124,7 @@ const createGroupForUser = ({ name, inviteCode, userId, createdAt }) => withWrit
         "INSERT INTO channels (type, group_id, created_at) VALUES ('group', ?, ?)",
         [group.lastID, createdAt]
     );
-    return { groupId: group.lastID, channelId: channel.lastID };
+    return { groupId: group.lastID, channelId: channel.lastID, inviteCode };
 });
 
 const getOn = (connection, sql, params = []) =>
@@ -322,6 +324,7 @@ const init = async () => {
     if (!hasInviteCode) {
         await run("ALTER TABLE groups ADD COLUMN invite_code TEXT");
     }
+    await run("CREATE INDEX IF NOT EXISTS idx_groups_invite_code ON groups(invite_code)");
     const hasBannerUrl = groupColumns.some((column) => column.name === "banner_url");
     if (!hasBannerUrl) {
         await run("ALTER TABLE groups ADD COLUMN banner_url TEXT");
@@ -528,6 +531,24 @@ const init = async () => {
     `);
     await run("CREATE INDEX IF NOT EXISTS idx_friends_user_one_id ON friends(user_one_id);");
     await run("CREATE INDEX IF NOT EXISTS idx_friends_user_two_id ON friends(user_two_id);");
+
+    await run(`
+        CREATE TABLE IF NOT EXISTS friend_codes (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            code TEXT NOT NULL UNIQUE COLLATE BINARY
+                CHECK (length(code) = 12 AND code NOT GLOB '*[^A-Za-z0-9]*')
+        );
+    `);
+    // Exceptions survive disabling or replacing a code.
+    await run(`
+        CREATE TABLE IF NOT EXISTS friend_code_blocks (
+            owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            PRIMARY KEY (owner_id, blocked_id),
+            CHECK (owner_id != blocked_id)
+        );
+    `);
+    await run("CREATE INDEX IF NOT EXISTS idx_friend_code_blocks_blocked ON friend_code_blocks(blocked_id);");
 };
 
 module.exports = {

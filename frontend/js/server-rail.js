@@ -1,10 +1,9 @@
 (() => {
     "use strict";
 
-    const dialog = document.getElementById("server-dialog");
     const workspace = document.getElementById("server-workspace");
     const api = window.omexiApi;
-    if (!dialog || !workspace || !api) return;
+    if (!window.omexiInvites || !workspace || !api) return;
 
     const rails = document.querySelectorAll("[data-server-list]");
     const workspaceView = workspace.closest(".view");
@@ -28,11 +27,6 @@
     const noChannels = workspace.querySelector("[data-server-no-channels]");
     const channelHeading = workspace.querySelector("[data-server-space-channel]");
     const channelInviteButton = document.getElementById("server-channel-invite-button");
-    const inviteDialog = document.getElementById("server-invite-dialog");
-    const inviteTitle = document.getElementById("server-invite-title");
-    const inviteCode = document.getElementById("server-invite-code");
-    const copyInvite = inviteDialog.querySelector("[data-server-copy]");
-    const copyStatus = inviteDialog.querySelector("[data-server-copy-status]");
     const members = workspace.querySelector("[data-server-member-pane]");
     const workspaceGrid = members.closest(".server-workspace-grid");
     const memberToggle = workspace.querySelector("[data-server-member-toggle]");
@@ -54,11 +48,11 @@
             if (target.isConnected) paintMemberAvatar(target);
         }
     }, { root: memberList, rootMargin: "80px 0px" });
-    const joinForm = dialog.querySelector('[data-server-panel="join"]');
-    const joinError = joinForm.querySelector("[data-server-error]");
-    const joinSubmit = joinForm.querySelector('button[type="submit"]');
-    const actions = document.getElementById("server-actions");
-    const membershipAction = actions.querySelector("button");
+    const serverMenu = window.omexiContextMenu.create("server-actions", [
+        { "open-server": "Open server", "open-channel": "Open channel", invite: "Invite people" },
+        { "copy-server-id": "Copy server ID", "copy-channel-name": "Copy channel name", "copy-channel-id": "Copy channel ID" },
+        { "leave-server": "Leave server", "delete-server": "Delete server" }
+    ]);
     const deleteDialog = document.getElementById("server-delete-dialog");
     const deleteForm = deleteDialog.querySelector("form");
     const deleteCancel = deleteForm.querySelector('[type="button"]');
@@ -79,10 +73,6 @@
     let memberCursor = null;
     let selectedMember = null;
     let memberMediaRequest = null;
-    let dialogRevision = 0;
-    let inviteRevision = 0;
-    let dialogTrigger;
-    let actionTarget;
     let deleteTarget;
     const removingServers = new Set();
 
@@ -141,7 +131,6 @@
     }
 
     function updateServerList() {
-        if (actionTarget && !servers.has(String(actionTarget.server.id))) closeServerActions();
         if (selectedServer && !servers.has(String(selectedServer.id))) {
             navigate(lastView);
             focusServerRail();
@@ -172,34 +161,37 @@
         target?.focus({ preventScroll: true });
     }
 
-    function closeServerActions() {
-        const target = actionTarget;
-        actionTarget = null;
-        actions.classList.remove("is-open");
-        actions.setAttribute("aria-hidden", "true");
-        return target;
-    }
-
     function openServerActions(event) {
         const trigger = event.target.closest("[data-server-id]");
         const server = servers.get(trigger?.dataset.serverId);
         if (!server) return;
         event.preventDefault();
         if (removingServers.has(String(server.id))) return;
-        actionTarget = { server, trigger };
-        membershipAction.textContent = server.is_owner ? "Delete server" : "Leave server";
-        actions.classList.add("is-open");
-        const bounds = trigger.getBoundingClientRect();
-        const { width, height } = actions.getBoundingClientRect();
-        const atPointer = event.clientX || event.clientY;
-        const x = atPointer ? event.clientX : bounds.right;
-        const y = atPointer ? event.clientY : bounds.bottom;
-        const left = Math.max(8, Math.min(x, window.innerWidth - width - 8));
-        const top = Math.max(8, Math.min(y, window.innerHeight - height - 8));
-        actions.style.setProperty("--dm-message-action-panel-left", left + "px");
-        actions.style.setProperty("--dm-message-action-panel-top", top + "px");
-        actions.setAttribute("aria-hidden", "false");
-        membershipAction.focus({ preventScroll: true });
+        serverMenu.open({
+            label: "Server actions", anchor: trigger,
+            actions: {
+                "open-server": server.id !== selectedServer?.id && (() => showServer(server)),
+                "copy-server-id": () => window.omexiContextMenu.copy(server.id),
+                [server.is_owner ? "delete-server" : "leave-server"]: () => leaveOrDeleteServer(server, trigger)
+            }
+        });
+    }
+
+    function openChannelActions(event) {
+        const row = event.target.closest(".server-channel-row");
+        const trigger = row?.querySelector("[data-server-channel]");
+        const channel = channels.find((entry) => String(entry.id) === trigger?.dataset.serverChannel);
+        if (!channel || !selectedServer) return;
+        event.preventDefault();
+        serverMenu.open({
+            label: "Channel actions", anchor: row, trigger,
+            actions: {
+                "open-channel": channel.id !== selectedChannel?.id && (() => selectChannel(channel)),
+                invite: selectedServer.is_owner && (() => openChannelInvite(channel)),
+                "copy-channel-name": () => window.omexiContextMenu.copy(channel.name),
+                "copy-channel-id": () => window.omexiContextMenu.copy(channel.id)
+            }
+        });
     }
 
     async function removeServer(server) {
@@ -261,6 +253,7 @@
             button.type = "button";
             button.className = "server-channel";
             button.dataset.serverChannel = channel.id;
+            button.setAttribute("aria-keyshortcuts", "Shift+F10");
             if (channel === activeChannel) button.setAttribute("aria-current", "page");
             const marker = document.createElement("span");
             marker.setAttribute("aria-hidden", "true");
@@ -295,26 +288,13 @@
         }
     }
 
-    async function openChannelInvite(channel) {
-        if (inviteDialog.open || !selectedServer?.is_owner) return;
-        const revision = ++inviteRevision;
-        inviteTitle.textContent = "Invite to #" + channel.name;
-        inviteCode.value = "";
-        copyInvite.disabled = true;
-        copyStatus.textContent = "Getting invite code…";
-        copyStatus.hidden = false;
-        inviteDialog.showModal();
-        try {
-            const result = await api.getServerChannelInvite(selectedServer.id, channel.id);
-            if (!inviteDialog.open || revision !== inviteRevision) return;
-            inviteCode.value = result.invite_code;
-            copyInvite.disabled = false;
-            copyStatus.hidden = true;
-        } catch (error) {
-            if (inviteDialog.open && revision === inviteRevision) {
-                copyStatus.textContent = error.message || "Could not get an invite code.";
-            }
-        }
+    function openChannelInvite(channel) {
+        if (!selectedServer?.is_owner) return;
+        const serverId = selectedServer.id;
+        return window.omexiInvites.share("#" + channel.name, async () => {
+            const result = await api.getServerChannelInvite(serverId, channel.id);
+            return result.invite_code;
+        });
     }
 
     function renderDraftIcon() {
@@ -586,29 +566,17 @@
         updateServerList();
     }
 
-    function setDialogPanel(panel) {
-        for (const element of dialog.querySelectorAll("[data-server-panel]")) {
-            element.hidden = element.dataset.serverPanel !== panel;
-        }
-        dialog.querySelector("h2").textContent = panel === "join" ? "Join a server" : "Add a server";
-        dialog.querySelector(panel === "join" ? "#server-join-code" : '[data-server-panel-target="create"]').focus();
-    }
-
     function openDialog(trigger) {
-        if (dialog.open) return;
-        dialogRevision += 1;
-        dialogTrigger = trigger;
-        joinForm.reset();
-        joinError.hidden = true;
-        dialog.showModal();
-        setDialogPanel("choose");
-    }
-
-    function handoffFromDialog() {
-        const trigger = dialogTrigger;
-        dialogTrigger = null;
-        dialog.close();
-        return trigger;
+        window.omexiInvites.open({
+            kind: "server",
+            create: () => beginDraft(trigger),
+            join: async (code) => {
+                const result = await api.joinServer(code);
+                storeServer(result.server);
+                return result;
+            },
+            enter: (result) => showServer(result.server, result.channel)
+        });
     }
 
     document.querySelectorAll("[data-server-open]").forEach((button) => {
@@ -623,27 +591,13 @@
             const server = servers.get(button?.dataset.serverId);
             if (server) showServer(server);
         });
-        rail.addEventListener("contextmenu", openServerActions);
-        rail.addEventListener("keydown", (event) => {
-            if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) openServerActions(event);
-        });
+        window.omexiContextMenu.bind(rail, openServerActions);
     }
-    document.addEventListener("pointerdown", (event) => {
-        if (actionTarget && !actions.contains(event.target)) closeServerActions();
-    });
-    actions.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" && event.key !== "Tab") return;
-        if (event.key === "Escape") event.preventDefault();
-        event.stopPropagation();
-        focusServerRail(closeServerActions()?.trigger);
-    });
-    membershipAction.addEventListener("click", async () => {
-        const target = closeServerActions();
-        if (!target) return;
-        const { server, trigger } = target;
-        focusServerRail(trigger);
+    window.omexiContextMenu.bind(channelList, openChannelActions);
+
+    async function leaveOrDeleteServer(server, trigger) {
         if (server.is_owner) {
-            deleteTarget = target;
+            deleteTarget = { server, trigger };
             deleteDialog.querySelector("#server-delete-description").textContent =
                 server.name + " and its channel history will be permanently deleted. Its invite codes will expire.";
             deleteError.hidden = true;
@@ -657,7 +611,7 @@
                 message: error.message || "Could not leave the server.", variant: "error"
             } }));
         }
-    });
+    }
     deleteCancel.addEventListener("click", () => deleteDialog.close());
     deleteDialog.addEventListener("cancel", (event) => {
         if (deleteSubmit.disabled) event.preventDefault();
@@ -681,38 +635,6 @@
             deleteCancel.disabled = deleteSubmit.disabled = false;
         }
     });
-    dialog.querySelectorAll("[data-server-panel-target]").forEach((button) => {
-        button.addEventListener("click", () => {
-            const target = button.dataset.serverPanelTarget;
-            if (target === "create") beginDraft(handoffFromDialog());
-            else setDialogPanel(target);
-        });
-    });
-    dialog.querySelector("[data-server-close]").addEventListener("click", () => dialog.close());
-    dialog.addEventListener("close", () => dialogTrigger?.focus());
-    joinForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (joinSubmit.disabled) return;
-        const revision = dialogRevision;
-        joinError.hidden = true;
-        joinSubmit.disabled = true;
-        try {
-            const result = await api.joinServer(joinForm.elements.invite.value);
-            storeServer(result.server);
-            if (dialog.open && revision === dialogRevision) {
-                handoffFromDialog();
-                showServer(result.server, result.channel);
-            }
-        } catch (error) {
-            if (dialog.open && revision === dialogRevision) {
-                joinError.textContent = error.message || "Could not join the server.";
-                joinError.hidden = false;
-            }
-        } finally {
-            joinSubmit.disabled = false;
-        }
-    });
-
     nameField.addEventListener("input", () => { if (draft) renderDraftIcon(); });
     channelChoice.forEach((input) => input.addEventListener("change", updateCustomChannel));
     back.addEventListener("click", () => { if (draft && !draft.submitting) showStep(draft.step - 1); });
@@ -721,37 +643,30 @@
         if (!draft) return;
         draft.icon = "";
         draft.iconRevision += 1;
-        iconField.value = "";
         removeIcon.hidden = true;
         next.disabled = false;
         showSetupError("");
         renderDraftIcon();
         iconField.focus();
     });
-    iconField.addEventListener("change", async () => {
-        const file = iconField.files[0];
-        if (!file || !draft) return;
+    iconField.addEventListener("click", async () => {
+        if (!draft) return;
         const current = draft;
         const revision = ++current.iconRevision;
         const isCurrent = () => draft === current && current.iconRevision === revision;
         next.disabled = true;
         showSetupError("");
-        let image;
         try {
-            if (file.size > 8 * 1024 * 1024) throw new Error("Choose an image under 8 MB.");
-            image = await createImageBitmap(file);
-            if (!isCurrent()) return;
-            const edge = Math.min(image.width, image.height);
-            const canvas = document.createElement("canvas");
-            canvas.width = canvas.height = 192;
-            canvas.getContext("2d").drawImage(image, (image.width - edge) / 2, (image.height - edge) / 2, edge, edge, 0, 0, 192, 192);
-            current.icon = canvas.toDataURL("image/png");
+            const picked = await window.omexiProfileCrop.open({
+                mode: "server", kind: "icon", url: current.icon, trigger: iconField
+            });
+            if (!isCurrent() || !picked) return;
+            current.icon = picked.url;
             removeIcon.hidden = false;
             renderDraftIcon();
         } catch (error) {
-            if (isCurrent()) showSetupError(file.size > 8 * 1024 * 1024 ? error.message : "Choose a readable image file.");
+            if (isCurrent()) showSetupError(error.message);
         } finally {
-            image?.close();
             if (isCurrent()) next.disabled = false;
         }
     });
@@ -842,25 +757,9 @@
         window.dispatchEvent(new CustomEvent("omexi:open-member-profile", { detail: { trigger: selectedMember } }));
     });
     window.addEventListener("omexi:profile-opened", () => closeMemberProfile());
-    inviteDialog.querySelector("[data-server-invite-close]").addEventListener("click", () => inviteDialog.close());
-    copyInvite.addEventListener("click", async () => {
-        const code = inviteCode.value;
-        try {
-            await navigator.clipboard.writeText(code);
-            if (!inviteDialog.open || inviteCode.value !== code) return;
-            copyStatus.textContent = "Invite code copied.";
-        } catch {
-            if (!inviteDialog.open || inviteCode.value !== code) return;
-            inviteCode.select();
-            copyStatus.textContent = "Invite code selected. Press Ctrl+C to copy it.";
-        }
-        copyStatus.hidden = false;
-    });
-
     window.addEventListener("omexi:view-changed", (event) => {
-        closeServerActions();
+        serverMenu.close();
         if (event.detail.view === "server") return;
-        if (inviteDialog.open) inviteDialog.close();
         lastView = event.detail.view;
         if (!draft && !selectedServer) return;
         resetDraft();

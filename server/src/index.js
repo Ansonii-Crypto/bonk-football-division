@@ -14,9 +14,11 @@ const { sendOtp, sendUsername, isSmtpConfigured } = require("./mailer");
 const { loginLimiter, registerLimiter, resetLimiter } = require("./rateLimit");
 const { requireAuth, requirePageAuth, requireRecentAuth } = require("./auth");
 const { initServers, mountServerRoutes } = require("./servers");
+const { mountFriendCodeRoutes } = require("./friendCodes");
+const { allocateInviteCode, normalizeGroupInvite } = require("./inviteCodes");
 const { validateGroupChatBackground, readGroupChatBackground } = require("./validate");
 const { validateProfileSurfaces, readProfileSurfaces } = require("./validate");
-const { profileImageTypes, isValidProfileImage } = require("./validate");
+const { profileImageTypes, isValidProfileImage, maxImageBytes, readInlineImage } = require("./validate");
 const { normalizeUsername, normalizeEmail, normalizeDiscriminator, normalizeMessageSurfacePattern, normalizeMessageSurfaceColor, isValidUsername, isValidDiscriminator, isValidMessageSurfacePattern, isValidMessageSurfaceColor, isValidEmailNode, validatePassword } = require("./validate");
 
 const app = express();
@@ -420,25 +422,13 @@ const sendGroupLimitError = (res) => res.status(409).json({
     error: `You can be a member of up to ${MAX_GROUPS_PER_USER} groups.`
 });
 
-const generateInviteCode = () => crypto.randomBytes(4).toString("hex");
-
-const getUniqueInviteCode = async () => {
-    let inviteCode = null;
-    while (!inviteCode) {
-        const candidate = generateInviteCode();
-        const existing = await get("SELECT 1 FROM groups WHERE invite_code = ?", [candidate]);
-        if (!existing) {
-            inviteCode = candidate;
-        }
-    }
+const ensureGroupInviteCode = (groupId) => withWriteTransaction(async (write, read) => {
+    const group = await read("SELECT invite_code FROM groups WHERE id = ?", [groupId]);
+    if (!group || group.invite_code) return group?.invite_code;
+    const inviteCode = await allocateInviteCode(read);
+    await write("UPDATE groups SET invite_code = ? WHERE id = ?", [inviteCode, groupId]);
     return inviteCode;
-};
-
-const ensureGroupInviteCode = async (groupId) => {
-    const inviteCode = await getUniqueInviteCode();
-    await run("UPDATE groups SET invite_code = ? WHERE id = ?", [inviteCode, groupId]);
-    return inviteCode;
-};
+});
 
 const channelMembershipSql = `
     SELECT channel.type FROM channels AS channel WHERE channel.id = ?1 AND (
@@ -544,6 +534,8 @@ const broadcastFriendChanges = (requesterUserId, recipientUserId) => {
     broadcastToUser(requesterUserId, event);
     broadcastToUser(recipientUserId, event);
 };
+
+mountFriendCodeRoutes(app, { broadcastFriendChanges, broadcastToUser });
 
 app.post("/api/register", registerLimiter, async (req, res) => {
     const rawUsername = req.body?.username || "";
@@ -785,10 +777,13 @@ app.post("/api/friends/requests", requireAuth, async (req, res) => {
     }
 
     const now = Date.now();
+    // A friend code might have been redeemed after the checks above.
     const result = await run(
-        "INSERT INTO friend_requests (requester_user_id, recipient_user_id, created_at, updated_at) VALUES (?, ?, ?, ?)",
-        [req.user.id, otherUser.id, now, now]
+        `INSERT INTO friend_requests (requester_user_id, recipient_user_id, created_at, updated_at)
+         SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM friends WHERE user_one_id = ? AND user_two_id = ?)`,
+        [req.user.id, otherUser.id, now, now, ...getFriendPairIds(req.user.id, otherUser.id)]
     );
+    if (!result.changes) return res.status(409).json({ error: "That person is already in your friends list." });
     broadcastFriendChanges(req.user.id, otherUser.id);
 
     return res.status(201).json({
@@ -974,10 +969,9 @@ app.post("/api/groups", requireAuth, async (req, res) => {
     }
 
     const createdAt = Date.now();
-    const code = await getUniqueInviteCode();
     let created;
     try {
-        created = await createGroupForUser({ name, inviteCode: code, userId: req.user.id, createdAt });
+        created = await createGroupForUser({ name, userId: req.user.id, createdAt });
     } catch (error) {
         if (isGroupLimitError(error)) return sendGroupLimitError(res);
         throw error;
@@ -986,7 +980,7 @@ app.post("/api/groups", requireAuth, async (req, res) => {
         group: {
             id: created.groupId,
             name,
-            invite_code: code,
+            invite_code: created.inviteCode,
             description: "",
             created_at: createdAt,
             is_owner: true,
@@ -1008,7 +1002,7 @@ app.post("/api/groups/join", requireAuth, async (req, res) => {
     if (typeof rawCode !== "string") {
         return res.status(400).json({ error: "Invalid invite code" });
     }
-    const inviteCode = rawCode.trim().toLowerCase();
+    const inviteCode = normalizeGroupInvite(rawCode.trim());
     if (!inviteCode) {
         return res.status(400).json({ error: "Invite code required" });
     }
@@ -1121,14 +1115,14 @@ app.patch("/api/groups/:id", requireAuth, async (req, res) => {
         params.push(description);
     }
 
-    if (typeof rawBanner === "string") {
-        updates.push("banner_url = ?");
-        params.push(rawBanner.trim());
-    }
-
-    if (typeof rawIcon === "string") {
-        updates.push("icon_url = ?");
-        params.push(rawIcon.trim());
+    for (const [field, media] of [["banner_url", rawBanner], ["icon_url", rawIcon]]) {
+        if (typeof media !== "string") continue;
+        const value = media.trim();
+        if (value && !readInlineImage(value)) {
+            return res.status(400).json({ error: "Use a PNG, JPEG, GIF or WebP image up to 4 MB after cropping." });
+        }
+        updates.push(field + " = ?");
+        params.push(value);
     }
 
     if (typeof rawLayout === "string") {
@@ -2049,7 +2043,7 @@ app.get("/api/channels/:id/avatars/:userId", requireAuth, async (req, res) => {
     return sendCachedProfileImage(res, revision, image);
 });
 
-const readProfileUpload = express.raw({ type: profileImageTypes, limit: "4mb" });
+const readProfileUpload = express.raw({ type: profileImageTypes, limit: maxImageBytes });
 const parseProfileUpload = (req, res, next) => {
     readProfileUpload(req, res, (error) => {
         if (error?.type === "entity.too.large") {

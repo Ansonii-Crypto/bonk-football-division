@@ -183,8 +183,6 @@
 }
 .chat-code-editor-actions button { padding: 5px 8px; font: inherit; white-space: nowrap; }
 .chat-code-editor-actions [data-chat-code-remove] { margin-right: auto; }
-.chat-code-editor-actions [data-chat-code-use] { background: #ebd6c5; }
-.chat-code-editor-actions button:disabled { opacity: .5; cursor: default; }
 
 .chat-draft-fields {
     display: grid;
@@ -359,20 +357,6 @@
 }
 .dm-message-edit-body .chat-edit-fields { padding-block: 0; }
 .dm-message-edit-actions { display: flex; justify-content: flex-end; gap: 7px; }
-.dm-message-edit-actions button {
-    min-height: 30px;
-    padding: 4px 11px;
-    border: 1px solid #e6d8ca;
-    border-radius: 6px;
-    background: #fcf8f3;
-    color: #644d3e;
-    font: 600 12px "Segoe UI", system-ui, sans-serif;
-    cursor: pointer;
-}
-.dm-message-edit-actions button:hover { background: #f1e4d8; }
-.dm-message-edit-actions [data-edit-action="save"] { background: #9a482d; border-color: #9a482d; color: #fff; }
-.dm-message-edit-actions [data-edit-action="save"]:hover { background: #853d26; border-color: #853d26; }
-.dm-message-edit-actions button:disabled { opacity: .6; cursor: default; }
 .dm-message-edit :is(textarea, button):focus-visible { outline: 2px solid #bd623d; outline-offset: 1px; }
 .dm-message-edit .chat-edit-fields textarea:focus-visible { outline-offset: -2px; }
 

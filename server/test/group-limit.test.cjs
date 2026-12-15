@@ -360,6 +360,35 @@ test("server members may leave and rejoin, and owners may delete servers and the
     assert.equal((await join(visitor)).status, 404);
 });
 
+test("new group invites preserve case and pre-existing hex invites still work", { timeout: 30000 }, async (t) => {
+    const { directory, request } = await startFixture(t);
+    const owner = await register(request, "group-host");
+    const guest = await register(request, "group-guest");
+    const create = async (name) => (await request("groups", { cookie: owner, data: { name } })).body.group;
+    const [first, second, legacy] = await Promise.all(["First", "Second", "Legacy"].map(create));
+    const codes = [first, second, legacy].map((group) => group.invite_code);
+    assert.equal(new Set(codes).size, 3);
+    for (const code of codes) {
+        assert.match(code, /^[A-Za-z0-9]{8}$/);
+        assert.doesNotMatch(code, /^[a-f0-9]{8}$/i);
+    }
+    const db = new sqlite.Database(path.join(directory, "omexi.db"));
+    try {
+        await new Promise((resolve, reject) => db.exec(`
+            UPDATE groups SET invite_code = 'GhXy1234' WHERE id = ${first.id};
+            UPDATE groups SET invite_code = 'gHxY1234' WHERE id = ${second.id};
+            UPDATE groups SET invite_code = 'deadbeef' WHERE id = ${legacy.id};
+        `, (error) => error ? reject(error) : resolve()));
+        const join = (invite_code) => request("groups/join", { cookie: guest, data: { invite_code } });
+        assert.equal((await join("ghxy1234")).status, 404);
+        assert.equal((await join(" GhXy1234 ")).body.group.id, first.id);
+        assert.equal((await join("gHxY1234")).body.group.id, second.id);
+        assert.equal((await join("DEadBEEF")).body.group.id, legacy.id);
+    } finally {
+        await new Promise((resolve) => db.close(resolve));
+    }
+});
+
 test("server channel invites use case-sensitive short codes and open the invited channel", { timeout: 30000 }, async (t) => {
     const { directory, request } = await startFixture(t);
     const [owner, member, visitor] = await Promise.all([

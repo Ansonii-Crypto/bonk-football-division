@@ -212,6 +212,9 @@ async function run() {
   const click = (selector) => evaluate(`(() => {
     const element = document.querySelector(${JSON.stringify(selector)});
     if (!element) throw new Error('Missing control: ' + ${JSON.stringify(selector)});
+    // Anchored menus close as soon as their trigger leaves the viewport.
+    // A programmatic click can otherwise target a message several screens away.
+    if (element.matches('.dm-message-actions')) element.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     element.click();
   })()`);
   const readGroups = () => evaluate('window.omexiApi.getGroups().then((result) => result.groups)');
@@ -458,13 +461,13 @@ async function run() {
     const apply = document.querySelector(${JSON.stringify(applySettings)});
     const before = toolbar.getBoundingClientRect();
     content.scrollTop = content.scrollHeight;
-    return toolbar.textContent.includes('Apply changes?') &&
+    return toolbar.textContent.includes('Apply changes?') && apply.textContent.trim() === 'Save changes' &&
       Boolean(cardArea.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING) &&
       apply.getBoundingClientRect().left > discard.getBoundingClientRect().left &&
       before.bottom <= card.getBoundingClientRect().bottom &&
       Math.abs(toolbar.getBoundingClientRect().bottom - before.bottom) < 1;
   })()`);
-  assert.equal(toolbarLayout, true, 'the toolbar stays below the card content, with Apply on the right');
+  assert.equal(toolbarLayout, true, 'the toolbar stays below the card content, with Save changes on the right');
   await click('[data-group-settings-tab="appearance"]');
   assert.equal(await evaluate(`document.querySelector('.group-settings-hero').getClientRects().length`), 0, 'the hero is only visible in Details');
   await setBackground('gradient', 37);

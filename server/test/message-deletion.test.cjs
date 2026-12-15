@@ -353,6 +353,56 @@ test("conversations preserve history and replies while only senders can delete",
         assert.ok(!outsiderWindow.events.some(({ type }) => type === "friends_changed"));
     });
 
+    await t.test("friend codes respect private blocks, rotation and revocation and add both accounts live", async (t) => {
+        const host = await register("CodeHost");
+        const guest = await register("CodeGuest");
+        const guestId = (await request("me", { cookie: guest })).body.user.id;
+        const hostId = (await request("me", { cookie: host })).body.user.id;
+        const settings = "me/friend-code";
+        const blockPath = settings + "/blocked/" + guestId;
+        const redeem = (code, cookie = guest) => post("friends/code", cookie, { code });
+        const lookup = () => request(settings + "/people?q=cOdeg", { cookie: host });
+        const load = (cookie = host) => request(settings, { cookie });
+
+        assert.equal((await request(settings)).status, 401);
+        assert.deepEqual((await load()).body, { code: null, blocked: [] });
+        assert.deepEqual((await lookup()).body.people, []);
+        const initial = (await post(settings, host)).body.code;
+        assert.match(initial, /^[A-Za-z0-9]{12}$/);
+        assert.equal((await redeem(initial, host)).status, 400);
+        assert.equal((await redeem(42)).status, 400);
+        assert.equal((await request(settings + "/blocked/" + hostId, { method: "PUT", cookie: host })).status, 400);
+        assert.equal((await request(blockPath, { method: "PUT", cookie: host })).status, 200);
+        assert.equal((await load()).body.blocked[0].username, null);
+        assert.deepEqual((await load(guest)).body, { code: null, blocked: [] });
+        const rotated = (await post(settings, host, { previous: initial })).body.code;
+        assert.notEqual(rotated, initial);
+        assert.equal((await post(settings, host, { previous: initial })).status, 409);
+        assert.equal((await redeem(initial, outsider)).status, 404);
+        assert.equal((await redeem(rotated)).status, 404);
+        assert.equal((await remove(blockPath, outsider)).status, 200);
+        assert.equal((await redeem(rotated)).status, 404, "another account cannot lift this block");
+        assert.equal((await remove(blockPath, host)).status, 200);
+        assert.equal((await post("friends/requests", guest, { username: "CodeHost" })).status, 201);
+        const [person] = (await lookup()).body.people;
+        assert.equal(person.username, "CodeGuest");
+        assert.equal(person.id, guestId);
+        assert.equal(person.email, undefined);
+        const screens = await Promise.all([socketFor(t, url, host), socketFor(t, url, guest)]);
+        const results = await Promise.all([redeem(rotated), redeem(rotated)]);
+        assert.deepEqual(results.map(({ status }) => status).sort(), [200, 201]);
+        assert.ok(results.every(({ body }) => body.friend.id === hostId));
+        await Promise.all(screens.map((screen) => screen.waitFor((event) => event.type === "friends_changed")));
+        for (const [cookie, otherId] of [[host, guestId], [guest, hostId]]) {
+            assert.deepEqual((await request("friends/requests", { cookie })).body, { incoming: [], outgoing: [] });
+            const { friends } = (await request("friends", { cookie })).body;
+            assert.deepEqual(friends.map((friend) => friend.user_id), [otherId]);
+        }
+        assert.equal((await request(settings, { method: "DELETE", cookie: host, data: { previous: rotated } })).status, 200);
+        assert.equal((await load()).body.code, null);
+        assert.equal((await redeem(rotated, outsider)).status, 404);
+    });
+
     await t.test("closing a DM hides only that member's sidebar item and reopening preserves history", async (t) => {
         const sender = await register("dm-list-sender");
         const recipient = await register("dm-list-recipient");

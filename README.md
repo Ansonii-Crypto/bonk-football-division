@@ -49,13 +49,23 @@ The first command checks address restrictions, configuration persistence, fronte
 
 The groups test exercises creating and opening groups, the card settings, layer selection/order/visibility/locking, Undo/Redo, saving and reloading designs, cancelling changes, resetting one draft, and sending a group message. It uses separate temporary accounts and databases.
 
+## Friends, invites and menus
+
+Open **User settings → Friend code** to create, copy, replace or turn off a reusable 12-character code. Anyone with the code can become your friend immediately through **Friends → Add friend → Friend code**. Replacing or turning off the code invalidates the old one and keeps your existing friendships.
+
+To prevent someone from using your code, enter their user ID or search by name in the same settings tab. Search suggestions come from your friends, requests, direct messages, groups and servers. Blocking a code user still allows ordinary friend requests.
+
+Choose **Invite** from a group card or chat. Server owners can invite people from a channel's invite icon or its right-click menu. Copy the code and share it with the recipient, who can choose **Join** under **Add group** or the server **+** button. New group and server invites contain eight case-sensitive letters and digits. Existing codes continue to work.
+
+Right-click a server, channel or person for actions beside that item. Right-click an empty part of a chat for conversation actions, including **Jump to latest**. A message has its own menu. Keyboard users can open a focused item's menu with **Shift+F10**, move with the arrow keys, and close it with **Esc**.
+
 ## Groups and card appearance
 
 Group cards show their details and **Open group**, **Invite**, and **Favorite** actions directly. Group owners also see **Settings**. Favorites are saved for the current account on this device and appear only in **Favorites**. A group description appears below the artwork with the other group details. A group can have up to 50 members, including its owner. Each account can belong to at most 20 groups across creation and joining. Existing memberships are kept if an account or group was already over its limit.
 
 Use the panel buttons beside the chat heading to slide the DM list and the right panel out of view. The server rail stays visible. The right panel shows members in a group chat, the profile in DMs and Notes, and online friends, offline friends, and requests in Friends. The Groups list has a DM list button beside its heading.
 
-Open a card's **Settings** button. **Details** shows the group banner, icon, and name above the media controls and **Edit card layout**. **Appearance** controls the group’s chat history background, including the direction of gradients and lines. A toolbar appears when details, images, or the chat background have pending edits. Use **Apply** to save them or **Discard** to restore the saved settings.
+Open a card's **Settings** button. **Details** shows the group banner, icon, and name above the media controls and **Edit card layout**. **Appearance** controls the group’s chat history background, including the direction of gradients and lines. A toolbar appears when details, images, or the chat background have pending edits. Use **Save changes** to save them or **Discard** to restore the saved settings.
 
 The card editor shows a front-to-back layer list, a live preview, and properties for the selected visible layer. Open **Templates** to start with Terracotta, Harbour, After Hours, or Field Notes and edit the result. The editor and card previews use the same 192 by 40 stud grid. Layers keep their size as you drag and can extend past the artwork edge until the point you grabbed reaches it. Use the handles to resize and the layer list to show, hide, lock, or reorder layers.
 
@@ -66,6 +76,10 @@ Use **Aa** next to Send to wrap selected text in bold, italic, strikethrough, or
 Use **+ → Attach code block** to insert code after the current line. The same composer lets you write above and below it. Use the small **+** beside the code to open a side note where the alignment leaves space. Click another section or use Tab to move between them. At the start of a section, press **↑** to move up. At the end, press **↓** to move down. Use **←** at the start of the right note or **→** at the end of the left note to cross between two open notes. A closed side note keeps its text and is included when you send. If a new alignment or full width removes a side, its note moves into the text below the code. Click the percentage to cycle through 25%, 50%, 75%, and 100%. Hover over the draft code or focus it with the keyboard to preview the full block.
 
 In **User Settings → Profile**, crop an avatar to a square or a banner to 4:1. Use **Corner radius** to shape the avatar from a square to a circle. The preview updates before you choose **Save changes**. A GIF avatar shows a still frame in chat and animates when you hover over its message cluster. Under **Appearance**, drag the divider to compare the saved surface and colours with the draft. The custom colour picker opens from the swatches in message appearance, group backgrounds, and the card editor.
+
+The same image editor handles profile images, group artwork and server icons. Choose a file, paste it, drop it into the editor or import a supported image URL. The editor checks the final size locally and shows a red outline if the upload would exceed 4 MB. Reduce the crop area or resolution to fit. GIFs keep their animation.
+
+For smaller profile and group images, the default shares the original image and stores its crop so you can adjust it later. Select **Save only the crop** to keep everything outside the crop rectangle off the server. Larger files and server icons use only the cropped image.
 
 ## Backend setup
 
