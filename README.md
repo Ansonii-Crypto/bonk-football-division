@@ -51,13 +51,15 @@ The groups test exercises creating and opening groups, the card settings, layer 
 
 ## User settings
 
-**Account** contains your profile and security controls. **Appearance** covers message styles, ping highlights, the nameplate and profile backgrounds. **Privacy** covers friend codes, blocked code users and visibility. Use the section links within each category to jump directly to a setting.
+**Account** groups Profile and Security. **Appearance** groups Messages, Profile backgrounds and Mentions. **Privacy** groups Friend code and Blocked users. On a narrow screen, use the Settings menu to switch sections.
+
+A dot beside a section in the sidebar marks unsaved edits. Profile and appearance drafts stay in place as you move between sections. Use **Save changes** or **Discard** to apply or reset all of them together. Security and friend code actions use their own controls and take effect immediately.
 
 ## Friends, invites and menus
 
 Open **User settings → Privacy → Friend code** to create, copy, replace or turn off a reusable 12-character code. Anyone with the code can become your friend immediately through **Friends → Add friend → Friend code**. Replacing or turning off the code invalidates the old one and keeps your existing friendships.
 
-To prevent someone from using your code, enter their user ID or search by name in the same settings tab. Search suggestions come from your friends, requests, direct messages, groups and servers. Blocking a code user still allows ordinary friend requests.
+To prevent someone from using your code, enter their user ID or search by name under **Privacy → Blocked users**. Search suggestions come from your friends, requests, direct messages, groups and servers. Blocking a code user still allows ordinary friend requests.
 
 With invite permission, choose **Invite** from a group card or chat, or use a server channel's invite icon or right-click menu. Copy the code and share it with the recipient, who can choose **Join** under **Add group** or the server **+** button. New group and server invites contain eight case-sensitive letters and digits. Existing codes continue to work.
 
@@ -67,7 +69,7 @@ Right-click a server, channel or person for actions beside that item. Right-clic
 
 Type `@` to find someone in the conversation. Use the arrow keys and Enter or Tab to select a name. Start with `!@` or choose **Silent** to link a profile without pinging anyone. You can also right-click a member or message author to insert either kind of mention.
 
-The saved text uses `<@userID>` for a ping and `<!@userID>` for a silent mention. Both open the person's profile. Code stays literal. Pings are visual. To add a background to messages that ping you, turn on **User settings → Appearance → Highlight messages that ping me** and choose a colour. This setting starts off and only affects your own view.
+The saved text uses `<@userID>` for a ping and `<!@userID>` for a silent mention. Both open the person's profile. Code stays literal. Pings are visual. To add a background to messages that ping you, turn on **User settings → Appearance → Mentions → Highlight messages that ping me** and choose a colour. This setting starts off and only affects your own view.
 
 ## Group and server roles
 
@@ -105,7 +107,7 @@ Use **Aa** next to Send to wrap selected text in bold, italic, strikethrough, or
 
 Use **+ → Attach code block** to insert code after the current line. The same composer lets you write above and below it. Use the small **+** beside the code to open a side note where the alignment leaves space. Click another section or use Tab to move between them. At the start of a section, press **↑** to move up. At the end, press **↓** to move down. Use **←** at the start of the right note or **→** at the end of the left note to cross between two open notes. A closed side note keeps its text and is included when you send. If a new alignment or full width removes a side, its note moves into the text below the code. Click the percentage to cycle through 25%, 50%, 75%, and 100%. Hover over the draft code or focus it with the keyboard to preview the full block.
 
-In **User Settings → Profile**, crop an avatar to a square or a banner to 4:1. Use **Corner radius** to shape the avatar from a square to a circle. The preview updates before you choose **Save changes**. A GIF avatar shows a still frame in chat and animates when you hover over its message cluster. Under **Appearance**, drag the divider to compare the saved surface and colours with the draft. The custom colour picker opens from the swatches in message appearance, group backgrounds, and the card editor.
+In **User settings → Account → Profile**, crop an avatar to a square or a banner to 4:1. Use **Corner radius** to shape the avatar from a square to a circle. The preview updates before you choose **Save changes**. A GIF avatar shows a still frame in chat and animates when you hover over its message cluster. Under **Appearance → Messages**, drag the divider to compare the saved surface and colours with the draft. The custom colour picker opens from the swatches in message appearance, group backgrounds, and the card editor.
 
 The same image editor handles profile images, group artwork and server icons. Choose a file, paste it, drop it into the editor or import a supported image URL. The editor checks the final size locally and shows a red outline if the upload would exceed 4 MB. Reduce the crop area or resolution to fit. GIFs keep their animation.
 

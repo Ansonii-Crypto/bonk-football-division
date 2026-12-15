@@ -51,14 +51,16 @@
     function mount(options) {
         const { api } = options;
         const resetComposer = bindRedemption(options);
-        const panel = document.querySelector("[data-user-settings-panel='friend-code']");
+        const panel = document.querySelector("[data-user-settings-modal]");
+        const pages = panel.querySelectorAll("[data-user-settings-panel='friend-code'],[data-user-settings-panel='blocked']");
+        const retryButtons = panel.querySelectorAll("[data-friend-code-retry]");
         const field = (name) => panel.querySelector("[data-friend-code-" + name + "]");
         const value = field("value");
         const search = field("search");
         const clearSearch = field("clear");
         const results = field("results");
         const state = field("state");
-        const feedback = field("feedback");
+        const feedback = panel.querySelectorAll("[data-friend-code-feedback]");
         let code = null;
         let blocked = [];
         let visible = false;
@@ -68,9 +70,12 @@
         let searchRequest;
         let confirmation = null;
 
-        function status(message, error = false) {
-            feedback.textContent = message;
-            feedback.toggleAttribute("data-error", error);
+        function status(message, error = false, page = visible) {
+            for (const note of feedback) {
+                if (page && note.closest("[data-user-settings-panel]").dataset.userSettingsPanel !== page) continue;
+                note.textContent = message;
+                note.toggleAttribute("data-error", error);
+            }
         }
 
         function confirm(action) {
@@ -134,7 +139,7 @@
                     if (people.length) results.replaceChildren(...people.map((user) => personRow(user, true)));
                     else if (!numeric && !matches.length) results.append(textNode("p", "user-settings-copy", "No matches. You can also paste a numeric user ID."));
                 } catch (error) {
-                    if (!request.signal.aborted) status(error.message, true);
+                    if (!request.signal.aborted) status(error.message, true, "blocked");
                 }
             }, 220);
         }
@@ -154,7 +159,8 @@
                 field("active").hidden = !code;
                 field("create").hidden = Boolean(code);
                 field("replace").hidden = field("disable").hidden = !code || Boolean(confirmation);
-                field("retry").hidden = true;
+                if (!retryButtons[0].hidden) status("", false, false);
+                retryButtons.forEach(button => { button.hidden = true; });
                 search.disabled = false;
                 filterPeople();
             } catch (error) {
@@ -162,30 +168,31 @@
                 state.textContent = "Unavailable";
                 state.removeAttribute("data-active");
                 confirm(null);
-                field("retry").hidden = false;
+                retryButtons.forEach(button => { button.hidden = false; });
                 field("active").hidden = field("create").hidden = field("replace").hidden = field("disable").hidden = true;
-                status(error.message, true);
+                status(error.message, true, false);
             }
         }
 
         async function change(operation, message) {
             if (saving) return;
+            const origin = visible;
             search.readOnly = saving = true;
-            panel.setAttribute("aria-busy", "true");
-            const buttons = panel.querySelectorAll("button");
+            pages.forEach(page => page.setAttribute("aria-busy", "true"));
+            const buttons = Array.from(pages).flatMap(page => Array.from(page.querySelectorAll("button")));
             buttons.forEach((button) => { button.disabled = true; });
             status("");
             try {
                 await operation();
-                status(message);
+                status(message, false, origin);
                 search.value = "";
             } catch (error) {
-                status(error.message, true);
+                status(error.message, true, origin);
             } finally {
                 confirm(null);
                 await refresh();
                 buttons.forEach((button) => { button.disabled = false; });
-                panel.removeAttribute("aria-busy");
+                pages.forEach(page => page.removeAttribute("aria-busy"));
                 search.readOnly = saving = false;
             }
         }
@@ -194,15 +201,15 @@
             block ? "User blocked from using your code." : "User unblocked.");
         const changeCode = (disable) => change(() => api.changeFriendCode(code, disable),
             disable ? "Friend code turned off." : "Your new code is ready to share.");
-        field("retry").addEventListener("click", () => { status(""); void refresh(); });
+        retryButtons.forEach(button => button.addEventListener("click", () => { status(""); void refresh(); }));
         field("create").addEventListener("click", () => changeCode(false));
         field("replace").addEventListener("click", () => confirm("replace"));
         field("disable").addEventListener("click", () => confirm("disable"));
         field("accept").addEventListener("click", () => changeCode(confirmation === "disable"));
         field("cancel").addEventListener("click", () => { const action = confirmation; confirm(null); field(action).focus(); });
         field("copy").addEventListener("click", async () => {
-            if (await window.omexiCopyToClipboard(code)) status("Friend code copied.");
-            else { value.select(); status("Copy the selected code manually.", true); }
+            if (await window.omexiCopyToClipboard(code)) status("Friend code copied.", false, "friend-code");
+            else if (visible === "friend-code") { value.select(); status("Copy the selected code manually.", true); }
         });
         search.addEventListener("input", () => { status(""); filterPeople(); });
         clearSearch.addEventListener("click", () => {
@@ -224,6 +231,13 @@
 
         function setVisible(next) {
             if (visible === next) return;
+            if (visible && next) {
+                // Both pages share one request, but confirmations belong to the page that opened them.
+                if (confirmation) confirm(null);
+                visible = next;
+                if (retryButtons[0].hidden) status("");
+                return;
+            }
             visible = next;
             ++revision;
             status("");
@@ -236,7 +250,8 @@
             filterPeople();
             state.textContent = "Loading…";
             state.removeAttribute("data-active");
-            field("active").hidden = field("create").hidden = field("retry").hidden = true;
+            field("active").hidden = field("create").hidden = true;
+            retryButtons.forEach(button => { button.hidden = true; });
             field("blocks").replaceChildren();
         }
         return { resetComposer, setVisible, sync: () => { if (!saving) void refresh(); } };

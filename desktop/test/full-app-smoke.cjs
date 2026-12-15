@@ -503,22 +503,38 @@ async function run() {
   console.log('PASS: profile crop drafts, saved images, and hover-only GIF avatars');
 
   await click('[data-user-settings-open]');
-  for (const [category, section] of [
-    ['overview', 'account-security-title'],
-    ['friend-code', 'friend-code-block-title'],
-    ['appearance', 'profile-surface-title']
-  ]) {
-    await click(`[data-user-settings-tab="${category}"]`);
-    assert.equal(await evaluate(`document.querySelector('.user-settings-content').scrollTop`), 0);
-    await click(`[data-user-settings-shortcuts] [aria-controls="${section}"]`);
+  assert.equal(await evaluate('document.querySelector("[data-user-settings-actions]").hidden'), true);
+  for (const page of ['overview', 'security', 'appearance', 'profile-backgrounds', 'mentions', 'friend-code', 'blocked']) {
+    await click(`[data-user-settings-tab="${page}"]`);
     assert.ok(await evaluate(`(() => {
-      const target = document.getElementById(${JSON.stringify(section)});
-      const bounds = document.querySelector('.user-settings-content').getBoundingClientRect();
-      const { top, bottom } = target.getBoundingClientRect();
-      return target === document.activeElement && top >= bounds.top && bottom <= bounds.bottom;
-    })()`), `the ${category} shortcut reveals and focuses ${section}`);
+      const current = document.querySelectorAll('[data-user-settings-panel]:not([hidden])');
+      const scroller = document.querySelector('.user-settings-content');
+      const bounds = scroller.getBoundingClientRect();
+      const { top, bottom } = current[0].querySelector('h3').getBoundingClientRect();
+      return current.length === 1 && current[0].dataset.userSettingsPanel === ${JSON.stringify(page)} &&
+        document.querySelector('[data-user-settings-mobile]').value === ${JSON.stringify(page)} &&
+        scroller.scrollTop === 0 && top >= bounds.top && bottom <= bounds.bottom;
+    })()`), `only the ${page} settings page is visible and starts at its heading`);
   }
-  console.log('PASS: account, privacy and appearance shortcuts navigate within the selected category');
+  await click('[data-user-settings-tab="security"]');
+  await click('[data-security-open="password"]');
+  assert.ok(await evaluate(`!!document.querySelector('[data-account-security] input[type=password]')`));
+  await click('[data-user-settings-tab="mentions"]');
+  assert.equal(await evaluate(`document.querySelector('[data-account-security] input[type=password]')`), null);
+  await click('#mention-highlight-toggle');
+  await click('[data-user-settings-tab="appearance"]');
+  await evaluate(`(() => {
+    const gap = document.querySelector('[data-user-settings-message-gap]');
+    gap.value = 17;
+    gap.dispatchEvent(new Event('input', {bubbles:true}));
+  })()`);
+  assert.equal(await evaluate(`document.querySelectorAll('[data-user-settings-tab][data-modified]').length`), 2);
+  assert.equal(await evaluate(`document.querySelector('[data-user-settings-actions]').hidden`), false);
+  await click('[data-user-settings-discard]');
+  assert.equal(await evaluate(`document.querySelector('[data-user-settings-actions]').hidden`), true);
+  assert.equal(await evaluate(`document.querySelector('#mention-highlight-toggle').checked`), false);
+  assert.notEqual(await evaluate(`document.querySelector('[data-user-settings-message-gap]').value`), '17');
+  console.log('PASS: seven focused settings pages, security reset, shared drafts and discard');
   await click('[data-user-settings-tab="appearance"]');
   const baseSwatch = '[data-user-settings-surface-color-input="1"]';
   const baseText = '[data-user-settings-surface-color-text="1"]';
@@ -564,7 +580,7 @@ async function run() {
   assert.deepEqual(await comparison(), [['none', savedColour], ['glass', selectedColour]], 'style and custom colour changes stay in the draft pane');
   assert.equal(await split(), '34');
   assert.equal(await evaluate(`window.omexiApi.me().then(({ user }) => user.message_surface_color)`), savedColour);
-  await click('[data-user-settings-panel="appearance"] [data-user-settings-save]');
+  await click('[data-user-settings-save]');
   await until(async () => !(await visibleSettings()), 'saving the custom message colour');
   assert.equal(await evaluate(`window.omexiApi.me().then(({ user }) => user.message_surface_color)`), selectedColour);
   console.log('PASS: custom colour picker previews, cancels, stages, and saves a message colour');

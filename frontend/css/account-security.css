@@ -1,0 +1,49 @@
+[data-account-security] {
+    container-type: inline-size;
+}
+.account-security-row {
+    padding-block: 20px;
+}
+.account-security-row + .account-security-row {
+    border-top: 1px solid var(--account-line);
+}
+.account-security-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+}
+.account-security-summary > div,
+.account-security-row label {
+    display: grid;
+    min-width: 0;
+    gap: 6px;
+}
+.account-security-summary button { flex: none; }
+.account-security-row [hidden],
+.account-security-row :is([role=alert], [role=status]):empty { display: none; }
+.account-security-row form {
+    display: grid;
+    gap: 16px;
+    margin-top: 18px;
+}
+.account-security-row input { width: 100%; box-sizing: border-box; }
+.account-security-pair {
+    display: grid;
+    align-items: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+.account-security-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: 8px;
+}
+[data-account-security] .user-settings-copy[role=alert] { color: #a33524; }
+[data-account-security] .user-settings-copy[role=status] { margin-top: 10px; color: #246947; }
+[data-account-security] .user-settings-input[aria-invalid=true] { border-color: #b2392f; }
+@container (max-width: 480px) {
+    .account-security-summary { flex-direction: column; align-items: start; }
+    .account-security-pair { grid-template-columns: minmax(0, 1fr); }
+}

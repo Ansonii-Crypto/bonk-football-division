@@ -1,6 +1,7 @@
 .friends-request-composer[hidden],
 .friends-request-composer [hidden],
-#user-settings-panel-friend-code [hidden] { display: none; }
+#user-settings-panel-friend-code [hidden],
+#user-settings-panel-blocked [hidden] { display: none; }
 
 .friend-code-modes {
     display: inline-flex;

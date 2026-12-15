@@ -11,7 +11,7 @@
     const draftAvatarImage = modal.querySelector("[data-user-settings-avatar-preview]");
     const handle = modal.querySelector("[data-user-settings-identity]");
     const categories = modal.querySelector(".user-settings-tabs");
-    const shortcuts = modal.querySelector("[data-user-settings-shortcuts]");
+    const mobile = modal.querySelector("[data-user-settings-mobile]");
     const content = modal.querySelector(".user-settings-content");
     const paletteButtons = new Map();
     const mediaStatus = modal.querySelector("[data-user-media-status]");
@@ -40,35 +40,56 @@
         Dusk: ["#F6F0FA", "#9D81B1", "#694F83", "#352743", "#BF9BC6"]
     };
 
-    const compact = window.matchMedia("(max-width: 760px)");
-    function syncOrientation() {
-        categories.setAttribute("aria-orientation", compact.matches ? "horizontal" : "vertical");
+    // The compact menu and the sidebar always use the same names and order.
+    for (const category of categories.children) {
+        const group = document.createElement("optgroup");
+        group.label = category.querySelector("span").textContent;
+        for (const tab of category.querySelectorAll("[data-user-settings-tab]")) {
+            group.append(new Option(tab.textContent.trim(), tab.dataset.userSettingsTab));
+        }
+        mobile.append(group);
     }
-    compact.addEventListener("change", syncOrientation);
-    syncOrientation();
+    mobile.addEventListener("change", () => {
+        categories.querySelector(`[data-user-settings-tab="${mobile.value}"]`).click();
+    });
+    const compact = window.matchMedia("(max-width: 760px)");
+    const focusNavigation = () => {
+        const selected = categories.querySelector('[aria-selected="true"]');
+        (compact.matches ? mobile : selected)?.focus({ preventScroll: true });
+        if (!compact.matches) selected?.scrollIntoView({ block: "nearest" });
+    };
+    compact.addEventListener("change", () => {
+        if (modal.classList.contains("is-open") && !content.contains(document.activeElement)) focusNavigation();
+    });
 
-    function jumpTo(target) {
-        const control = target.querySelector("input") || target;
+    function jumpTo(control) {
         if (control.tabIndex < 0) control.tabIndex = -1;
         const focus = () => control.focus({ preventScroll: true });
         // Validation can point to a field that stays locked until saving finishes.
         if (control.disabled) requestAnimationFrame(focus);
         else focus();
-        target.scrollIntoView({ block: "start" });
+        control.scrollIntoView({ block: "start" });
     }
 
-    function showCategory(panel, target) {
-        // Keep new section shortcuts in sync with the panel's reading order.
-        shortcuts.replaceChildren(...Array.from(panel.querySelectorAll("[data-settings-section]"), section => {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.textContent = section.dataset.settingsSection;
-            button.setAttribute("aria-controls", section.id);
-            button.addEventListener("click", () => jumpTo(section));
-            return button;
-        }));
+    function showPage(panel, target) {
+        mobile.value = panel.dataset.userSettingsPanel;
+        content.scrollTop = 0;
         if (target) jumpTo(target);
-        else content.scrollTop = 0;
+    }
+
+    function showChanges(changed) {
+        const edited = [];
+        for (const tab of categories.querySelectorAll("[data-user-settings-tab]")) {
+            const dirty = Boolean(changed[tab.dataset.userSettingsTab]);
+            tab.toggleAttribute("data-modified", dirty);
+            if (dirty) edited.push(tab.textContent.trim());
+        }
+        const bar = modal.querySelector("[data-user-settings-actions]");
+        bar.hidden = !edited.length;
+        const text = edited.length === 1 ? "Unsaved changes in " + edited[0].toLowerCase()
+            : edited.length ? `Unsaved changes in ${edited.length} sections` : "";
+        const label = bar.querySelector("[data-user-settings-changes]");
+        if (label.textContent !== text) label.textContent = text;
     }
 
     function bindPalettes(select) {
@@ -102,14 +123,20 @@
         }
     }
 
+    function initialsFor(name) {
+        const words = name.trim().split(/\s+/).filter(Boolean);
+        return (words.length > 1
+            ? words.slice(0, 2).map((word) => Array.from(word)[0]).join("")
+            : Array.from(words[0] || "?").slice(0, 2).join("")).toUpperCase();
+    }
+    function previewInitials(name) {
+        mediaPreview.querySelector("[data-user-settings-avatar-initials]").textContent = initialsFor(name);
+    }
     function syncIdentity({ name, username, discriminator }) {
         const identity = [username || name, discriminator].filter(Boolean).join("#");
         if (handle) handle.textContent = identity;
-        const words = (name || username || "").trim().split(/\s+/).filter(Boolean);
-        const initials = words.length > 1
-            ? words.slice(0, 2).map((word) => Array.from(word)[0]).join("")
-            : Array.from(words[0] || "?").slice(0, 2).join("");
-        for (const avatar of avatarInitials) avatar.textContent = initials.toUpperCase();
+        const initials = initialsFor(name || username || "");
+        for (const avatar of avatarInitials) avatar.textContent = initials;
     }
 
     for (const image of [savedAvatarImage, draftAvatarImage]) {
@@ -203,9 +230,9 @@
     }
 
     function showPendingMedia() {
-        const pending = Object.values(media).some((item) => item.draft);
-        reportMedia(pending ? "Image changes are pending. Use Save changes to apply them." : "");
+        reportMedia("");
         syncMedia();
+        modal.dispatchEvent(new Event("media-draft"));
     }
 
     function removeMedia(kind) {
@@ -331,12 +358,13 @@
     function onOpen(trigger) {
         opener = trigger instanceof HTMLElement ? trigger : document.activeElement;
         content.scrollTop = 0;
-        modal.querySelector('[data-user-settings-tab][aria-selected="true"]')?.focus();
+        focusNavigation();
         if (needsMediaRefresh) void loadProfileImages();
     }
 
     function onClose() {
         resetMediaDrafts();
+        modal.querySelector(".user-settings-visibility").open = false;
         if (opener?.isConnected) opener.focus();
         opener = null;
     }
@@ -344,7 +372,7 @@
     modal.addEventListener("keydown", (event) => {
         if (event.key !== "Tab") return;
         const card = modal.querySelector(".user-settings-card");
-        const focusable = Array.from(card.querySelectorAll("button, input, a[href]")).filter(
+        const focusable = Array.from(card.querySelectorAll("button, input, select, summary, a[href]")).filter(
             (control) => !control.disabled && control.tabIndex >= 0 && control.getClientRects().length > 0
         );
         const first = focusable[0];
@@ -359,7 +387,8 @@
     });
 
     window.omexiUserSettings = {
-        bindPalettes, syncIdentity, syncPalette, onOpen, onClose, showCategory, setMediaLocked, saveMedia, getAvatar,
+        bindPalettes, syncIdentity, syncPalette, onOpen, onClose, showPage, showChanges, setMediaLocked, saveMedia, getAvatar,
+        resetMediaDrafts, previewInitials, hasMediaDraft: () => Object.values(media).some(item => item.draft),
         cropBackground, applyAvatarRadius,
         isMediaPreparing: () => mediaPreparing
     };

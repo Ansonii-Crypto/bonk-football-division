@@ -105,7 +105,11 @@
         });
         select.hidden = true;
         title.hidden = true;
-        select.after(group);
+        const caption = document.createElement("p");
+        caption.className = "user-settings-label";
+        caption.textContent = select.hasAttribute("data-profile-surface-select") ? "Profile area" : "Background style";
+        group.setAttribute("aria-label", caption.textContent);
+        select.after(caption, group);
         return (getBackground) => {
             for (const { input, sample } of items) {
                 input.checked = select.value === input.value;
@@ -133,13 +137,21 @@
         const updatePatterns = showChoices(pattern);
         const base = controls.querySelector("#profile-surface-base");
         const accent = controls.querySelector("#profile-surface-accent");
+        for (const [key, label] of [["base", "Base colour"], ["accent", "Accent colour"]]) {
+            controls.querySelector(`label[for="profile-surface-${key}-hex"]`).textContent = label;
+        }
         let active = field.value;
         let locked = false;
         let drafts = {};
 
         function rememberDraft() {
             const change = editor.getChanges();
-            if (change.valid && change.dirty) drafts[active] = change.background;
+            if (change.valid) {
+                const original = ownSurfaces[active] || null;
+                const unchanged = ["pattern", "base", "accent", "angle"].every(key => original?.[key] === change.background?.[key]);
+                if (unchanged) delete drafts[active];
+                else drafts[active] = change.background;
+            }
             return change.valid;
         }
 

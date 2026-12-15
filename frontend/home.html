@@ -13,12 +13,13 @@
         <link rel="stylesheet" href="css/context-menu.css?v=3" />
         <link rel="stylesheet" href="css/group-cards.css?v=5" />
         <link rel="stylesheet" href="css/group-chat.css?v=7" />
-        <link rel="stylesheet" href="css/profile-surfaces.css?v=2" />
-        <link rel="stylesheet" href="css/friend-code.css?v=2" />
+        <link rel="stylesheet" href="css/profile-surfaces.css?v=3" />
+        <link rel="stylesheet" href="css/friend-code.css?v=3" />
         <link rel="stylesheet" href="css/chat-panels.css?v=5" />
         <link rel="stylesheet" href="css/dm-sidebar.css?v=2" />
         <link rel="stylesheet" href="css/group-editor.css?v=6" />
-        <link rel="stylesheet" href="css/user-settings.css?v=12" />
+        <link rel="stylesheet" href="css/user-settings.css?v=13" />
+        <link rel="stylesheet" href="css/account-security.css?v=1" />
         <link rel="stylesheet" href="css/colour-picker.css?v=2" />
         <link rel="stylesheet" href="css/server-rail.css?v=8" />
         <link rel="stylesheet" href="css/server-chat.css?v=6" />
@@ -701,119 +702,170 @@
                                 </button>
                             </header>
                             <div class="user-settings-navigation">
-                                <div class="user-settings-tabs" role="tablist" aria-label="Settings categories" aria-orientation="vertical">
-                                    <button class="user-settings-tab is-active" type="button" role="tab" id="user-settings-tab-overview" aria-selected="true" aria-controls="user-settings-panel-overview" tabindex="0" data-user-settings-tab="overview">
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
-                                        Account
-                                        <small>Profile and security</small>
-                                    </button>
-                                    <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-appearance" aria-selected="false" aria-controls="user-settings-panel-appearance" tabindex="-1" data-user-settings-tab="appearance">
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 14 9-10a2 2 0 0 1 3 3L11 16M4 16a4 4 0 1 1 5 5c-2 .5-4 0-7-1 1.5-.7 2-2 2-4Z"/></svg>
-                                        Appearance
-                                        <small>Messages and profiles</small>
-                                    </button>
-                                    <button class="user-settings-tab" type="button" role="tab" id="user-settings-tab-friend-code" aria-selected="false" aria-controls="user-settings-panel-friend-code" tabindex="-1" data-user-settings-tab="friend-code">
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5Z"/><path d="m8.5 11.5 2.5 2.5 4.5-5"/></svg>
-                                        Privacy
-                                        <small>Friend code and visibility</small>
-                                    </button>
+                                <div class="user-settings-tabs" role="tablist" aria-label="User settings" aria-orientation="vertical">
+                                    <div class="user-settings-category" role="presentation">
+                                        <span aria-hidden="true">Account</span>
+                                        <button class="user-settings-tab is-active" type="button" role="tab"
+                                            id="user-settings-tab-overview" aria-selected="true" aria-controls="user-settings-panel-overview"
+                                            tabindex="0" data-user-settings-tab="overview">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z" /></svg>
+                                            <span>Profile</span>
+                                        </button>
+                                        <button class="user-settings-tab" type="button" role="tab"
+                                            id="user-settings-tab-security" aria-selected="false" aria-controls="user-settings-panel-security"
+                                            tabindex="-1" data-user-settings-tab="security">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5Z M8.5 11.5l2.5 2.5 4.5-5" /></svg>
+                                            <span>Security</span>
+                                        </button>
+                                    </div>
+                                    <div class="user-settings-category" role="presentation">
+                                        <span aria-hidden="true">Appearance</span>
+                                        <button class="user-settings-tab" type="button" role="tab"
+                                            id="user-settings-tab-appearance" aria-selected="false" aria-controls="user-settings-panel-appearance"
+                                            tabindex="-1" data-user-settings-tab="appearance">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 5h10M7 13h6" /></svg>
+                                            <span>Messages</span>
+                                        </button>
+                                        <button class="user-settings-tab" type="button" role="tab"
+                                            id="user-settings-tab-profile-backgrounds" aria-selected="false" aria-controls="user-settings-panel-profile-backgrounds"
+                                            tabindex="-1" data-user-settings-tab="profile-backgrounds">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2Zm-2 12 4-4 4 4 5-6 5 6M11 8.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0Z" /></svg>
+                                            <span>Profile backgrounds</span>
+                                        </button>
+                                        <button class="user-settings-tab" type="button" role="tab"
+                                            id="user-settings-tab-mentions" aria-selected="false" aria-controls="user-settings-panel-mentions"
+                                            tabindex="-1" data-user-settings-tab="mentions">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 8v6a2.5 2.5 0 0 0 5 0v-2a9 9 0 1 0-4 7.5M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z" /></svg>
+                                            <span>Mentions</span>
+                                        </button>
+                                    </div>
+                                    <div class="user-settings-category" role="presentation">
+                                        <span aria-hidden="true">Privacy</span>
+                                        <button class="user-settings-tab" type="button" role="tab"
+                                            id="user-settings-tab-friend-code" aria-selected="false" aria-controls="user-settings-panel-friend-code"
+                                            tabindex="-1" data-user-settings-tab="friend-code">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0Zm-6.5 3A6.5 6.5 0 1 1 13 15.5L11 18H8v3H3v-5Z" /></svg>
+                                            <span>Friend code</span>
+                                        </button>
+                                        <button class="user-settings-tab" type="button" role="tab"
+                                            id="user-settings-tab-blocked" aria-selected="false" aria-controls="user-settings-panel-blocked"
+                                            tabindex="-1" data-user-settings-tab="blocked">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM6 6l12 12" /></svg>
+                                            <span>Blocked users</span>
+                                        </button>
+                                    </div>
                                 </div>
-                                <nav class="user-settings-shortcuts" aria-label="Jump to a section">
-                                    <span aria-hidden="true">Jump to</span>
-                                    <div data-user-settings-shortcuts></div>
-                                </nav>
+                                <label class="user-settings-mobile">
+                                    <span>Settings</span>
+                                    <select data-user-settings-mobile aria-label="Choose a settings page"></select>
+                                </label>
                             </div>
                             <div class="user-settings-content">
-                                <div class="user-settings-panel is-active" id="user-settings-panel-overview" role="tabpanel" aria-labelledby="user-settings-tab-overview" data-user-settings-panel="overview">
-                                    <div class="user-settings-header">
-                                        <h3 class="user-settings-title" id="user-settings-profile-title" data-settings-section="Profile">Profile</h3>
-                                    </div>
-                                    <section class="user-settings-media" aria-labelledby="user-settings-media-heading">
-                                        <h4 id="user-settings-media-heading" class="user-settings-label">Avatar and banner</h4>
+                                <section class="user-settings-panel is-active" id="user-settings-panel-overview"
+                                    role="tabpanel" aria-labelledby="user-settings-tab-overview" data-user-settings-panel="overview">
+                                    <header class="user-settings-header">
+                                        <h3 class="user-settings-title" id="user-settings-profile-title" tabindex="-1">Profile</h3>
+                                        <p class="user-settings-copy">Choose how people see you in conversations and member lists.</p>
+                                    </header>
+                                    <section class="user-settings-media" aria-label="Avatar and banner">
                                         <div class="user-settings-media-preview" aria-hidden="true">
                                             <div class="user-settings-media-banner"></div>
                                             <span class="user-settings-avatar user-settings-media-avatar">
                                                 <span data-user-settings-avatar-initials></span>
                                                 <img alt="" data-user-settings-avatar-preview hidden>
                                             </span>
-                                        </div>
-                                        <div class="user-settings-media-options">
-                                            <div class="user-settings-media-option">
-                                                <button class="user-settings-media-button" type="button" data-user-media-upload="avatar" disabled>Upload avatar</button>
-                                                <button class="user-settings-media-button" type="button" data-user-media-crop="avatar" hidden>Crop avatar</button>
-                                                <button class="user-settings-media-button" type="button" data-user-media-remove="avatar" hidden>Remove avatar</button>
-                                            </div>
-                                            <div class="user-settings-media-option">
-                                                <button class="user-settings-media-button" type="button" data-user-media-upload="banner" disabled>Upload banner</button>
-                                                <button class="user-settings-media-button" type="button" data-user-media-crop="banner" hidden>Crop banner</button>
-                                                <button class="user-settings-media-button" type="button" data-user-media-remove="banner" hidden>Remove banner</button>
+                                            <div class="user-settings-preview-identity">
+                                                <strong data-profile-name-draft></strong>
+                                                <span data-profile-status-draft></span>
                                             </div>
                                         </div>
-                                        <p class="user-settings-copy">PNG, JPEG, GIF or WebP. Up to 4 MB per image after cropping.</p>
-                                        <p class="user-settings-copy user-settings-media-status" role="status" data-user-media-status></p>
+                                        <div class="user-settings-media-fields">
+                                            <h4 class="user-settings-label">Avatar and banner</h4>
+                                            <div class="user-settings-media-options">
+                                                <div class="user-settings-media-option">
+                                                    <button class="user-settings-media-button" type="button" data-user-media-upload="avatar" disabled>Upload avatar</button>
+                                                    <button class="user-settings-media-button" type="button" data-user-media-crop="avatar" hidden title="Crop avatar" aria-label="Crop avatar">Crop</button>
+                                                    <button class="user-settings-media-button" type="button" data-user-media-remove="avatar" hidden title="Remove avatar" aria-label="Remove avatar">Remove</button>
+                                                </div>
+                                                <div class="user-settings-media-option">
+                                                    <button class="user-settings-media-button" type="button" data-user-media-upload="banner" disabled>Upload banner</button>
+                                                    <button class="user-settings-media-button" type="button" data-user-media-crop="banner" hidden title="Crop banner" aria-label="Crop banner">Crop</button>
+                                                    <button class="user-settings-media-button" type="button" data-user-media-remove="banner" hidden title="Remove banner" aria-label="Remove banner">Remove</button>
+                                                </div>
+                                            </div>
+                                            <p class="user-settings-copy">PNG, JPEG, GIF or WebP. Up to 4 MB per image after cropping.</p>
+                                            <p class="user-settings-copy user-settings-media-status" role="status" data-user-media-status></p>
+                                        </div>
                                     </section>
-                                    <div class="user-settings-row" id="user-settings-identity" data-settings-section="Name and status">
-                                        <label class="user-settings-label" for="user-settings-name">Display name</label>
-                                        <input
-                                            id="user-settings-name"
-                                            class="user-settings-input"
-                                            type="text"
-                                            maxlength="48"
-                                            placeholder="Display name"
-                                            data-user-settings-name-input
-                                        />
-                                    </div>
-                                    <div class="user-settings-row">
-                                        <label class="user-settings-label" for="user-settings-discriminator">Handle</label>
-                                        <div class="user-settings-handle-row">
+                                    <div class="user-settings-details">
+                                        <div class="user-settings-row" id="user-settings-identity">
+                                            <label class="user-settings-label" for="user-settings-name">Display name</label>
                                             <input
-                                                id="user-settings-username"
-                                                class="user-settings-input user-settings-input--readonly"
+                                                id="user-settings-name"
+                                                class="user-settings-input"
                                                 type="text"
-                                                readonly
-                                                aria-label="Username"
-                                                data-user-settings-username-input
-                                            />
-                                            <span class="user-settings-handle-separator" aria-hidden="true">#</span>
-                                            <input
-                                                id="user-settings-discriminator"
-                                                class="user-settings-input user-settings-input--discriminator"
-                                                type="text"
-                                                inputmode="numeric"
-                                                pattern="[0-9]{4}"
-                                                maxlength="4"
-                                                placeholder="0000"
-                                                aria-label="Discriminator"
-                                                data-user-settings-discriminator-input
+                                                maxlength="48"
+                                                placeholder="Display name"
+                                                data-user-settings-name-input
                                             />
                                         </div>
-                                        <p class="user-settings-copy">Choose an available 4-digit discriminator for your handle.</p>
+                                        <div class="user-settings-row">
+                                            <label class="user-settings-label" for="user-settings-discriminator">Username and tag</label>
+                                            <div class="user-settings-handle-row">
+                                                <input
+                                                    id="user-settings-username"
+                                                    class="user-settings-input user-settings-input--readonly"
+                                                    type="text"
+                                                    readonly
+                                                    aria-label="Username"
+                                                    data-user-settings-username-input
+                                                />
+                                                <span class="user-settings-handle-separator" aria-hidden="true">#</span>
+                                                <input
+                                                    id="user-settings-discriminator"
+                                                    class="user-settings-input user-settings-input--discriminator"
+                                                    type="text"
+                                                    inputmode="numeric"
+                                                    pattern="[0-9]{4}"
+                                                    maxlength="4"
+                                                    placeholder="0000"
+                                                    aria-label="Discriminator"
+                                                    data-user-settings-discriminator-input
+                                                />
+                                            </div>
+                                            <p class="user-settings-copy">Your four-digit tag distinguishes you from people with the same username.</p>
+                                        </div>
+                                        <div class="user-settings-row">
+                                            <label class="user-settings-label" for="user-settings-status">Status</label>
+                                            <input
+                                                id="user-settings-status"
+                                                class="user-settings-input"
+                                                type="text"
+                                                maxlength="112"
+                                                placeholder="Add a status..."
+                                                data-user-settings-status-input
+                                            />
+                                        </div>
                                     </div>
-                                    <div class="user-settings-row">
-                                        <label class="user-settings-label" for="user-settings-status">Status</label>
-                                        <input
-                                            id="user-settings-status"
-                                            class="user-settings-input"
-                                            type="text"
-                                            maxlength="112"
-                                            placeholder="Add a status..."
-                                            data-user-settings-status-input
-                                        />
-                                    </div>
-                                    <div class="user-settings-actions">
-                                        <button class="user-settings-save" type="button" data-user-settings-save>Save changes</button>
-                                    </div>
-                                    <section class="user-settings-section" id="user-settings-panel-security" aria-labelledby="account-security-title">
-                                        <h3 class="user-settings-title" id="account-security-title" data-settings-section="Security">Account security</h3>
-                                        <p class="user-settings-copy">Change your password or sign out of your other sessions.</p>
-                                        <a class="user-settings-link" href="/settings.html">Manage password and sessions</a>
-                                    </section>
-                                </div>
-                                <div class="user-settings-panel" id="user-settings-panel-appearance" role="tabpanel" aria-labelledby="user-settings-tab-appearance" data-user-settings-panel="appearance" hidden>
-                                    <div class="user-settings-header">
-                                        <h3 class="user-settings-title" id="user-settings-messages-title" data-settings-section="Messages">Messages</h3>
-                                        <p class="user-settings-copy">Choose how your messages look in notes, direct messages, groups and servers.</p>
-                                    </div>
+                                    <details class="user-settings-visibility">
+                                        <summary>Who can see my profile?</summary>
+                                        <p class="user-settings-copy">People you interact with can see your profile, handle, display name and status. Only you can see your saved notes.</p>
+                                    </details>
+                                </section>
+                                <section class="user-settings-panel" id="user-settings-panel-security"
+                                    role="tabpanel" aria-labelledby="user-settings-tab-security" data-user-settings-panel="security" hidden>
+                                    <header class="user-settings-header">
+                                        <h3 class="user-settings-title" id="account-security-title" tabindex="-1">Security</h3>
+                                        <p class="user-settings-copy">Manage your password and the devices signed in to your account.</p>
+                                    </header>
+                                    <div data-account-security></div>
+                                </section>
+                                <section class="user-settings-panel" id="user-settings-panel-appearance"
+                                    role="tabpanel" aria-labelledby="user-settings-tab-appearance" data-user-settings-panel="appearance" hidden>
+                                    <header class="user-settings-header">
+                                        <h3 class="user-settings-title" id="user-settings-messages-title" tabindex="-1">Messages</h3>
+                                        <p class="user-settings-copy">Compare your saved style with a new look for your messages and notes.</p>
+                                    </header>
                                     <div class="user-surface-comparison" data-surface-comparison>
                                         <div class="user-surface-comparison-labels" aria-hidden="true">
                                             <span>Saved</span>
@@ -838,13 +890,6 @@
                                             <input class="user-surface-comparison-slider" data-surface-comparison-slider type="range"
                                                 min="0" max="100" value="50" aria-label="Compare saved appearance on the left with new appearance on the right"
                                                 aria-valuetext="50% saved, 50% new">
-                                        </div>
-                                    </div>
-                                    <div class="user-settings-row">
-                                        <label class="user-settings-label" for="user-settings-message-gap">Spacing within message clusters</label>
-                                        <div class="user-settings-message-spacing">
-                                            <input id="user-settings-message-gap" data-user-settings-message-gap type="range" min="0" max="20" value="6">
-                                            <output for="user-settings-message-gap" data-user-settings-message-gap-value>6 px</output>
                                         </div>
                                     </div>
                                     <div class="user-settings-row">
@@ -879,7 +924,6 @@
                                     <div class="user-settings-row">
                                         <p class="user-settings-label">Colour palette</p>
                                         <div class="user-settings-palettes" data-user-settings-palettes role="group" aria-label="Preset palettes"></div>
-                                        <p class="user-settings-copy">Pick a palette, use a colour swatch, or enter a hex colour.</p>
                                         <div class="user-settings-color-palette">
                                             <div class="user-settings-color-item">
                                                 <p class="user-settings-color-title">Base</p>
@@ -918,28 +962,21 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <section class="mention-settings" data-mention-settings aria-labelledby="user-settings-mentions-title">
-                                        <h3 class="user-settings-title" id="user-settings-mentions-title" data-settings-section="Mentions">Mentions</h3>
-                                        <div class="mention-settings-row">
-                                            <label id="mention-highlight-label" for="mention-highlight-toggle" class="user-settings-label">Highlight messages that ping me</label>
-                                            <input id="mention-highlight-toggle" type="checkbox" role="switch" />
+                                    <div class="user-settings-row user-settings-spacing">
+                                        <label class="user-settings-label" for="user-settings-message-gap">Space between grouped messages</label>
+                                        <div class="user-settings-message-spacing">
+                                            <input id="user-settings-message-gap" data-user-settings-message-gap type="range" min="0" max="20" value="6">
+                                            <output for="user-settings-message-gap" data-user-settings-message-gap-value>6 px</output>
                                         </div>
-                                        <p class="user-settings-copy">Only you see this background. Silent mentions always use the ordinary message background.</p>
-                                        <div class="mention-settings-row">
-                                            <div class="mention-example" data-mention-example aria-label="Highlight preview">
-                                                <span class="mention-token is-for-me">@you</span> Are you joining us?
-                                            </div>
-                                            <div class="user-settings-color-control">
-                                                <button class="omexi-colour-swatch" type="button" aria-label="Choose mention highlight colour" data-mention-colour></button>
-                                                <input class="user-settings-input user-settings-color-code" type="text" maxlength="7" aria-label="Mention highlight hex colour" data-mention-hex autocomplete="off" spellcheck="false" />
-                                            </div>
-                                        </div>
-                                    </section>
-                                    <section class="profile-surface-settings" data-profile-surface-settings aria-labelledby="profile-surface-title">
-                                        <div class="user-settings-header">
-                                            <h3 class="user-settings-title" id="profile-surface-title" data-settings-section="Profile backgrounds">Profile backgrounds</h3>
-                                            <p class="user-settings-copy">Choose where to apply a pattern. Each area keeps its own colours.</p>
-                                        </div>
+                                    </div>
+                                </section>
+                                <section class="user-settings-panel" id="user-settings-panel-profile-backgrounds"
+                                    role="tabpanel" aria-labelledby="user-settings-tab-profile-backgrounds" data-user-settings-panel="profile-backgrounds" hidden>
+                                    <header class="user-settings-header">
+                                        <h3 class="user-settings-title" id="profile-surface-title" tabindex="-1">Profile backgrounds</h3>
+                                        <p class="user-settings-copy">Choose a profile area, then set its pattern and colours. Each area keeps its own style.</p>
+                                    </header>
+                                    <div class="profile-surface-settings" data-profile-surface-settings>
                                         <div class="profile-surface-workspace">
                                             <div class="profile-surface-select">
                                                 <label for="profile-surface-select">Area</label>
@@ -972,16 +1009,42 @@
                                                 <div data-profile-surface-controls></div>
                                             </div>
                                         </div>
-                                    </section>
-                                    <div class="user-settings-actions">
-                                        <button class="user-settings-save" type="button" data-user-settings-save>Save changes</button>
                                     </div>
-                                </div>
-                                <div class="user-settings-panel" id="user-settings-panel-friend-code" role="tabpanel" aria-labelledby="user-settings-tab-friend-code" data-user-settings-panel="friend-code" hidden>
-                                    <div class="user-settings-header">
-                                        <h3 class="user-settings-title" id="user-settings-code-title" data-settings-section="Friend code">Friend code</h3>
-                                        <p class="user-settings-copy">Anyone you share your code with can add you instantly in Friends → Add friend → Friend code. Share it only with people you trust.</p>
+                                </section>
+                                <section class="user-settings-panel" id="user-settings-panel-mentions"
+                                    role="tabpanel" aria-labelledby="user-settings-tab-mentions" data-user-settings-panel="mentions" hidden>
+                                    <header class="user-settings-header">
+                                        <h3 class="user-settings-title" id="user-settings-mentions-title" tabindex="-1">Mentions</h3>
+                                        <p class="user-settings-copy">Choose how messages that ping you stand out. Only you see this highlight.</p>
+                                    </header>
+                                    <div class="mention-settings" data-mention-settings>
+                                        <div class="user-settings-sample">
+                                            <div class="mention-example" data-mention-example aria-label="Highlight preview">
+                                                <span class="mention-token is-for-me">@you</span> Are you joining us?
+                                            </div>
+                                        </div>
+                                        <div class="user-settings-line">
+                                            <div>
+                                                <label id="mention-highlight-label" for="mention-highlight-toggle" class="user-settings-label">Highlight messages that ping me</label>
+                                                <p class="user-settings-copy">Silent mentions keep their usual background.</p>
+                                            </div>
+                                            <input id="mention-highlight-toggle" type="checkbox" role="switch" />
+                                        </div>
+                                        <div class="user-settings-line">
+                                            <label class="user-settings-label" for="mention-highlight-hex">Highlight colour</label>
+                                            <div class="user-settings-color-control">
+                                                <button class="omexi-colour-swatch" type="button" aria-label="Choose mention highlight colour" data-mention-colour></button>
+                                                <input class="user-settings-input user-settings-color-code" id="mention-highlight-hex" type="text" maxlength="7" aria-label="Mention highlight hex colour" data-mention-hex autocomplete="off" spellcheck="false" />
+                                            </div>
+                                        </div>
                                     </div>
+                                </section>
+                                <section class="user-settings-panel" id="user-settings-panel-friend-code"
+                                    role="tabpanel" aria-labelledby="user-settings-tab-friend-code" data-user-settings-panel="friend-code" hidden>
+                                    <header class="user-settings-header">
+                                        <h3 class="user-settings-title" id="user-settings-code-title" tabindex="-1">Friend code</h3>
+                                        <p class="user-settings-copy">People with your code can add you instantly. Share it only with people you trust.</p>
+                                    </header>
                                     <section class="friend-code-card" aria-labelledby="friend-code-title">
                                         <div class="friend-code-row">
                                             <h4 class="user-settings-label" id="friend-code-title">Your code</h4>
@@ -1006,34 +1069,47 @@
                                         </div>
                                     </section>
                                     <p class="user-settings-copy friend-code-feedback" data-friend-code-feedback role="status"></p>
-                                    <section class="user-settings-section" aria-labelledby="friend-code-block-title">
-                                        <h3 class="user-settings-title" id="friend-code-block-title" data-settings-section="Blocked users">Blocked from using your code</h3>
-                                        <p class="user-settings-copy">Search people from your conversations, requests and shared spaces, or enter a user ID. This only affects your code. People can still send ordinary friend requests.</p>
-                                        <form class="friend-code-row" data-friend-code-block-form>
-                                            <div class="friend-code-search">
-                                                <input class="user-settings-input" type="search" aria-label="Search by name, handle or user ID" placeholder="Search by name, handle or user ID" data-friend-code-search autocomplete="off" maxlength="64" disabled />
-                                                <button type="button" class="friend-code-clear" data-friend-code-clear aria-label="Clear search" title="Clear search" hidden>
-                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-                                                </button>
-                                            </div>
-                                            <button type="submit" class="user-settings-media-button" data-friend-code-block-id hidden>Block ID</button>
-                                        </form>
-                                        <div class="friend-code-list" data-friend-code-results aria-live="polite"></div>
-                                        <div class="friend-code-list" data-friend-code-blocks></div>
-                                    </section>
-                                    <section class="user-settings-section" id="user-settings-panel-privacy" aria-labelledby="user-settings-visibility-title">
-                                        <h3 class="user-settings-title" id="user-settings-visibility-title" data-settings-section="Visibility">Visibility</h3>
-                                        <div class="user-settings-info-box">
-                                            <p class="user-settings-label">Profile</p>
-                                            <p class="user-settings-copy">People you interact with can see your handle, display name and status.</p>
+                                    <div class="user-settings-line">
+                                        <div>
+                                            <h4 class="user-settings-label">Using a friend code</h4>
+                                            <p class="user-settings-copy">Enter a code in Friends → Add friend → Friend code.</p>
                                         </div>
-                                        <div class="user-settings-info-box">
-                                            <p class="user-settings-label">Notes</p>
-                                            <p class="user-settings-copy">Only you can see your private notes.</p>
+                                    </div>
+                                    <div class="user-settings-line">
+                                        <div>
+                                            <h4 class="user-settings-label">Blocked users</h4>
+                                            <p class="user-settings-copy">Choose who can’t add you with your code.</p>
                                         </div>
-                                    </section>
-                                </div>
+                                        <button type="button" class="user-settings-media-button" data-manage-blocked>Manage list</button>
+                                    </div>
+                                </section>
+                                <section class="user-settings-panel" id="user-settings-panel-blocked"
+                                    role="tabpanel" aria-labelledby="user-settings-tab-blocked" data-user-settings-panel="blocked" hidden>
+                                    <header class="user-settings-header">
+                                        <h3 class="user-settings-title" id="friend-code-block-title" tabindex="-1">Blocked users</h3>
+                                        <p class="user-settings-copy">Blocked users can’t add you with your friend code. They can still send a regular friend request.</p>
+                                    </header>
+                                    <form class="friend-code-row" data-friend-code-block-form>
+                                        <div class="friend-code-search">
+                                            <input class="user-settings-input" type="search" aria-label="Search by name, handle or user ID" placeholder="Search by name, handle or user ID" data-friend-code-search autocomplete="off" maxlength="64" disabled />
+                                            <button type="button" class="friend-code-clear" data-friend-code-clear aria-label="Clear search" title="Clear search" hidden>
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                                            </button>
+                                        </div>
+                                        <button type="submit" class="user-settings-media-button" data-friend-code-block-id hidden>Block ID</button>
+                                    </form>
+                                    <div class="friend-code-list" data-friend-code-results aria-live="polite"></div>
+                                    <div class="friend-code-list" data-friend-code-blocks></div>
+                                    <p class="user-settings-copy friend-code-feedback" data-friend-code-feedback role="status"></p>
+                                    <button class="user-settings-media-button" type="button" data-friend-code-retry hidden>Retry</button>
+                                </section>
                             </div>
+                            <footer class="user-settings-actions" data-user-settings-actions hidden>
+                                <p role="alert" data-user-settings-error></p>
+                                <p role="status" data-user-settings-changes></p>
+                                <button class="user-settings-media-button" type="button" data-user-settings-discard>Discard</button>
+                                <button class="user-settings-save" type="button" data-user-settings-save>Save changes</button>
+                            </footer>
                         </div>
                     </div>
                     <div class="group-settings-modal" data-group-settings-modal aria-hidden="true">
@@ -1763,11 +1839,12 @@
         <script src="/js/group-chat-background.js?v=4"></script>
         <script src="/js/invites.js?v=1"></script>
         <script src="/js/dm-settings.js?v=1"></script>
-        <script src="/js/profile-surfaces.js?v=2"></script>
-        <script src="/js/friend-code.js?v=2"></script>
+        <script src="/js/profile-surfaces.js?v=3"></script>
+        <script src="/js/friend-code.js?v=3"></script>
         <script src="/js/group-editor.js?v=4"></script>
         <script src="/js/profile-crop.js?v=3"></script>
-        <script src="/js/user-settings.js?v=10"></script>
+        <script src="/js/account-security.js?v=1"></script>
+        <script src="/js/user-settings.js?v=11"></script>
         <script src="/js/chat-avatar.js?v=3"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
         <script src="/js/api.js?v=16" defer></script>
@@ -2007,6 +2084,7 @@
         const userStatusQuickPanel = document.querySelector("[data-user-status-quick-panel]");
         const userStatusQuickInput = document.querySelector("[data-user-status-quick-input]");
         const userSettingsModal = document.querySelector("[data-user-settings-modal]");
+        const accountSecurity = window.omexiAccountSecurity.mount(userSettingsModal.querySelector("[data-account-security]"), api);
         const profileBackgroundEditor = window.omexiProfileSurfaces.mount(document.querySelector("[data-profile-surface-settings]"));
         if (userSettingsModal) document.body.append(userSettingsModal);
         const userMessageGapInput = userSettingsModal?.querySelector("[data-user-settings-message-gap]");
@@ -2051,9 +2129,10 @@
         const userSettingsPatternOptions = userSettingsModal
             ? userSettingsModal.querySelectorAll("[data-user-settings-pattern-option]")
             : [];
-        const userSettingsSaveButtons = userSettingsModal
-            ? userSettingsModal.querySelectorAll("[data-user-settings-save]")
-            : [];
+        const saveSettingsButton = userSettingsModal.querySelector("[data-user-settings-save]");
+        const discardSettingsButton = userSettingsModal.querySelector("[data-user-settings-discard]");
+        const namePreview = userSettingsModal.querySelector("[data-profile-name-draft]");
+        const statusPreview = userSettingsModal.querySelector("[data-profile-status-draft]");
         const profileModal = document.querySelector("[data-profile-modal]");
         if (profileModal) document.body.appendChild(profileModal);
         const profileModalCard = profileModal ? profileModal.querySelector(".profile-modal-card") : null;
@@ -4214,9 +4293,10 @@
         };
 
         const setUserSettingsTab = (value, target = null) => {
-            if (!value) {
-                return;
-            }
+            const destination = userSettingsModal.querySelector(`[data-user-settings-panel="${value}"]`);
+            if (!destination) return;
+            if (value !== "security") accountSecurity.reset();
+            window.omexiColourPicker.dismissWithin(userSettingsModal);
             userSettingsTabs.forEach((tab) => {
                 const isActive = tab.getAttribute("data-user-settings-tab") === value;
                 tab.classList.toggle("is-active", isActive);
@@ -4227,9 +4307,9 @@
                 const isActive = panel.getAttribute("data-user-settings-panel") === value;
                 panel.classList.toggle("is-active", isActive);
                 panel.hidden = !isActive;
-                if (isActive) window.omexiUserSettings.showCategory(panel, target);
             });
-            friendCode.setVisible(value === "friend-code");
+            window.omexiUserSettings.showPage(destination, target);
+            friendCode.setVisible(value === "friend-code" || value === "blocked" ? value : false);
         };
 
         const normalizeMessageGroupPattern = (value) => {
@@ -4797,6 +4877,48 @@
             }
         };
 
+        function updateSettingsDraft() {
+            if (!userSettingsModal.classList.contains("is-open") || userSettingsSaving) return;
+            const name = userSettingsNameInput.value.trim();
+            const status = userSettingsStatusInput.value.trim();
+            namePreview.textContent = name || myUsername;
+            statusPreview.textContent = status || "@" + myUsername;
+            window.omexiUserSettings.previewInitials(name || myUsername);
+            const appearance = getDraftMessageGroupSurfaceColors();
+            const saved = getCurrentMessageGroupSurfaceColors();
+            const backgrounds = profileBackgroundEditor.getUpdates();
+            const highlights = mentions.getChanges();
+            window.omexiUserSettings.showChanges({
+                overview: name !== myName || status !== myStatusText || window.omexiUserSettings.hasMediaDraft() ||
+                    userSettingsDiscriminatorInput.value !== String(myDiscriminator || "0000"),
+                appearance: userSettingsPatternDraft !== messageGroupPattern || userMessageGapInput.valueAsNumber !== messageClusterGap ||
+                    Object.keys(saved).some(key => appearance[key] !== saved[key]),
+                "profile-backgrounds": !backgrounds || Object.keys(backgrounds).length > 0,
+                mentions: !highlights || Object.keys(highlights).length > 0
+            });
+        }
+
+        function previewSpacing() {
+            const gap = userMessageGapInput.valueAsNumber;
+            userMessageGapValue.textContent = `${gap} px`;
+            userMessageGapInput.style.setProperty("--gap-progress", `${gap / Number(userMessageGapInput.max) * 100}%`);
+            surfaceComparisonDraft.style.setProperty("--message-cluster-gap", gap + "px");
+        }
+
+        function resetSettingsDraft() {
+            settingsError("");
+            window.omexiUserSettings.resetMediaDrafts();
+            syncSelfIdentityUi();
+            profileBackgroundEditor.open(myName, myStatusText);
+            mentions.openSettings();
+            userSettingsPatternDraft = messageGroupPattern;
+            copyCurrentMessageGroupSurfaceColorsToDraft();
+            syncUserSettingsPatternUi();
+            syncUserSettingsSurfaceColorUi();
+            userMessageGapInput.value = messageClusterGap;
+            previewSpacing();
+        }
+
         const closeUserSettingsModal = () => {
             if (!userSettingsModal?.classList.contains("is-open") || userSettingsSaving) {
                 return;
@@ -4805,10 +4927,8 @@
             userSettingsModal.setAttribute("aria-hidden", "true");
             setUserSettingsTriggersExpanded(false);
             friendCode.setVisible(false);
-            userSettingsPatternDraft = messageGroupPattern;
-            copyCurrentMessageGroupSurfaceColorsToDraft();
-            syncUserSettingsPatternUi();
-            syncUserSettingsSurfaceColorUi();
+            accountSecurity.reset();
+            window.omexiColourPicker.dismissWithin(userSettingsModal);
             window.omexiUserSettings?.onClose();
         };
 
@@ -4817,17 +4937,13 @@
                 return;
             }
             closeQuickStatusPanel();
-            syncSelfIdentityUi();
-            profileBackgroundEditor.open(myName, myStatusText);
-            mentions.openSettings();
-            userSettingsPatternDraft = messageGroupPattern;
-            copyCurrentMessageGroupSurfaceColorsToDraft();
-            syncUserSettingsPatternUi();
-            syncUserSettingsSurfaceColorUi();
+            toast?.classList.remove("is-visible");
+            resetSettingsDraft();
             setUserSettingsTab(tab);
             userSettingsModal.classList.add("is-open");
             userSettingsModal.setAttribute("aria-hidden", "false");
             setUserSettingsTriggersExpanded(true);
+            updateSettingsDraft();
             window.omexiUserSettings?.onOpen(event?.currentTarget);
         };
 
@@ -4837,6 +4953,8 @@
             openSettings: (event) => openUserSettingsModal(event, "friend-code")
         });
 
+        const settingsFeedback = userSettingsModal.querySelector("[data-user-settings-error]");
+        const settingsError = (message) => { settingsFeedback.textContent = message; };
         const applyUserSettings = async () => {
             if (!userSettingsNameInput || !userSettingsStatusInput) {
                 return;
@@ -4844,7 +4962,7 @@
             const nextName = userSettingsNameInput.value.trim();
             if (!nextName || nextName.length > 48) {
                 setUserSettingsTab("overview", userSettingsNameInput);
-                showToast("Display name must be 1-48 characters.", "error");
+                settingsError("Display name must be 1–48 characters.");
                 return;
             }
             const nextUsername = userSettingsUsernameInput
@@ -4854,18 +4972,18 @@
                 ? String(userSettingsDiscriminatorInput.value || "").replace(/\D/g, "").slice(0, 4)
                 : String(myDiscriminator || "0000");
             if (!nextUsername) {
-                showToast("Username is missing from your profile.", "error");
+                settingsError("Username is missing from your profile.");
                 return;
             }
             if (!DISCRIMINATOR_PATTERN.test(nextDiscriminator)) {
                 setUserSettingsTab("overview", userSettingsDiscriminatorInput);
-                showToast("Discriminator must use exactly 4 digits.", "error");
+                settingsError("Your tag must use exactly 4 digits.");
                 return;
             }
             const nextStatus = userSettingsStatusInput.value.trim();
             if (nextStatus.length > 112) {
                 setUserSettingsTab("overview", userSettingsStatusInput);
-                showToast("Status must be 112 characters or less.", "error");
+                settingsError("Status must be 112 characters or less.");
                 return;
             }
 
@@ -4885,20 +5003,20 @@
             const profileSurfaceChanges = profileBackgroundEditor.getUpdates();
             const highlight = mentions.getChanges();
             if (!highlight) {
-                setUserSettingsTab("appearance", userSettingsModal.querySelector("[data-mention-hex]"));
-                showToast("Enter a valid mention highlight colour.", "error");
+                setUserSettingsTab("mentions", userSettingsModal.querySelector("[data-mention-hex]"));
+                settingsError("Enter a six-digit highlight colour, such as #FFE0AD.");
                 return;
             }
             if (!profileSurfaceChanges) {
-                setUserSettingsTab("appearance", document.getElementById("profile-surface-title"));
-                showToast("Check the profile background colour and angle before saving.", "error");
+                setUserSettingsTab("profile-backgrounds", userSettingsModal.querySelector('[data-profile-surface-controls] [aria-invalid="true"]') || document.getElementById("profile-surface-title"));
+                settingsError("Check the background colour and angle.");
                 return;
             }
             Object.assign(profileSurfaceChanges, highlight);
             const profileSurfacesChanged = Object.keys(profileSurfaceChanges).length > 0;
 
             if ((handleChanged || patternChanged || surfaceColorsChanged || profileSurfacesChanged) && !api) {
-                showToast("These appearance and handle changes require a live server connection.", "error");
+                settingsError("Connect to Omexi to save these changes.");
                 return;
             }
             if (handleChanged && api) {
@@ -4910,7 +5028,8 @@
                     canPublishGroupLayoutTemplates = result?.user?.can_publish_group_layout_templates === true;
                     syncExampleUserAccess();
                 } catch (error) {
-                    showToast(`Handle update failed${error?.message ? `: ${error.message}` : "."}`, "error");
+                    setUserSettingsTab("overview", userSettingsDiscriminatorInput);
+                    settingsError(error.message || "Could not update your tag.");
                     return;
                 }
             }
@@ -4920,7 +5039,7 @@
                     myUsername = result?.user?.username || myUsername;
                     myDiscriminator = result?.user?.discriminator || myDiscriminator;
                 } catch (error) {
-                    showToast(`Display name update failed${error?.message ? `: ${error.message}` : "."}`, "error");
+                    settingsError(error.message || "Could not update your display name.");
                     return;
                 }
             }
@@ -4928,7 +5047,7 @@
                 try {
                     await api.updateStatus({ status_text: nextStatus });
                 } catch (error) {
-                    showToast(`Status update failed${error?.message ? `: ${error.message}` : "."}`, "error");
+                    settingsError(error.message || "Could not update your status.");
                     return;
                 }
             }
@@ -4941,7 +5060,7 @@
                     applyMessageGroupPattern(result?.user?.message_surface_pattern || nextPattern);
                     applyMessageGroupSurfaceColors(result?.user || nextSurfaceColors);
                 } catch (error) {
-                    showToast(`Message surface update failed${error?.message ? `: ${error.message}` : "."}`, "error");
+                    settingsError(error.message || "Could not save your message style.");
                     return;
                 }
             } else {
@@ -4954,13 +5073,18 @@
                     window.omexiProfileSurfaces.setOwn(myUserId, result.user.profile_surfaces);
                     mentions.apply(result.user.profile_surfaces?.mention_highlight);
                 } catch (error) {
-                    showToast(`Profile background update failed${error?.message ? `: ${error.message}` : "."}`, "error");
+                    settingsError(error.message || "Could not save your profile backgrounds.");
                     return;
                 }
             }
 
             myName = displayName;
             myStatusText = nextStatus;
+            const spacingChanged = userMessageGapInput.valueAsNumber !== messageClusterGap;
+            if (spacingChanged) {
+                applyMessageClusterGap(userMessageGapInput.valueAsNumber);
+                dmThreads.forEach(thread => { if (threadsFollowingBottom.has(thread)) scrollThreadToBottom(thread); });
+            }
             syncSelfIdentityUi();
             syncActiveGroupMemberStatusUi();
             if (nameChanged || handleChanged) {
@@ -4974,35 +5098,39 @@
             persistSelfIdentity();
             persistUserPreferences();
 
-            if (nameChanged || handleChanged || statusChanged || patternChanged || surfaceColorsChanged || profileSurfacesChanged) {
-                showToast("User settings updated.", "success");
-            }
             return true;
         };
 
         const saveUserSettings = async () => {
             if (userSettingsSaving) return;
             if (window.omexiUserSettings?.isMediaPreparing()) {
-                showToast("Wait for the image preview before saving.", "error");
+                settingsError("Wait for the image preview before saving.");
                 return;
             }
             userSettingsSaving = true;
+            settingsError("");
             profileBackgroundEditor.setLocked(true);
             mentions.setLocked(true);
             window.omexiUserSettings?.setMediaLocked(true);
-            userSettingsSaveButtons.forEach((button) => { button.disabled = true; });
+            saveSettingsButton.disabled = discardSettingsButton.disabled = true;
             let saved = false;
             try {
                 saved = await applyUserSettings();
-                if (saved && window.omexiUserSettings) saved = await window.omexiUserSettings.saveMedia();
+                if (saved) {
+                    saved = await window.omexiUserSettings.saveMedia();
+                    if (!saved) setUserSettingsTab("overview", userSettingsModal.querySelector("[data-user-media-status]"));
+                }
             } finally {
                 userSettingsSaving = false;
                 profileBackgroundEditor.setLocked(false);
                 mentions.setLocked(false);
                 window.omexiUserSettings?.setMediaLocked(false);
-                userSettingsSaveButtons.forEach((button) => { button.disabled = false; });
+                saveSettingsButton.disabled = discardSettingsButton.disabled = false;
             }
-            if (saved) closeUserSettingsModal();
+            if (saved) {
+                closeUserSettingsModal();
+                showToast("User settings updated.", "success");
+            } else updateSettingsDraft();
         };
 
         let profileMediaRequest = null;
@@ -9762,12 +9890,16 @@
         userSettingsOpenButtons.forEach((button) => {
             button.addEventListener("click", openUserSettingsModal);
         });
-        userMessageGapInput?.addEventListener("input", () => {
-            applyMessageClusterGap(Number(userMessageGapInput.value));
-            dmThreads.forEach((thread) => {
-                if (threadsFollowingBottom.has(thread)) scrollThreadToBottom(thread);
-            });
-            persistUserPreferences();
+        userMessageGapInput.addEventListener("input", previewSpacing);
+        for (const event of ["change", "input", "media-draft"]) userSettingsModal.addEventListener(event, () => {
+            settingsError("");
+            updateSettingsDraft();
+        });
+        userSettingsModal.addEventListener("click", event => {
+            if (event.target.closest(".user-settings-pattern-option, .user-settings-palette-option")) updateSettingsDraft();
+        });
+        userSettingsModal.querySelector("[data-manage-blocked]").addEventListener("click", () => {
+            setUserSettingsTab("blocked", userSettingsModal.querySelector("[data-friend-code-search]"));
         });
         window.omexiUserSettings?.bindPalettes((palette) => {
             const colors = Object.fromEntries(MESSAGE_GROUP_SURFACE_COLOR_SLOTS.map(
@@ -9853,6 +9985,7 @@
                     nextButton.getAttribute("data-user-settings-pattern")
                 );
                 syncUserSettingsPatternUi();
+                updateSettingsDraft();
                 nextButton.focus();
             });
         });
@@ -9901,8 +10034,11 @@
                 if (event.key === "Enter") input.blur();
             });
         });
-        userSettingsSaveButtons.forEach((button) => {
-            button.addEventListener("click", () => void saveUserSettings());
+        saveSettingsButton.addEventListener("click", () => void saveUserSettings());
+        discardSettingsButton.addEventListener("click", () => {
+            resetSettingsDraft();
+            updateSettingsDraft();
+            userSettingsModal.querySelector(".user-settings-panel.is-active .user-settings-title")?.focus({ preventScroll: true });
         });
         if (userSettingsStatusInput) {
             userSettingsStatusInput.addEventListener("keydown", (event) => {

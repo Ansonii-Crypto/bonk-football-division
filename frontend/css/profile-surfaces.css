@@ -26,31 +26,25 @@
 .dm-user-profile[data-user-nameplate] .dm-user-cog { flex: none; }
 
 .profile-surface-settings {
-    display: grid;
-    gap: 14px;
-    padding-top: 16px;
-    border-top: 1px solid rgba(97, 67, 48, .15);
     min-width: 0;
     container-type: inline-size;
 }
 
 .profile-surface-workspace {
     display: grid;
-    grid-template-columns: 178px minmax(0, 1fr);
-    border: 1px solid var(--account-line);
-    border-radius: 12px;
-    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
 }
 
 .profile-surface-select {
-    padding: 13px 10px;
-    background-color: #faf7f2;
-    border-inline-end: 1px solid var(--account-line);
+    display: grid;
+    gap: 9px;
 }
 
 .profile-surface-choices {
     display: grid;
-    gap: 5px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
 }
 
 .profile-surface-settings .profile-surface-choice {
@@ -59,8 +53,9 @@
     align-items: center;
     gap: 8px;
     padding: 8px;
-    border: 1px solid transparent;
+    border: 1px solid var(--account-line);
     border-radius: 8px;
+    background: #fff;
     color: #5f5148;
     font: 500 12px/1.3 "Segoe UI", system-ui, sans-serif;
     cursor: pointer;
@@ -114,19 +109,22 @@
 }
 
 .profile-surface-editor {
-    min-width: 0;
-    display: grid;
-    align-content: start;
-    gap: 14px;
-    padding: 16px;
+    display: contents;
 }
 
 .profile-surface-example {
+    grid-row: 1;
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     align-items: center;
-    gap: 14px;
-    min-height: 108px;
+    gap: 24px;
+    padding: 16px 28px;
+    box-sizing: border-box;
+}
+
+.profile-surface-example .profile-surface-preview {
+    justify-self: center;
+    box-shadow: 0 5px 18px #56332512;
 }
 
 .profile-surface-editor .group-chat-background-form {
@@ -134,6 +132,8 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
     font-size: 13px;
+    max-width: none;
+    gap: 18px 22px;
 }
 
 .profile-surface-editor .group-chat-pattern-row { display: contents; }
@@ -141,24 +141,32 @@
     grid-column: 1 / -1;
     min-width: 0;
     max-width: none;
+    gap: 9px;
 }
 
 .profile-surface-editor .group-chat-angle-field { grid-column: 2; grid-row: 2; }
 .profile-surface-editor .group-chat-background-status { grid-column: 1 / -1; }
-.profile-surface-editor .group-chat-colors { min-width: 0; }
+.profile-surface-editor .group-chat-colors { min-width: 0; grid-template-columns: repeat(2, minmax(0, 180px)); }
+.profile-surface-editor .group-chat-colors:not(:has(.group-chat-color:not([hidden]))) { display: none; }
 .profile-surface-editor .group-chat-color { min-width: 0; }
-.profile-surface-editor .group-chat-color-inputs { min-width: 0; }
-.profile-surface-editor .group-chat-color-inputs .omexi-colour-swatch { flex: none; width: 36px; }
+.user-settings-redesigned .profile-surface-editor .group-chat-color-inputs {
+    min-width: 0;
+    padding: 4px;
+    border: 1px solid #ded5c9;
+    border-radius: 7px;
+    background: white;
+}
+.profile-surface-editor .group-chat-color-inputs .omexi-colour-swatch { flex: none; width: 25px; height: 25px; }
+.user-settings-redesigned .group-chat-color-inputs input[type="text"] {
+    padding: 4px 0;
+    font: 11px ui-monospace, Consolas, monospace;
+    border: 0;
+    text-transform: uppercase;
+}
+.profile-surface-editor .group-chat-color-inputs:has([aria-invalid=true]) { outline: 1px solid #a83527; }
 .profile-surface-editor .profile-surface-choices {
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 6px;
-}
-
-.profile-surface-editor .profile-surface-choice {
-    flex-direction: column;
-    gap: 5px;
-    padding: 5px;
-    border-color: var(--account-line);
+    gap: 8px;
 }
 
 .profile-surface-editor .profile-surface-tile { width: 100%; height: 26px; border-radius: 4px; }
@@ -166,15 +174,13 @@
     background: linear-gradient(to top left, transparent 48%, #d5c6bb 49% 51%, transparent 52%), #fff;
 }
 
-@container (max-width: 645px) {
-    .profile-surface-workspace { grid-template-columns: minmax(0, 1fr); }
-    .profile-surface-select { border-inline-end: none; border-bottom: 1px solid var(--account-line); }
-    .profile-surface-select .profile-surface-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 610px) {
+    .profile-surface-editor .profile-surface-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .profile-surface-example { padding: 14px; gap: 14px; }
 }
 
 @container (max-width: 490px) {
     .profile-surface-select .profile-surface-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .profile-surface-editor .profile-surface-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .profile-surface-editor .group-chat-background-form { grid-template-columns: minmax(0, 1fr); }
     .profile-surface-editor .group-chat-angle-field { grid-row: 3; grid-column: 1; }
     .profile-surface-editor { padding: 12px; }
