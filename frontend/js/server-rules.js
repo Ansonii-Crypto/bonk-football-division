@@ -18,6 +18,7 @@
                 <h3>Server rules</h3>
                 ${tool("data-rule-undo", "Undo", "m8 4-5 5 5 5M4 9h11a5 5 0 0 1 0 10h-3")}
                 ${tool("data-rule-redo", "Redo", "m16 4 5 5-5 5M20 9H9a5 5 0 0 0 0 10h3")}
+                <button type="button" data-rule-background>Background</button>
                 <button type="button" data-rule-preview aria-pressed="false">Preview</button>
             </div>
             <div class="rules-design">
@@ -79,6 +80,7 @@
         const grid = find(".rule-grid");
         const workspace = find(".rules-workspace");
         let previewing = false;
+        let background = null;
         const previewButton = find("[data-rule-preview]");
         const language = find("[data-rule-language]");
         const width = find("[data-rule-width]");
@@ -453,12 +455,18 @@
             geometry.mount(grid, boxes);
         }
 
+        function setBackground(value) {
+            background = value;
+            if (previewing) geometry.setBackground(workspace, background);
+        }
+
         function setPreview(active) {
             drag.cancel();
             showImports(false);
             previewing = active;
             workspace.classList.toggle("rule-preview", active);
             workspace.toggleAttribute("data-rule-preview-body", active);
+            geometry.setBackground(workspace, active ? background : null);
             find(".rule-add-tools").hidden = active;
             previewButton.textContent = active ? "Edit" : "Preview";
             previewButton.setAttribute("aria-pressed", String(active));
@@ -517,6 +525,9 @@
             }
         }
 
+        find("[data-rule-background]").addEventListener("click", () => {
+            host.dispatchEvent(new Event("rule-background-open", { bubbles: true }));
+        });
         previewButton.addEventListener("click", () => {
             setPreview(!previewing);
             focus();
@@ -584,7 +595,7 @@
 
         load({ rules: "" });
         return {
-            load, dirty, sync, focus,
+            load, dirty, sync, focus, setBackground,
             value: () => state.blocks,
             destroy() {
                 revision++;

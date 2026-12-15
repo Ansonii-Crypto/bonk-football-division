@@ -31,9 +31,9 @@
         <link rel="stylesheet" href="css/account-security.css?v=1" />
         <link rel="stylesheet" href="css/colour-picker.css?v=2" />
         <link rel="stylesheet" href="css/server-rail.css?v=8" />
-        <link rel="stylesheet" href="css/server-chat.css?v=13" />
+        <link rel="stylesheet" href="css/server-chat.css?v=14" />
         <link rel="stylesheet" href="css/server-moderation.css?v=4" />
-        <link rel="stylesheet" href="css/server-rules.css?v=5" />
+        <link rel="stylesheet" href="css/server-rules.css?v=6" />
         <link rel="stylesheet" href="css/dm-settings.css?v=1" />
         <link rel="stylesheet" href="css/actions.css?v=1" />
         <link rel="stylesheet" href="css/mentions.css?v=1" />
@@ -1704,9 +1704,6 @@
                 <div data-server-settings-panel hidden>
                     <h3>Server overview</h3>
                     <p class="server-dialog-note">Choose what members see on this server’s Overview page.</p>
-                    <div class="server-overview-preview" aria-label="Overview preview">
-                        <div class="server-overview-card" data-server-overview-content></div>
-                    </div>
                     <fieldset class="server-overview-options">
                         <legend>Visible statistics</legend>
                         <label><input type="checkbox" name="show" value="members" />Members</label>
@@ -1715,7 +1712,13 @@
                         <label><input type="checkbox" name="show" value="messages" />Messages</label>
                         <label><input type="checkbox" name="show" value="created_at" />Creation date</label>
                     </fieldset>
-                    <div data-server-overview-background></div>
+                    <section aria-labelledby="server-overview-background-title">
+                        <h3 class="server-overview-background-title" id="server-overview-background-title">Overview and Rules background</h3>
+                        <div data-server-overview-background></div>
+                        <div class="server-overview-preview" aria-label="Overview preview">
+                            <div class="server-overview-card" data-server-overview-content></div>
+                        </div>
+                    </section>
                 </div>
                 <p class="server-dialog-status" role="alert" data-server-settings-error hidden></p>
                 <div class="server-dialog-footer" hidden>
@@ -1872,11 +1875,11 @@
         <script src="/js/api.js?v=21" defer></script>
         <script src="/js/rule-format.js?v=5" defer></script>
         <script src="/js/rule-layout.js?v=3" defer></script>
-        <script src="/js/rule-canvas.js?v=3" defer></script>
+        <script src="/js/rule-canvas.js?v=4" defer></script>
         <script src="/js/rule-drag.js?v=3" defer></script>
-        <script src="/js/server-rules.js?v=5" defer></script>
-        <script src="/js/server-overview.js?v=9" defer></script>
-        <script src="/js/server-moderation.js?v=6" defer></script>
+        <script src="/js/server-rules.js?v=6" defer></script>
+        <script src="/js/server-overview.js?v=10" defer></script>
+        <script src="/js/server-moderation.js?v=7" defer></script>
         <script src="/js/server-notices.js?v=1" defer></script>
         <script src="/js/server-rail.js?v=15" defer></script>
         <script src="../js/main.js?v=12" defer></script>

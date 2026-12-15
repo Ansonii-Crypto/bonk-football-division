@@ -89,6 +89,15 @@
         }
     }
 
+    function setBackground(target, background) {
+        window.omexiGroupChatBackground.apply(target, background);
+        target.toggleAttribute("data-custom-background", Boolean(background));
+        const alignedGrid = background?.pattern === "grid" && Boolean(target.style.backgroundImage);
+        target.toggleAttribute("data-rule-grid-background", alignedGrid);
+        target.style.setProperty("--rule-grid-image", alignedGrid ? target.style.backgroundImage : "");
+        if (alignedGrid) target.style.backgroundImage = "";
+    }
+
     function release(grid) {
         observers.get(grid)?.();
         observers.delete(grid);
@@ -123,5 +132,5 @@
         });
     }
 
-    window.omexiRuleCanvas = Object.freeze({ position, mount, release, measure, byPosition, vacancy });
+    window.omexiRuleCanvas = Object.freeze({ position, mount, release, measure, byPosition, vacancy, setBackground });
 })();

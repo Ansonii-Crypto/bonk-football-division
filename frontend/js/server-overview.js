@@ -82,12 +82,15 @@
         const checkboxes = [...form.querySelectorAll('[name="show"]')];
         const submit = form.querySelector('[type="submit"]');
         const preview = dialog.querySelector(".server-overview-preview");
-        const editor = backgrounds.mount(dialog.querySelector("[data-server-overview-background]"), {
+        const backgroundControl = dialog.querySelector("[data-server-overview-background]");
+        const editor = backgrounds.mount(backgroundControl, {
             idPrefix: "server-overview", preview
         });
         let roles, moderation, activeTab, opener;
         let server;
         let displayedRules;
+        let savedBackground = null;
+        let focusBackground = false;
         let pageRevision = 0;
         let formRevision = 0;
         let draft;
@@ -117,18 +120,33 @@
         function setBackground(target, background) {
             target.toggleAttribute("data-custom-background", Boolean(background));
             backgrounds.apply(target, background);
-            if (target === rulesPage) {
-                const grid = background?.pattern === "grid" && Boolean(target.style.backgroundImage);
-                target.toggleAttribute("data-rule-grid-background", grid);
-                target.style.setProperty("--rule-grid-image", grid ? target.style.backgroundImage : "");
-                if (grid) target.style.backgroundImage = "";
+        }
+
+        function updateRulesBackground() {
+            const changes = draft && editor.getChanges();
+            moderation?.setBackground(changes?.valid ? changes.background : savedBackground);
+        }
+
+        function displayBackground(background) {
+            if (JSON.stringify(background) !== JSON.stringify(savedBackground)) {
+                savedBackground = background;
+                if (draft && !saving) {
+                    const changes = editor.getChanges();
+                    const editingBackground = JSON.stringify(changes.background) !== JSON.stringify(draft.settings.background);
+                    draft.settings.background = background;
+                    if (editingBackground) updatePreview();
+                    else editor.load(background);
+                }
             }
+            setBackground(page, savedBackground);
+            window.omexiRuleCanvas.setBackground(rulesPage, savedBackground);
+            updateRulesBackground();
         }
 
         function display(result) {
             paint(content, result);
             connectStats(content, statBar, result.personal);
-            setBackground(page, result.settings.background);
+            displayBackground(result.settings.background);
             status.textContent = "";
         }
 
@@ -141,7 +159,7 @@
                 else window.omexiRuleFormat.render(rulesCopy, result.rules);
                 displayedRules = key;
             }
-            if ("background" in result) setBackground(rulesPage, result.background);
+            if ("background" in result) displayBackground(result.background);
             rulesStatus.textContent = "";
         }
 
@@ -155,7 +173,7 @@
         }
 
         async function refresh() {
-            if (!server || (page.hidden && rulesPage.hidden)) return;
+            if (!server || (page.hidden && rulesPage.hidden && !dialog.open)) return;
             const reading = !rulesPage.hidden;
             const message = reading ? rulesStatus : status;
             const revision = ++pageRevision;
@@ -188,16 +206,26 @@
                 } else {
                     moderation ??= window.omexiServerModeration.mount(moderationPanel, server, rulesSaved);
                     moderation.show(id, userId);
+                    if (id === "rules") {
+                        updateRulesBackground();
+                        if (!draft) void loadSettings();
+                    }
                 }
             },
             dismiss: closeSettings
         });
         rolesPanel.addEventListener("omexi:role-draft", event => tabs.mark("roles", event.detail.dirty));
+        moderationPanel.addEventListener("rule-background-open", () => {
+            focusBackground = true;
+            tabs.select("overview");
+            focusBackgroundControl();
+        });
         moderationPanel.addEventListener("input", () => tabs.mark("rules", moderation?.dirty()));
 
         function closeSettings() {
             formRevision++;
             draft = null;
+            focusBackground = false;
             activeTab = null;
             saving = false;
             window.omexiColourPicker.dismissWithin(dialog);
@@ -250,8 +278,7 @@
                 window.omexiRuleFormat.clear(rulesCopy);
                 displayedRules = undefined;
                 rulesStatus.textContent = status.textContent = "";
-                setBackground(page, null);
-                setBackground(rulesPage, null);
+                displayBackground(null);
             }
             server = next;
             page.hidden = active !== page;
@@ -286,9 +313,11 @@
         function updatePreview() {
             if (!draft) return;
             const settings = readSettings();
-            preview.toggleAttribute("data-custom-background", Boolean(settings.background));
+            const { valid, background } = editor.getChanges();
+            setBackground(preview, valid ? background : savedBackground);
             paint(preview.querySelector("[data-server-overview-content]"), { stats: draft.stats, settings });
-            const { dirty, valid } = editor.getChanges();
+            const dirty = JSON.stringify(background) !== JSON.stringify(draft.settings.background);
+            updateRulesBackground();
             const changed = checkboxes.some((item) => item.checked !== draft.settings.visible.includes(item.value));
             formError.hidden = true;
             tabs.mark("overview", dirty || changed);
@@ -311,8 +340,17 @@
             editor.load(draft.settings.background);
         }
 
+        function focusBackgroundControl() {
+            if (!focusBackground || !draft || activeTab !== "overview") return;
+            focusBackground = false;
+            const pattern = backgroundControl.querySelector("[data-group-chat-pattern]");
+            backgroundControl.parentElement.scrollIntoView({ block: "nearest" });
+            pattern.focus({ preventScroll: true });
+        }
+
         async function loadSettings() {
             const revision = ++formRevision;
+            const backgroundAtLoad = savedBackground;
             lock(false);
             formStatus.textContent = "Loading server settings…";
             formContent.hidden = formError.hidden = discard.parentElement.hidden = true;
@@ -321,8 +359,11 @@
             try {
                 const result = await api.getServerOverview(server.id);
                 if (revision !== formRevision) return;
+                if (backgroundAtLoad !== savedBackground) result.settings.background = savedBackground;
+                displayBackground(result.settings.background);
                 draft = result;
                 resetOverview();
+                focusBackgroundControl();
             } catch (error) {
                 if (revision === formRevision) formStatus.textContent = error.message || "Could not load server settings.";
             }
@@ -347,12 +388,11 @@
             try {
                 const result = await api.updateServerOverview(server.id, settings);
                 if (revision !== formRevision) return;
-                if (!page.hidden) {
-                    pageRevision++;
-                    refreshButton.disabled = false;
-                    display(result);
-                }
-                if (!rulesPage.hidden) setBackground(rulesPage, result.settings.background);
+                pageRevision++;
+                refreshButton.disabled = false;
+                if (page.hidden) displayBackground(result.settings.background);
+                else display(result);
+                if (!rulesPage.hidden) void refresh();
                 lock(false);
                 draft = result;
                 resetOverview();

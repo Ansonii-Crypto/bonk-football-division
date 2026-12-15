@@ -607,7 +607,7 @@
             selected = null;
             (row && !row.disabled ? row : search).focus();
         });
-        return { show, refresh, destroy, dirty, busy };
+        return { show, refresh, destroy, dirty, busy, setBackground: ruleEditor.setBackground };
     }
 
     window.omexiServerModeration = Object.freeze({ mount, pages });

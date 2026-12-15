@@ -539,14 +539,25 @@ async function run() {
     field.value = 'gradient';
     field.dispatchEvent(new Event('change'));
   })()`);
+  await settingsTab('rules');
+  await until(() => evaluate("!!document.querySelector('[data-rule-preview]')?.getClientRects().length"), 'rules editor shows preview');
+  await click('[data-rule-preview]');
+  assert.ok(await evaluate(`document.querySelector('.rule-preview').style.backgroundImage.startsWith('linear-gradient')
+    && !document.getElementById('server-overview').hasAttribute('data-custom-background')
+    && !document.getElementById('server-rules').hasAttribute('data-custom-background')`),
+    'Rules Preview uses the unsaved pattern while both member pages use the saved appearance');
+  await click('[data-rule-background]');
+  assert.ok(await evaluate("document.activeElement.id === 'server-overview-pattern'"),
+    'Rules Background opens the shared controls');
   await click('[data-server-overview-form] [type="submit"]');
   await until(() => evaluate(`(() => {
     const page = document.getElementById('server-overview');
     return document.querySelector('#server-settings-dialog').open &&
       !document.querySelector('[data-server-settings-tab][data-unsaved]') &&
       !page.querySelector('[data-overview-stat="messages"]') &&
-      page.style.backgroundImage.startsWith('linear-gradient') && getComputedStyle(page).backgroundSize === 'auto';
-  })()`), 'custom overview statistics and full-width background');
+      page.style.backgroundImage.startsWith('linear-gradient') && getComputedStyle(page).backgroundSize === 'auto' &&
+      page.style.backgroundImage === document.getElementById('server-rules').style.backgroundImage;
+  })()`), 'custom overview statistics and shared background applied to both pages');
   await closeSettings();
   await click('[data-server-channel]');
   await deleteCurrentChannel(1);

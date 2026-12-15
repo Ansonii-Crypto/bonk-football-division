@@ -95,7 +95,7 @@
         repeating-linear-gradient(to bottom, var(--grid-line) 0 1px, transparent 1px var(--rule-pitch));
     box-shadow: inset -1px 0 var(--grid-line);
 }
-.rule-preview .rule-grid:not([data-moving])::before { display: none; }
+.rule-preview .rule-grid::before { display: none; }
 .rule-grid[data-moving]::before { --grid-line: #bf623545; }
 .rule-preview .rule-input { display: none; }
 .rules-workspace:not(.rule-preview) .rule-face { visibility: hidden; }
@@ -263,6 +263,9 @@
     .mod-rule-editor .rule-tools button { width: 27px; }
 }
 @container rule-builder (width < 390px) {
+    .rules-head { flex-wrap: wrap; }
+    .rules-head h3 { flex: 1 0 100%; }
+    .rules-head [data-rule-background] { margin-left: auto; }
     .mod-rule-editor .rule-order button { width: 24px; }
     .rule-width { font-size: 11px; gap: 3px; }
 }

@@ -174,7 +174,7 @@
     margin: 0;
 }
 
-.server-overview,
+.server-overview:not([hidden]),
 .server-overview-preview {
     display: flex;
     container-type: inline-size;
@@ -182,7 +182,7 @@
     padding: clamp(12px, 4vw, 48px);
 }
 
-:is(.server-overview, .server-overview-preview):not([data-custom-background]) {
+:is(.server-overview, .server-overview-preview, .rule-preview):not([data-custom-background]) {
     background-color: #f9eee4;
     background-image: radial-gradient(circle, #d287632f 1px, transparent 1.5px);
     background-size: 22px 22px;
@@ -291,20 +291,20 @@
     min-width: 0;
     padding: clamp(10px, 1.5vw, 20px);
 }
-.server-rules:not([data-custom-background]) {
-    background-image: none;
-    background-color: var(--chat-history-background, #f8f2ec);
-}
 /* A chosen grid background follows the rule cells and scrolls with them. */
+.server-rules[data-rule-grid-background]:not(:has(.rule-layout)) {
+    background-image: var(--rule-grid-image);
+}
 .server-rules[data-rule-grid-background] .server-rules-copy {
     min-height: 100%;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
 }
-.server-rules[data-rule-grid-background] .rule-layout {
+[data-rule-grid-background] .rule-layout {
     background-image: var(--rule-grid-image);
     background-size: var(--rule-pitch) var(--rule-pitch);
 }
+.server-overview-background-title { margin: 0 0 10px; }
 .server-rules-copy.is-empty {
     padding: 30px 8px;
     text-align: center;
