@@ -54,21 +54,6 @@
     letter-spacing: .03em;
 }
 
-.user-settings-redesigned .user-settings-dialog-close {
-    display: grid;
-    place-items: center;
-    flex: 0 0 32px;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 1px solid var(--account-line);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--account-muted);
-}
-.user-settings-redesigned .user-settings-dialog-close:hover { background: #f5e8db; color: #824322; }
-.user-settings-dialog-close svg { width: 16px; height: 16px; }
-
 .user-settings-navigation {
     grid-row: 2 / -1;
     min-width: 0;
@@ -135,7 +120,7 @@
     position: absolute;
     right: 10px;
 }
-.user-settings-redesigned :is(a, button, input, select, summary):focus-visible {
+.user-settings-redesigned :is(a, button, input, select, summary):focus-visible:not(.omexi-close-button) {
     outline: 2px solid #bc603a;
     outline-offset: 2px;
 }
@@ -500,7 +485,7 @@ body:has(.user-settings-modal.is-open) > .toast { pointer-events: none; }
 .profile-crop-control output { color: #65564b; text-align: right; }
 .profile-crop-actions { justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid #eadfd4; }
 .profile-crop-actions [data-profile-crop-reset] { margin-right: auto; }
-.profile-crop-header button, .profile-crop-actions button, .profile-crop-sources button {
+.profile-crop-actions button, .profile-crop-sources button {
     padding: 8px 12px;
     border: 1px solid #e1d0c2;
     border-radius: 7px;
@@ -509,10 +494,9 @@ body:has(.user-settings-modal.is-open) > .toast { pointer-events: none; }
     font: inherit;
     cursor: pointer;
 }
-.profile-crop-header .profile-crop-close { width: 32px; height: 32px; padding: 0; font-size: 20px; }
 .profile-crop-sources button:hover, .profile-crop-actions [data-profile-crop-reset]:enabled:hover { background-color: #f6e8dd; }
 .profile-crop-actions [data-profile-crop-reset]:disabled { opacity: .52; cursor: default; }
-.profile-crop-header button:focus-visible, .profile-crop-actions button:focus-visible { outline: 2px solid #bd664c; outline-offset: 2px; }
+.profile-crop-actions button:focus-visible { outline: 2px solid #bd664c; outline-offset: 2px; }
 
 .dm-user-meta > [data-account-avatar] {
     display: grid;

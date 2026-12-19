@@ -1,0 +1,61 @@
+.omexi-close-button {
+    --close-button-size: 32px;
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    width: var(--close-button-size);
+    height: var(--close-button-size);
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 1px solid #e5d8cb;
+    border-radius: 7px;
+    background: #fffdfa;
+    color: #795e4f;
+    cursor: pointer;
+}
+
+.omexi-close-button::before,
+.omexi-close-button::after {
+    content: "";
+    grid-area: 1 / 1;
+    width: 12px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    pointer-events: none;
+}
+
+.omexi-close-button::before { transform: rotate(45deg); }
+.omexi-close-button::after { transform: rotate(-45deg); }
+
+.omexi-close-button:enabled:hover {
+    border-color: #d9b6a1;
+    background: #f5e8db;
+    color: #824322;
+}
+
+.omexi-close-button:focus-visible {
+    outline: 2px solid #b46843;
+    outline-offset: 2px;
+}
+
+.omexi-close-button:disabled { opacity: .5; cursor: default; }
+
+.omexi-close-button--compact { --close-button-size: 28px; }
+
+.profile-modal-close {
+    position: absolute;
+    inset-block-start: 10px;
+    inset-inline-end: 10px;
+    z-index: 2;
+}
+
+@media (forced-colors: active) {
+    .omexi-close-button::before,
+    .omexi-close-button::after {
+        forced-color-adjust: none;
+        background: ButtonText;
+    }
+}

@@ -878,7 +878,7 @@
         dialog.setAttribute("aria-labelledby", "member-role-permissions-title");
         dialog.innerHTML = `<header class="server-dialog-header">
             <h2 id="member-role-permissions-title"></h2>
-            <button type="button" class="group-editor-icon-button" aria-label="Close role permissions" autofocus>${closeIcon}</button>
+            <button type="button" class="omexi-close-button" aria-label="Close role permissions" autofocus></button>
         </header>
         <div class="member-role-permissions-scroll" tabindex="0" aria-label="Permissions by category"></div>`;
         const panel = {

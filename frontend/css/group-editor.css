@@ -94,11 +94,6 @@
 .group-editor-icon-button:hover { color: #6c4836; background: #f1e6dc; }
 .group-editor-icon-button:disabled { opacity: .3; cursor: default; background: transparent; }
 .group-editor-icon-button[aria-pressed="true"] { color: var(--editor-accent); }
-.group-settings-heading > .group-editor-icon-button {
-    width: 32px;
-    height: 32px;
-    border-color: var(--editor-line);
-}
 .group-settings-redesigned .group-settings-tabs { display: flex; min-height: 0; overflow-y: auto; scrollbar-width: thin; flex-direction: column; align-items: stretch; gap: 5px; padding: 22px 12px; background: #f8f5f0; border-right: 1px solid var(--editor-line); }
 .group-settings-redesigned .group-settings-tab { border: 0; border-radius: 7px; padding: 11px 14px; text-align: left; font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; background: transparent; color: #746b61; }
 .group-settings-redesigned .group-settings-tab:hover { background: #f0e9df; }
@@ -267,8 +262,8 @@
 .group-editor-mounted .group-layout-title { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -.6px; text-transform: none; color: #2e2822; }
 .group-editor-title-block { flex-shrink: 0; }
 .group-editor-mounted .group-layout-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.group-editor-mounted .group-layout-actions > button { border: 1px solid #ded5c9; background: #fffdfa; color: #6e6255; border-radius: 6px; padding: 9px 12px; font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 500; }
-.group-editor-mounted .group-layout-actions > button:hover { background: #f3ece3; }
+.group-editor-mounted .group-layout-actions > button:not(.omexi-close-button) { border: 1px solid #ded5c9; background: #fffdfa; color: #6e6255; border-radius: 6px; padding: 9px 12px; font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 500; }
+.group-editor-mounted .group-layout-actions > button:not(.omexi-close-button):hover { background: #f3ece3; }
 .group-editor-mounted .group-layout-actions > .group-layout-reset { background: transparent; border-color: transparent; color: #948575; }
 .group-editor-history { display: flex; align-items: center; padding-right: 10px; margin-right: 3px; border-right: 1px solid var(--editor-line); }
 .group-editor-mounted .group-layout-body { display: grid; grid-template-columns: 190px minmax(0, 1fr) 280px; gap: 0; min-height: 0; overflow: hidden; }
@@ -431,7 +426,7 @@
     .group-editor-mounted .group-layout-header { padding: 16px 18px; gap: 12px; }
     .group-editor-mounted .group-layout-title { font-size: 18px; }
     .group-editor-mounted .group-layout-actions { gap: 5px; }
-    .group-editor-mounted .group-layout-actions > button { padding: 8px 9px; font-size: 10px; }
+    .group-editor-mounted .group-layout-actions > button:not(.omexi-close-button) { padding: 8px 9px; font-size: 10px; }
     .group-editor-sidebar { padding-inline: 7px; }
     .group-editor-layer-select { font-size: 10px; gap: 5px; }
     .group-editor-artboard { padding: 30px 20px; }

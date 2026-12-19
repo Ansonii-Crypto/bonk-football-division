@@ -168,8 +168,7 @@
     margin-top: 6px;
 }
 
-.server-dialog-action,
-.server-dialog-close {
+.server-dialog-action {
     padding: 8px 12px;
     border: 1px solid #e8d1c1;
     border-radius: 10px;
@@ -179,16 +178,7 @@
     cursor: pointer;
 }
 
-.server-dialog-close {
-    flex: 0 0 28px;
-    height: 28px;
-    padding: 0;
-    font-size: 1.2rem;
-    line-height: 1;
-}
-
-.server-dialog-action:hover,
-.server-dialog-close:hover {
+.server-dialog-action:hover {
     background: #f3e0d3;
 }
 
@@ -523,7 +513,7 @@
     list-style: none;
 }
 
-.server-workspace :is(button, input):focus-visible:not(.groups-member) {
+.server-workspace :is(button, input):focus-visible:not(.groups-member, .omexi-close-button) {
     outline: 2px solid #a8522f;
     outline-offset: 2px;
 }

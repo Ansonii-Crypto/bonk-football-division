@@ -334,26 +334,8 @@
 
 .groups-member-profile-close {
     position: absolute;
-    top: 7px;
-    right: 7px;
-    display: grid;
-    width: 26px;
-    height: 26px;
-    place-items: center;
-    padding: 0;
-    border: 1px solid #edddcf;
-    border-radius: 7px;
-    background: #fffaf5;
-    color: #795b48;
-    cursor: pointer;
-}
-
-.groups-member-profile-close svg {
-    width: 14px;
-    height: 14px;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
+    inset-block-start: 7px;
+    inset-inline-end: 7px;
 }
 
 .groups-member-profile-content {
@@ -415,12 +397,12 @@
     cursor: pointer;
 }
 
-.groups-member-profile :is(.groups-member-profile-close, .groups-member-profile-expand):hover {
+.groups-member-profile-expand:hover {
     border-color: #d9af98;
     background: #f5e3d6;
 }
 
-.groups-member-profile :is(.groups-member-profile-close, .groups-member-profile-expand):focus-visible {
+.groups-member-profile-expand:focus-visible {
     outline: 2px solid #b46843;
     outline-offset: 1px;
 }

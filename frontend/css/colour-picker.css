@@ -11,7 +11,7 @@
 }
 
 .omexi-colour-swatch:disabled { opacity: .5; cursor: default; }
-.omexi-colour-swatch:focus-visible, .omexi-colour-dialog :focus-visible {
+.omexi-colour-swatch:focus-visible, .omexi-colour-dialog :focus-visible:not(.omexi-close-button) {
     outline: 2px solid #d87a52;
     outline-offset: 3px;
 }
@@ -41,7 +41,7 @@
 
 .omexi-colour-header { border-bottom: 1px solid #eee4da; }
 .omexi-colour-header h2 { margin: 0; font-size: 20px; font-weight: 650; }
-.omexi-colour-dialog button {
+.omexi-colour-dialog button:not(.omexi-close-button) {
     min-height: 33px;
     padding: 6px 13px;
     border: 1px solid #dfcabb;
@@ -52,10 +52,8 @@
     cursor: pointer;
 }
 
-.omexi-colour-dialog button:hover { background: #faeee6; }
-.omexi-colour-dialog button:disabled { opacity: .5; cursor: default; }
-.omexi-colour-dialog .omexi-colour-close { display: grid; place-items: center; width: 33px; padding: 0; flex-shrink: 0; }
-.omexi-colour-close svg { width: 17px; height: 17px; }
+.omexi-colour-dialog button:not(.omexi-close-button):hover { background: #faeee6; }
+.omexi-colour-dialog button:not(.omexi-close-button):disabled { opacity: .5; cursor: default; }
 .omexi-colour-body {
     display: grid;
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);

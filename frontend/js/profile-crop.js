@@ -10,7 +10,7 @@
     dialog.innerHTML = `
         <header class="profile-crop-header">
             <h2 id="profile-crop-title"></h2>
-            <button type="button" data-profile-crop-cancel class="profile-crop-close" aria-label="Close image editor">×</button>
+            <button type="button" data-profile-crop-cancel class="omexi-close-button profile-crop-close" aria-label="Close image editor"></button>
         </header>
         <div class="profile-crop-body">
             <div class="profile-crop-sources">

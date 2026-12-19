@@ -3,7 +3,6 @@
     "use strict";
 
     const icons = {
-        close: '<path d="M6 6L18 18M18 6L6 18"/>',
         up: '<path d="m6 14 6-6 6 6"/>',
         down: '<path d="m6 10 6 6 6-6"/>',
         eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
@@ -53,7 +52,9 @@
 
         const heading = make("h2", "", "Group settings");
         heading.id = "group-settings-heading";
-        const close = iconButton("Close group settings", "close");
+        const close = make("button", "omexi-close-button");
+        close.type = "button";
+        close.setAttribute("aria-label", "Close group settings");
         close.setAttribute("data-group-settings-dismiss", "");
         const header = make("header", "group-settings-heading");
         header.append(heading, close);
@@ -155,10 +156,6 @@
             if (reset) reset.textContent = "Reset layout";
             const save = actions.querySelector("[data-group-layout-apply]");
             if (save) save.textContent = "Save changes";
-            const cancel = make("button", "group-editor-cancel", "Cancel");
-            cancel.type = "button";
-            cancel.dataset.groupLayoutDismiss = "";
-            actions.insertBefore(cancel, save);
         }
 
         const sidebar = make("aside", "group-editor-sidebar");

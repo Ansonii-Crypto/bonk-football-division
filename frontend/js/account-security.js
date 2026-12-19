@@ -10,6 +10,14 @@
             success: "Password changed. You’re still signed in here."
         },
         {
+            key: "pin",
+            title: "Password-change PIN",
+            copy: "Set a six-character PIN to change your password while you’re signed in.",
+            button: "Manage PIN",
+            submit: "Save PIN",
+            success: "Password-change PIN saved."
+        },
+        {
             key: "sessions",
             title: "Other sessions",
             copy: "Sign out everywhere else and stay signed in here.",
@@ -17,9 +25,22 @@
             success: "Other devices have been signed out."
         }
     ];
+    const pinPattern = /^[A-Za-z0-9]{6}$/;
+
+    function pinField(name, label, help = "") {
+        return `<label>
+            <span class="user-settings-label">${label}</span>
+            <input class="user-settings-input" type="password" name="${name}" autocomplete="off"
+                autocapitalize="none" spellcheck="false" minlength="6" maxlength="6"
+                pattern="[A-Za-z0-9]{6}" required${help ? ' aria-describedby="security-pin-help"' : ""}>
+            ${help ? '<span class="user-settings-copy" id="security-pin-help">' + help + '</span>' : ""}
+        </label>`;
+    }
 
     function mount(host, api) {
         let active = null;
+        let pinConfigured = null;
+        let pinRevision = 0;
         host.innerHTML = actions.map(({ key, title, copy, button }) => `
             <section class="account-security-row" aria-labelledby="security-${key}-title">
                 <div class="account-security-summary">
@@ -35,6 +56,23 @@
             </section>`).join("");
         const rows = Array.from(host.querySelectorAll(".account-security-row"));
         const triggers = rows.map(row => row.querySelector("[data-security-open]"));
+        const pinTrigger = host.querySelector('[data-security-open="pin"]');
+
+        function setPinConfigured(value) {
+            pinConfigured = value;
+            pinTrigger.textContent = value ? "Manage PIN" : "Set up PIN";
+            active?.updatePinFields();
+        }
+
+        async function refresh() {
+            const revision = ++pinRevision;
+            try {
+                const { configured } = await api.getPasswordPin();
+                if (revision === pinRevision) setPinConfigured(configured === true);
+            } catch {
+                // Password and session controls still work if PIN status is unavailable.
+            }
+        }
 
         function reset() {
             if (active) {
@@ -54,12 +92,22 @@
             const trigger = triggers[index];
             const editor = rows[index].querySelector("#security-" + action.key + "-editor");
             const password = action.key === "password";
+            const managePin = action.key === "pin";
+            const submitLabel = action.submit || action.button;
             editor.innerHTML = `
                 <form method="post" aria-label="${action.button}" novalidate>
+                    ${password ? `<label hidden>
+                        <span class="user-settings-label">Verify with</span>
+                        <select class="user-settings-input" name="method">
+                            <option value="password">Current password</option>
+                            <option value="pin">Password-change PIN</option>
+                        </select>
+                    </label>` : ""}
                     <label>
                         <span class="user-settings-label">Current password</span>
                         <input class="user-settings-input" type="password" autocomplete="current-password" name="current" required>
                     </label>
+                    ${password ? pinField("pin", "Password-change PIN") : ""}
                     ${password ? `<div class="account-security-pair">
                         <label>
                             <span class="user-settings-label">New password</span>
@@ -72,23 +120,55 @@
                             <input class="user-settings-input" type="password" autocomplete="new-password" name="repeat" required>
                         </label>
                     </div>` : ""}
+                    ${managePin ? `<div class="account-security-pair">
+                        ${pinField("pin", "New PIN", "Use exactly six letters or numbers. Uppercase and lowercase count as different characters.")}
+                        ${pinField("repeatPin", "Confirm PIN")}
+                    </div>` : ""}
                     <p class="user-settings-copy" role="alert"></p>
                     <div class="account-security-actions">
+                        ${managePin ? `<button type="button" class="user-settings-media-button account-security-remove"
+                            data-security-remove-pin hidden>Remove PIN</button>` : ""}
                         <button type="button" class="user-settings-media-button" data-security-cancel>Cancel</button>
-                        <button type="submit" class="user-settings-link" data-security-confirm>${action.button}</button>
+                        <button type="submit" class="user-settings-link" data-security-confirm>${submitLabel}</button>
                     </div>
                 </form>`;
             const form = editor.querySelector("form");
-            const { current, next, repeat } = form.elements;
+            const { current, next, repeat, method, pin, repeatPin } = form.elements;
             const error = form.querySelector("[role=alert]");
             const submit = form.querySelector("[data-security-confirm]");
             const cancel = form.querySelector("[data-security-cancel]");
+            const remove = form.querySelector("[data-security-remove-pin]");
             const finish = () => { reset(); trigger.focus(); };
-            active = { editor, trigger, form };
+            let busy = false;
+
+            function updatePinFields() {
+                if (method) {
+                    const available = pinConfigured === true;
+                    method.closest("label").hidden = !available;
+                    method.disabled = busy || !available;
+                    if (!available && method.value === "pin") {
+                        method.value = "password";
+                        pin.value = "";
+                    }
+                    const usePin = method.value === "pin";
+                    current.closest("label").hidden = usePin;
+                    current.disabled = busy || usePin;
+                    pin.closest("label").hidden = !usePin;
+                    pin.disabled = busy || !usePin;
+                }
+                if (remove) {
+                    remove.hidden = pinConfigured !== true;
+                    remove.disabled = busy || remove.hidden;
+                }
+            }
+
+            active = { editor, trigger, form, updatePinFields };
             trigger.setAttribute("aria-expanded", "true");
             trigger.hidden = true;
             editor.hidden = false;
+            updatePinFields();
             current.focus();
+            if (password || managePin) void refresh();
 
             function invalid(field, message) {
                 error.textContent = message;
@@ -96,13 +176,22 @@
                 field.focus();
             }
             function lock(value) {
+                busy = value;
                 form.setAttribute("aria-busy", String(value));
                 for (const control of [...triggers, ...form.elements]) control.disabled = value;
-                submit.textContent = value ? "Please wait…" : action.button;
+                submit.textContent = value ? "Please wait…" : submitLabel;
+                updatePinFields();
             }
-            form.addEventListener("input", () => {
+            function clearError() {
                 error.textContent = "";
                 for (const field of form.elements) field.removeAttribute("aria-invalid");
+            }
+            form.addEventListener("input", clearError);
+            method?.addEventListener("change", () => {
+                current.value = "";
+                pin.value = "";
+                clearError();
+                updatePinFields();
             });
             cancel.addEventListener("click", finish);
             form.addEventListener("keydown", event => {
@@ -111,38 +200,59 @@
                 event.stopPropagation();
                 if (!cancel.disabled) finish();
             });
-            form.addEventListener("submit", async event => {
-                event.preventDefault();
-                if (active?.form !== form || submit.disabled) return;
-                if (!current.value) return invalid(current, "Enter your current password.");
+            async function submitChange(removing = false) {
+                if (active?.form !== form || busy) return;
+                const usePin = method?.value === "pin";
+                if (!usePin && !current.value) return invalid(current, "Enter your current password.");
+                if ((usePin || (managePin && !removing)) && !pinPattern.test(pin.value)) {
+                    return invalid(pin, "Enter a PIN of exactly six letters or numbers.");
+                }
+                if (managePin && !removing && pin.value !== repeatPin.value) {
+                    return invalid(repeatPin, "The PINs don’t match.");
+                }
                 if (password && next.value.length < 8) return invalid(next, "Use at least 8 characters for your new password.");
                 if (password && next.value !== repeat.value) return invalid(repeat, "The new passwords don’t match.");
                 lock(true);
                 error.textContent = "";
                 try {
-                    await api.reauth({ password: current.value });
-                    // Changing pages during verification must cancel the second request.
-                    if (active?.form !== form) return;
-                    if (password) await api.changePassword({ newPassword: next.value });
-                    else await api.logoutOthers();
+                    if (managePin) {
+                        if (removing) await api.removePasswordPin({ password: current.value });
+                        else await api.setPasswordPin({ password: current.value, pin: pin.value });
+                        ++pinRevision;
+                        setPinConfigured(!removing);
+                    } else if (usePin) {
+                        await api.changePassword({ newPassword: next.value, pin: pin.value });
+                    } else {
+                        await api.reauth({ password: current.value });
+                        // Changing pages during verification must cancel the second request.
+                        if (active?.form !== form) return;
+                        if (password) await api.changePassword({ newPassword: next.value });
+                        else await api.logoutOthers();
+                    }
                     if (active?.form !== form) return;
                     finish();
-                    rows[index].querySelector("[role=status]").textContent = action.success;
+                    rows[index].querySelector("[role=status]").textContent = removing ? "Password-change PIN removed." : action.success;
                 } catch (reason) {
                     if (active?.form !== form) return;
                     lock(false);
-                    current.value = "";
-                    if (reason.message === "Invalid credentials") invalid(current, "The current password is incorrect.");
-                    else {
-                        error.textContent = reason.message || "Could not complete this change. Try again.";
-                        current.focus();
-                    }
+                    const credential = usePin ? pin : current;
+                    credential.value = "";
+                    const badCredential = reason.message === "Invalid credentials" || (usePin && reason.message === "Invalid PIN");
+                    const message = badCredential
+                        ? (usePin ? "The PIN is incorrect." : "The current password is incorrect.")
+                        : reason.message || "Could not complete this change. Try again.";
+                    invalid(credential, message);
                 }
+            }
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+                void submitChange();
             });
+            remove?.addEventListener("click", () => void submitChange(true));
         }
 
         triggers.forEach((trigger, index) => trigger.addEventListener("click", () => edit(actions[index], index)));
-        return { reset };
+        return { reset, refresh };
     }
 
     window.omexiAccountSecurity = Object.freeze({ mount });

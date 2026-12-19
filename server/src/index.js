@@ -13,6 +13,7 @@ const { dataDirectory, run, get, all, init, withWriteTransaction, createGroupFor
 const { sendOtp, sendUsername, isSmtpConfigured } = require("./mailer");
 const { loginLimiter, registerLimiter, resetLimiter } = require("./rateLimit");
 const { requireAuth, requirePageAuth, requireRecentAuth } = require("./auth");
+const { initPasswordSecurity, mountPasswordSecurity, limitPasswordConfirmation } = require("./passwordSecurity");
 const { initServers, mountServerRoutes } = require("./servers");
 const { mountModerationRoutes } = require("./moderation");
 const { initRoles, mountRoleRoutes, permissionsFor, permissionsForChannel,
@@ -2358,9 +2359,9 @@ app.put("/api/me/profile-surfaces", requireAuth, async (req, res) => {
     return res.set("Cache-Control", "private, no-store").json({ ok: true, user: toProfile(req.user) });
 });
 
-app.post("/api/reauth", requireAuth, async (req, res) => {
-    const password = req.body?.password || "";
-    if (!password) {
+app.post("/api/reauth", requireAuth, limitPasswordConfirmation, async (req, res) => {
+    const password = req.body?.password;
+    if (typeof password !== "string" || !password) {
         return res.status(400).json({ error: "Password required" });
     }
 
@@ -2374,24 +2375,17 @@ app.post("/api/reauth", requireAuth, async (req, res) => {
     return res.json({ ok: true });
 });
 
-app.post("/api/change-password", requireAuth, requireRecentAuth, async (req, res) => {
-    const newPassword = req.body?.newPassword || "";
-    if (!validatePassword(newPassword)) {
-        return res.status(400).json({ error: "Invalid password" });
+mountPasswordSecurity(app, {
+    sessionSecret: SESSION_SECRET,
+    regenerateSession,
+    saveSession,
+    closePasswordSessions(userId, version) {
+        for (const client of wss.clients) {
+            if (client.userId === userId && client.sessionVersion <= version) {
+                client.close(1008, "Session expired");
+            }
+        }
     }
-
-    const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
-    const now = Date.now();
-
-    await run(
-        "UPDATE users SET password_hash = ?, updated_at = ?, session_version = session_version + 1 WHERE id = ?",
-        [passwordHash, now, req.user.id]
-    );
-
-    const user = await get("SELECT session_version FROM users WHERE id = ?", [req.user.id]);
-    req.session.sessionVersion = user.session_version;
-
-    return res.json({ ok: true });
 });
 
 app.post("/api/logout-others", requireAuth, requireRecentAuth, async (req, res) => {
@@ -2512,6 +2506,7 @@ server.on("upgrade", (req, socket, head) => {
             }
             wss.handleUpgrade(req, socket, head, (ws) => {
                 ws.userId = req.session.userId;
+                ws.sessionVersion = req.session.sessionVersion;
                 ws.subscriptions = new Set();
                 ws.pendingSubscriptions = new Map();
                 wss.emit("connection", ws, req);
@@ -2577,6 +2572,7 @@ wss.on("connection", (ws) => {
 
 const start = async () => {
     await init();
+    await initPasswordSecurity();
     await initServers();
     await initRoles();
     app.get("*", (req, res, next) => {

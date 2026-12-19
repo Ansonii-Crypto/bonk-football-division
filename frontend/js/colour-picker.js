@@ -41,9 +41,7 @@
         <form class="omexi-colour-form">
             <header class="omexi-colour-header">
                 <h2 id="omexi-colour-title">Choose colour</h2>
-                <button class="omexi-colour-close" type="button" data-colour-dismiss aria-label="Close colour picker">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-                </button>
+                <button class="omexi-close-button omexi-colour-close" type="button" data-colour-dismiss aria-label="Close colour picker"></button>
             </header>
             <div class="omexi-colour-body">
                 <div class="omexi-colour-workspace">
