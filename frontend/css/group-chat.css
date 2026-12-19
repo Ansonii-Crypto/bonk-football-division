@@ -109,7 +109,31 @@
 }
 
 .groups-member {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    row-gap: 4px;
     font-family: inherit;
+}
+
+.groups-member-open {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-columns: subgrid;
+    align-items: center;
+    column-gap: 10px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.groups-member-body {
+    grid-column: 2;
 }
 
 .groups-member :is(.groups-member-name, .groups-member-status) {
@@ -117,13 +141,13 @@
 }
 
 .groups-member-role {
-    align-self: flex-start;
+    grid-column: 2;
+    justify-self: start;
     display: inline-flex;
     align-items: center;
     max-width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    margin-top: 2px;
     padding: 2px 6px;
     border: 1px solid #65412425;
     border-radius: 6px;
@@ -132,9 +156,86 @@
     font-size: 11px;
     font-weight: 650;
     line-height: 1.25;
+    cursor: pointer;
 }
+
+.groups-member-role:hover { border-color: #ac7455; }
 .groups-member-role svg { flex: none; width: 13px; height: 13px; }
 .groups-member-role bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.server-dialog.member-role-permissions {
+    width: min(29rem, calc(100% - 28px));
+    max-height: min(32rem, calc(100% - 28px));
+    padding: 0;
+    overflow: hidden;
+}
+
+.member-role-permissions[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.member-role-permissions > header {
+    padding: 14px 18px;
+    border-bottom: 1px solid #ecded3;
+}
+
+.member-role-permissions > header h2 {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 1rem;
+}
+
+.member-role-permissions-scroll {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #d7bca9 transparent;
+    padding: 4px 18px 14px;
+    outline-offset: -3px;
+    font-size: 0.875rem;
+}
+
+.member-role-permissions-scroll section {
+    padding-block: 11px;
+}
+
+.member-role-permissions-scroll section + section {
+    border-top: 1px solid #ecded3;
+}
+
+.member-role-permissions-scroll h3 {
+    margin: 0 0 6px;
+    color: #66534a;
+    font-size: 0.8rem;
+    font-weight: 650;
+}
+
+.member-role-permissions-scroll ul {
+    display: grid;
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.member-role-permissions-scroll li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    padding: 3px 0;
+}
+
+.member-role-permissions-scroll [data-role-permission-effect] {
+    font-size: 0.75rem;
+    font-weight: 650;
+}
+
+.member-role-permissions-scroll [data-role-permission-effect="grant"] { color: #276645; }
+.member-role-permissions-scroll [data-role-permission-effect="deny"] { color: #9a3442; }
 
 .dm-panel.is-groups-chat .dm-profile .groups-side-header {
     justify-content: space-between;
@@ -166,17 +267,19 @@
     overflow-y: auto;
 }
 
-.groups-member[aria-expanded="true"] {
+.groups-member:has(.groups-member-open[aria-expanded="true"]) {
     border-color: #d9af98;
     background: #f8e8db;
 }
 
-.groups-member:focus-visible {
+.groups-member :is(.groups-member-open, .groups-member-role):focus-visible {
     outline: 2px solid #b46843;
     outline-offset: -2px;
 }
 
 .groups-member-avatar {
+    grid-column: 1;
+    grid-row: 1;
     border: 0;
 }
 

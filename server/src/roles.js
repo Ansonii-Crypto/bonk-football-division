@@ -93,17 +93,22 @@ function roleGrantsSql(scope, spaceId, userId) {
     )`;
 }
 
-// Roster viewers only need one public badge, never a member's grants or role IDs.
+// Roster viewers get one badge and that role's explicit decisions. They do
+// not need a member's other assignments or effective permissions.
 function displayRoleSql(scope, spaceId, userId) {
     const column = spaces[scope] + "_id";
     return `(
-        SELECT json_object('name', name, 'priority', priority, 'appearance', json(appearance))
+        SELECT json_object('name', name, 'priority', priority, 'appearance', json(appearance),
+            'permissions', json((
+                SELECT json_group_object(key, value) FROM json_each(badge.permissions)
+                WHERE type = 'integer' AND value IN (-1, 1)
+            )))
         FROM (
-            SELECT name, priority, appearance FROM roles WHERE ${column} = ${spaceId} AND priority = 0
+            SELECT name, priority, appearance, permissions FROM roles WHERE ${column} = ${spaceId} AND priority = 0
             UNION ALL
-            SELECT r.name, r.priority, r.appearance FROM role_members rm JOIN roles r ON r.id = rm.role_id
+            SELECT r.name, r.priority, r.appearance, r.permissions FROM role_members rm JOIN roles r ON r.id = rm.role_id
             WHERE rm.${column} = ${spaceId} AND rm.user_id = ${userId}
-        )
+        ) badge
         WHERE appearance IS NOT NULL ORDER BY priority DESC LIMIT 1
     )`;
 }
@@ -289,9 +294,11 @@ async function saveRoles({ kind, scope, id, method, roleId, body }, write, readA
         if (role.error) return role;
         drafts.push(role);
         if (existing) {
-            permissionsChanged ||= Object.keys(role.permissions).some((p) => role.permissions[p] !== existing.permissions[p]);
+            const changedPermissions = Object.keys(role.permissions).some((key) => role.permissions[key] !== existing.permissions[key]);
+            const styled = Boolean(role.appearance.icon || role.appearance.color);
+            permissionsChanged ||= changedPermissions;
             refreshMembers ||= Object.keys(defaultAppearance).some((k) => role.appearance[k] !== existing.appearance[k]) ||
-                (Boolean(role.appearance.icon || role.appearance.color) && (role.name !== existing.name || role.priority !== existing.priority));
+                (styled && (changedPermissions || role.name !== existing.name || role.priority !== existing.priority));
         }
     }
     const priorities = new Set(current.filter((role) => !changed.has(role.id)).map((role) => role.priority));

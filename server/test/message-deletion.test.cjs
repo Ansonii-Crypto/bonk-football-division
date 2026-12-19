@@ -1153,15 +1153,18 @@ test("conversations preserve history and replies while only senders can delete",
             assert.equal((await remove(dm + "/" + privateMessage.body.message.id, member)).status, 200);
 
             const appearance = { icon: "bolt", color: "#90145E", endColor: "#128471", angle: 195 };
+            const permissions = { read_messages: 1, attach_code: 1, reply: 1, delete_own: 1, ping: 1, invite: -1 };
             const styled = await patch(roles, owner, { roles: [
                 { id: everyone.id, appearance: { icon: "heart" } },
                 { name: "Contributor", priority: 14, appearance,
-                    permissions: { read_messages: 1, attach_code: 1, reply: 1, delete_own: 1, ping: 1 } },
+                    permissions: { ...permissions, edit_own: 0 } },
                 { name: "No style", priority: 255 }
             ] });
             assert.equal(styled.status, 200);
             const [base, role, higher] = styled.body.roles;
-            const fallback = { name: "Everyone", priority: 0, appearance: base.appearance };
+            const fallback = {
+                name: "Everyone", priority: 0, appearance: base.appearance, permissions: base.permissions
+            };
             assert.deepEqual(await publicRole(), fallback);
             assert.equal((await request(`${roles}/${higher.id}/members/${memberId}`, {
                 method: "PUT", cookie: owner, data: { assigned: true }
@@ -1172,7 +1175,7 @@ test("conversations preserve history and replies while only senders can delete",
             });
             assert.equal(grant.status, 200);
             await viewer.waitFor((event, i) => i >= before && isChange(event) && event.permissions.read_messages);
-            const badge = { name: "Contributor", priority: 14, appearance };
+            const badge = { name: "Contributor", priority: 14, appearance, permissions };
             const event = await senderWindow.waitFor((event) => isChange(event) && event.memberId === memberId);
             assert.equal(event.refreshMembers, true);
             assert.deepEqual(event.display_role, badge);
@@ -1181,6 +1184,11 @@ test("conversations preserve history and replies while only senders can delete",
             assert.equal((await patch(roles + "/" + role.id, owner, { name: "Editor" })).status, 200);
             await viewer.waitFor((event, i) => i >= prior && isChange(event) && event.refreshMembers);
             assert.deepEqual(await publicRole(), { ...badge, name: "Editor" });
+            const beforePermissionEdit = viewer.events.length;
+            assert.equal((await patch(roles + "/" + role.id, owner, { permissions: { invite: 0 } })).status, 200);
+            await viewer.waitFor((event, i) => i >= beforePermissionEdit && isChange(event) && event.refreshMembers);
+            const { invite, ...remainingPermissions } = permissions;
+            assert.deepEqual(await publicRole(), { ...badge, name: "Editor", permissions: remainingPermissions });
             await subscribe(true);
             const restored = await post(messages, member, { body: ping, code_block: code, reply_to_id: original.id });
             assert.equal(restored.status, 200);

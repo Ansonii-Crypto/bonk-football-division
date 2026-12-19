@@ -1,0 +1,90 @@
+.settings-layout-setting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 18px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--account-line);
+}
+
+.settings-layout-setting > div:first-child,
+.settings-layout-section-heading {
+    display: grid;
+    gap: 4px;
+}
+
+.settings-layout-options {
+    display: inline-grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--account-line);
+    border-radius: 8px;
+    background: #f8f5f0;
+}
+
+.settings-layout-options label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    color: #66574c;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+    cursor: pointer;
+}
+
+.settings-layout-options input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.settings-layout-options label:has(:checked) {
+    border-color: #e4c7b7;
+    background: #fffdfa;
+    color: #903f20;
+    font-weight: 650;
+}
+
+.settings-layout-options label:has(:focus-visible) {
+    outline: 2px solid #bc603a;
+    outline-offset: -2px;
+}
+
+html[data-settings-fullscreen] :is(.user-settings-modal, .group-settings-modal) {
+    padding: 0;
+}
+
+html[data-settings-fullscreen] :is(
+    .user-settings-modal > .user-settings-card,
+    .group-settings-modal > .group-settings-card,
+    #server-settings-dialog,
+    #server-settings-dialog > .group-settings-card,
+    #dm-settings-dialog
+) {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+html[data-settings-fullscreen] :is(#server-settings-dialog, #dm-settings-dialog) {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+}
+
+html[data-settings-fullscreen] #dm-settings-dialog > .dm-settings-form {
+    width: min(100%, 68rem);
+    margin-inline: auto;
+}

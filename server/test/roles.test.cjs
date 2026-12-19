@@ -208,7 +208,9 @@ test("group and server roles", { timeout: 30000 }, async (t) => {
             assert.equal(artists.permissions.ping, 0);
             assert.deepEqual(artists.appearance, { ...plain, color: "#003311" });
             assert.equal((await assign(path, builders.id, owner)).status, 200);
-            assert.deepEqual(notices.at(-1).display_role, { name: builders.name, priority: 12, appearance: gradient });
+            assert.deepEqual(notices.at(-1).display_role, {
+                name: builders.name, priority: 12, appearance: gradient, permissions: { ping: 1 }
+            });
             const swapped = await apply(path, [{ id: artists.id, priority: 12 }, { id: builders.id, priority: 75 }]);
             assert.deepEqual(swapped.roles, [{ ...artists, priority: 12 }, { ...builders, priority: 75, member_count: 1 }]);
             assert.equal((await request(path + "?role_id=" + builders.id)).members[0].id, owner);

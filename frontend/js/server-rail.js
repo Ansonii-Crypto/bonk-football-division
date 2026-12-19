@@ -482,17 +482,19 @@
 
     function buildMember(member) {
         const item = document.createElement("li");
+        const row = document.createElement("div");
+        row.className = "server-member groups-member";
+        row.classList.toggle("is-offline", !member.is_online);
+        row.dataset.omexiPerson = "";
+        row.dataset.profileId = member.id;
+        row.dataset.priority = member.priority;
+        row.dataset.profileUsername = member.username;
+        row.dataset.profileName = member.display_name || member.username;
+        row.dataset.profileDiscriminator = member.discriminator || "0000";
+        row.dataset.profileStatus = member.status_text || (member.is_online ? "Online" : "Offline");
         const button = document.createElement("button");
-        button.className = "server-member groups-member";
-        button.classList.toggle("is-offline", !member.is_online);
         button.type = "button";
-        button.dataset.omexiPerson = "";
-        button.dataset.profileId = member.id;
-        button.dataset.priority = member.priority;
-        button.dataset.profileUsername = member.username;
-        button.dataset.profileName = member.display_name || member.username;
-        button.dataset.profileDiscriminator = member.discriminator || "0000";
-        button.dataset.profileStatus = member.status_text || (member.is_online ? "Online" : "Offline");
+        button.className = "groups-member-open";
         button.setAttribute("aria-controls", memberProfile.id);
         button.setAttribute("aria-expanded", "false");
         const avatar = document.createElement("span");
@@ -502,20 +504,21 @@
         body.className = "groups-member-body";
         const name = document.createElement("span");
         name.className = "groups-member-name";
-        name.textContent = `${button.dataset.profileName}#${button.dataset.profileDiscriminator}`;
-        memberSurfaces.set(button, member.profile_surfaces);
-        window.omexiProfileSurfaces.paint(button, "member_row", member.profile_surfaces, { userId: member.id });
+        name.textContent = `${row.dataset.profileName}#${row.dataset.profileDiscriminator}`;
+        memberSurfaces.set(row, member.profile_surfaces);
+        window.omexiProfileSurfaces.paint(row, "member_row", member.profile_surfaces, { userId: member.id });
         const status = document.createElement("span");
         status.className = "groups-member-status";
-        status.textContent = button.dataset.profileStatus;
+        status.textContent = row.dataset.profileStatus;
         status.title = status.textContent;
         body.append(name, status);
         button.append(avatar, body);
-        window.omexiRoles.paintMember(button, member.display_role);
-        item.append(button);
+        row.append(button);
+        window.omexiRoles.paintMember(row, member.display_role);
+        item.append(row);
         if (member.media?.avatar) {
-            memberAvatars.set(button, member.media.avatar);
-            memberAvatarObserver.observe(button);
+            memberAvatars.set(row, member.media.avatar);
+            memberAvatarObserver.observe(row);
         }
         return item;
     }
@@ -537,12 +540,13 @@
         selectedMember = null;
         memberMediaRequest?.abort();
         memberMediaRequest = null;
-        trigger.setAttribute("aria-expanded", "false");
+        const opener = trigger.querySelector(".groups-member-open");
+        opener.setAttribute("aria-expanded", "false");
         memberProfile.hidden = true;
         window.omexiMemberProfilePosition.detach(memberProfile);
         paintMemberProfile(null);
         window.omexiProfileSurfaces.paint(memberProfile, null);
-        if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
+        if (restoreFocus && opener.isConnected) opener.focus({ preventScroll: true });
     }
 
     function openMemberProfile(trigger) {
@@ -553,7 +557,7 @@
 
         const { profileId, profileName, profileUsername, profileDiscriminator, profileStatus } = trigger.dataset;
         selectedMember = trigger;
-        trigger.setAttribute("aria-expanded", "true");
+        trigger.querySelector(".groups-member-open").setAttribute("aria-expanded", "true");
         memberProfile.querySelector("[data-server-member-profile-name]").textContent = profileName;
         memberProfile.querySelector("[data-server-member-profile-handle]").textContent = `${profileUsername}#${profileDiscriminator}`;
         const status = memberProfile.querySelector("[data-server-member-profile-status]");

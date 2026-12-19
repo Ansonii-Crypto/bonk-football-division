@@ -21,7 +21,7 @@
         <link rel="stylesheet" href="css/chat-attachments.css?v=13" />
         <link rel="stylesheet" href="css/context-menu.css?v=3" />
         <link rel="stylesheet" href="css/group-cards.css?v=5" />
-        <link rel="stylesheet" href="css/group-chat.css?v=8" />
+        <link rel="stylesheet" href="css/group-chat.css?v=9" />
         <link rel="stylesheet" href="css/profile-surfaces.css?v=4" />
         <link rel="stylesheet" href="css/friend-code.css?v=3" />
         <link rel="stylesheet" href="css/chat-panels.css?v=6" />
@@ -39,6 +39,7 @@
         <link rel="stylesheet" href="css/mentions.css?v=1" />
         <link rel="stylesheet" href="css/roles.css?v=4" />
         <link rel="stylesheet" href="css/chat-access.css?v=2" />
+        <link rel="stylesheet" href="css/settings-layout.css?v=1" />
     </head>
     <body class="home-body" data-auth-pending>
         <div class="page home">
@@ -734,8 +735,8 @@
                                         <button class="user-settings-tab" type="button" role="tab"
                                             id="user-settings-tab-appearance" aria-selected="false" aria-controls="user-settings-panel-appearance"
                                             tabindex="-1" data-user-settings-tab="appearance">
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 5h10M7 13h6" /></svg>
-                                            <span>Messages</span>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm7 13v3m-4 0h8" /></svg>
+                                            <span>Display</span>
                                         </button>
                                         <button class="user-settings-tab" type="button" role="tab"
                                             id="user-settings-tab-profile-backgrounds" aria-selected="false" aria-controls="user-settings-panel-profile-backgrounds"
@@ -874,9 +875,23 @@
                                 <section class="user-settings-panel" id="user-settings-panel-appearance"
                                     role="tabpanel" aria-labelledby="user-settings-tab-appearance" data-user-settings-panel="appearance" hidden>
                                     <header class="user-settings-header">
-                                        <h3 class="user-settings-title" id="user-settings-messages-title" tabindex="-1">Messages</h3>
-                                        <p class="user-settings-copy">Compare your saved style with a new look for your messages and notes.</p>
+                                        <h3 class="user-settings-title" tabindex="-1">Display</h3>
                                     </header>
+                                    <div class="settings-layout-setting">
+                                        <div>
+                                            <h4 class="user-settings-label" id="settings-layout-label">Settings layout</h4>
+                                            <p class="user-settings-copy" id="settings-layout-description">Applies immediately on this device.</p>
+                                        </div>
+                                        <div class="settings-layout-options" role="radiogroup" aria-labelledby="settings-layout-label"
+                                            aria-describedby="settings-layout-description" data-settings-layout-options>
+                                            <label><input type="radio" name="settings-layout" value="floating" checked> Floating</label>
+                                            <label><input type="radio" name="settings-layout" value="fullscreen"> Full screen</label>
+                                        </div>
+                                    </div>
+                                    <div class="settings-layout-section-heading">
+                                        <h4 class="user-settings-label" id="user-settings-messages-title">Messages</h4>
+                                        <p class="user-settings-copy">Compare your saved style with a new look for your messages and notes.</p>
+                                    </div>
                                     <div class="user-surface-comparison" data-surface-comparison>
                                         <div class="user-surface-comparison-labels" aria-hidden="true">
                                             <span>Saved</span>
@@ -1856,7 +1871,7 @@
         <script src="/vendor/prism.js?v=1.30.0" data-manual></script>
         <script src="/js/chat-attachments.js?v=10"></script>
         <script src="/js/mentions.js?v=2"></script>
-        <script src="/js/roles.js?v=5"></script>
+        <script src="/js/roles.js?v=6"></script>
         <script src="/js/group-cards.js?v=3"></script>
         <script src="/js/group-memberships.js?v=2"></script>
         <script src="/js/colour-picker.js?v=2"></script>
@@ -1870,6 +1885,7 @@
         <script src="/js/profile-crop.js?v=3"></script>
         <script src="/js/account-security.js?v=1"></script>
         <script src="/js/user-settings.js?v=11"></script>
+        <script src="/js/settings-layout.js?v=1"></script>
         <script src="/js/chat-avatar.js?v=4"></script>
         <script src="/js/member-profile-position.js?v=1"></script>
         <script src="/js/api.js?v=21" defer></script>
@@ -1881,7 +1897,7 @@
         <script src="/js/server-overview.js?v=10" defer></script>
         <script src="/js/server-moderation.js?v=7" defer></script>
         <script src="/js/server-notices.js?v=1" defer></script>
-        <script src="/js/server-rail.js?v=15" defer></script>
+        <script src="/js/server-rail.js?v=16" defer></script>
         <script src="../js/main.js?v=13" defer></script>
         <script>
     const setHomeCount = (name, count) => {
@@ -3363,9 +3379,9 @@
                 stopGroupMemberStatusMarquee(row);
             });
             list.addEventListener("focusin", (event) => {
-                if (event.target instanceof HTMLButtonElement && event.target.matches(".groups-member")) {
+                if (event.target instanceof HTMLButtonElement && event.target.matches(".groups-member-open")) {
                     clearTimeout(refreshTimer);
-                    void refreshGroupMemberMedia(event.target.dataset.profileId);
+                    void refreshGroupMemberMedia(event.target.closest(".groups-member").dataset.profileId);
                 }
             });
             list.addEventListener("click", (event) => {
@@ -3435,12 +3451,13 @@
             if (selectedGroupMemberId === null) return;
             const row = findGroupMemberRow(selectedGroupMemberId);
             selectedGroupMemberId = null;
-            row?.setAttribute("aria-expanded", "false");
+            const opener = row?.querySelector(".groups-member-open");
+            opener?.setAttribute("aria-expanded", "false");
             groupMemberProfile.hidden = true;
             window.omexiMemberProfilePosition.detach(groupMemberProfile);
             paintProfileCardMedia(groupMemberProfile, null);
             window.omexiProfileSurfaces.paint(groupMemberProfile, null);
-            if (restoreFocus) row?.focus({ preventScroll: true });
+            if (restoreFocus) opener?.focus({ preventScroll: true });
         };
 
         const openGroupMemberProfile = (id) => {
@@ -3449,7 +3466,7 @@
             closeGroupMemberProfile();
             selectedGroupMemberId = id;
             const row = findGroupMemberRow(id);
-            row?.setAttribute("aria-expanded", "true");
+            row?.querySelector(".groups-member-open")?.setAttribute("aria-expanded", "true");
             renderGroupMemberProfile(member);
             groupMemberProfile.hidden = false;
             window.omexiMemberProfilePosition.attach(groupMemberProfile, row, chatThread);
@@ -3463,15 +3480,16 @@
             const statusText = groupMemberStatus(member);
             const id = String(member.id ?? "");
             return `
-                <button type="button" class="groups-member${member.is_online ? "" : " is-offline"}"
-                    aria-controls="group-member-profile" aria-expanded="${id === selectedGroupMemberId}"
-                    data-profile-id="${escapeHtml(id)}">
-                    <span class="dm-user-avatar-mini groups-member-avatar" aria-hidden="true"></span>
-                    <span class="groups-member-body">
-                        <span class="groups-member-name">${escapeHtml(displayName)}#${escapeHtml(discriminator)}</span>
-                        <span class="groups-member-status"><span class="groups-member-status-track"><span class="groups-member-status-segment">${escapeHtml(statusText)}</span></span></span>
-                    </span>
-                </button>`;
+                <div class="groups-member${member.is_online ? "" : " is-offline"}" data-profile-id="${escapeHtml(id)}">
+                    <button type="button" class="groups-member-open"
+                        aria-controls="group-member-profile" aria-expanded="${id === selectedGroupMemberId}">
+                        <span class="dm-user-avatar-mini groups-member-avatar" aria-hidden="true"></span>
+                        <span class="groups-member-body">
+                            <span class="groups-member-name">${escapeHtml(displayName)}#${escapeHtml(discriminator)}</span>
+                            <span class="groups-member-status"><span class="groups-member-status-track"><span class="groups-member-status-segment">${escapeHtml(statusText)}</span></span></span>
+                        </span>
+                    </button>
+                </div>`;
         };
 
         const observeGroupMemberMedia = (members) => {
@@ -9922,7 +9940,7 @@
                 ? "[data-server-channel-toggle]" : "[data-server-member-toggle]");
             if (toggle.getAttribute("aria-expanded") === "false") toggle.click();
             const destination = workspace.querySelector(action === "channels"
-                ? '[data-server-channel][aria-current="page"]' : "[data-server-member-list] .server-member");
+                ? '[data-server-channel][aria-current="page"]' : "[data-server-member-list] .groups-member-open");
             (destination || toggle).focus({ preventScroll: true });
         });
 
@@ -11103,11 +11121,14 @@
             groupMemberProfileExpand?.addEventListener("click", () => {
                 const member = findGroupMember(selectedGroupMemberId);
                 if (!member) return;
-                openProfileModal({ ...member, statusText: groupMemberStatus(member) }, findGroupMemberRow(selectedGroupMemberId));
+                const opener = findGroupMemberRow(selectedGroupMemberId)?.querySelector(".groups-member-open");
+                openProfileModal({ ...member, statusText: groupMemberStatus(member) }, opener);
             });
             window.addEventListener("omexi:open-member-profile", (event) => {
                 const trigger = event.detail?.trigger;
-                if (trigger instanceof Element) openProfileModal(readPerson(trigger), trigger);
+                if (trigger instanceof Element) {
+                    openProfileModal(readPerson(trigger), trigger.querySelector(".groups-member-open") || trigger);
+                }
             });
             profileModalMessage?.addEventListener("click", () => messagePerson(activeProfileIdentity));
             document.addEventListener("click", (event) => {
@@ -11205,7 +11226,8 @@
                     event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                 const focused = document.activeElement;
                 if (focused && focused !== document.body && focused !== document.documentElement &&
-                    (focusFromKeyboard || focused.matches("input, select, textarea") || focused.isContentEditable)) return;
+                    (focusFromKeyboard || focused.matches("input, select, textarea, .groups-member-open, .groups-member-role") ||
+                        focused.isContentEditable)) return;
                 if (!currentFocus || !dmInputField?.getClientRects().length || dmInputField.disabled ||
                     document.querySelector('.is-open [aria-modal="true"], dialog[open], [popover]:popover-open, .dm-message-action-panel.is-open, .chat-code-editor:not([hidden]), .chat-format-options:not([hidden]), .chat-attachment-options:not([hidden])')) return;
                 event.preventDefault();

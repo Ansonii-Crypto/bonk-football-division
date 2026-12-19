@@ -21,6 +21,16 @@
         ["warn_members", "Warn members", "Send private warnings that members can acknowledge."],
         ["view_mod_log", "View moderation log", "See who took action, when and why, including private warnings."]
     ]];
+    function permissionSections(server) {
+        return [[server ? "Server management" : "Group access", [
+            ...(server ? [
+                ["delete_channels", "Delete channels", "Permanently remove a channel, its messages and its invites."],
+                ["create_channels", "Create channels", "Add new text channels to the server."]
+            ] : []),
+            ["invite", "Invite people", server ? "Share invites to server channels." : "Share the group invite code."]
+        ]], ...(server ? [moderation] : []), ...chat];
+    }
+
     const chatKeys = new Set(chat.flatMap(([, rows]) => rows.map(([key]) => key)));
     const states = [
         [-1, "Deny", "M6 6l12 12M18 6 6 18"],
@@ -192,13 +202,7 @@
     function mount(container, { scope, id, name }) {
         const api = window.omexiApi;
         const server = scope === "servers";
-        const sections = [[server ? "Server management" : "Group access", [
-            ...server ? [
-                ["delete_channels", "Delete channels", "Permanently remove a channel, its messages and its invites."],
-                ["create_channels", "Create channels", "Add new text channels to the server."]
-            ] : [],
-            ["invite", "Invite people", server ? "Share invites to server channels." : "Share the group invite code."]
-        ]], ...(server ? [moderation] : []), ...chat];
+        const sections = permissionSections(server);
         const prefix = "roles-" + ++editorId;
         const editor = document.createElement("div");
         editor.className = "roles-editor";
@@ -830,21 +834,119 @@
         return { dirty, busy: () => busy, destroy };
     }
 
+    let memberRolePanel;
+
+    function renderMemberPermissions(panel, role) {
+        panel.dialog.querySelector("h2").textContent = role.name + " permissions";
+        const content = panel.dialog.querySelector(".member-role-permissions-scroll");
+        const scrollTop = content.scrollTop;
+        const sections = document.createDocumentFragment();
+        for (const [category, rows] of permissionSections(panel.server)) {
+            const section = document.createElement("section");
+            const heading = document.createElement("h3");
+            heading.textContent = category;
+            const list = document.createElement("ul");
+            for (const [key, label] of rows) {
+                const decision = role.permissions?.[key];
+                if (decision !== 1 && decision !== -1) continue;
+                const item = document.createElement("li");
+                const name = document.createElement("span");
+                name.textContent = label;
+                const effect = document.createElement("strong");
+                effect.dataset.rolePermissionEffect = decision === 1 ? "grant" : "deny";
+                effect.textContent = decision === 1 ? "Granted" : "Denied";
+                item.append(name, effect);
+                list.append(item);
+            }
+            if (!list.childElementCount) continue;
+            section.append(heading, list);
+            sections.append(section);
+        }
+        if (!sections.childElementCount) {
+            const empty = document.createElement("p");
+            empty.textContent = "This role has no explicit permissions.";
+            sections.append(empty);
+        }
+        content.replaceChildren(sections);
+        content.scrollTop = scrollTop;
+    }
+
+    function openMemberPermissions(row, role) {
+        if (memberRolePanel?.dialog.open) return;
+        const dialog = document.createElement("dialog");
+        dialog.className = "server-dialog member-role-permissions";
+        dialog.setAttribute("aria-labelledby", "member-role-permissions-title");
+        dialog.innerHTML = `<header class="server-dialog-header">
+            <h2 id="member-role-permissions-title"></h2>
+            <button type="button" class="group-editor-icon-button" aria-label="Close role permissions" autofocus>${closeIcon}</button>
+        </header>
+        <div class="member-role-permissions-scroll" tabindex="0" aria-label="Permissions by category"></div>`;
+        const panel = {
+            dialog, row,
+            roster: row.closest("[data-groups-side], [data-server-member-pane]"),
+            memberId: row.dataset.profileId,
+            server: row.classList.contains("server-member")
+        };
+        memberRolePanel = panel;
+        renderMemberPermissions(panel, role);
+        dialog.querySelector("button").addEventListener("click", () => dialog.close());
+        dialog.addEventListener("click", event => {
+            if (event.target === dialog) dialog.close();
+        });
+        dialog.addEventListener("close", () => {
+            if (memberRolePanel === panel) memberRolePanel = undefined;
+            dialog.remove();
+            const row = panel.row.isConnected ? panel.row : panel.roster?.querySelector(
+                `.groups-member[data-profile-id="${CSS.escape(panel.memberId)}"]`
+            );
+            const opener = row?.querySelector(".groups-member-role") || row?.querySelector(".groups-member-open");
+            if (opener?.getClientRects().length && !opener.closest("[inert]")) {
+                opener.focus({ preventScroll: true });
+            } else {
+                panel.roster?.closest("#server-workspace, .dm-panel")
+                    ?.querySelector('[data-server-member-toggle], [data-dm-pane-toggle="details"]')
+                    ?.focus({ preventScroll: true });
+            }
+        }, { once: true });
+        document.body.append(dialog);
+        dialog.showModal();
+    }
+
+    const badgeRoles = new WeakMap();
     function paintMember(row, role) {
-        const body = row?.querySelector(".groups-member-body");
-        if (!body) return;
-        let badge = body.querySelector(".groups-member-role");
+        if (!row?.querySelector(".groups-member-body")) return;
+        let badge = row.querySelector(":scope > .groups-member-role");
+        const panel = memberRolePanel;
+        const viewingRole = panel?.dialog.open && panel.memberId === row.dataset.profileId &&
+            panel.roster === row.closest("[data-groups-side], [data-server-member-pane]");
         if (!role) {
             badge?.remove();
+            if (viewingRole) {
+                panel.row = row;
+                panel.dialog.close();
+            }
             return;
         }
         if (!badge) {
-            badge = document.createElement("span");
+            badge = document.createElement("button");
+            badge.type = "button";
             badge.className = "groups-member-role";
-            body.append(badge);
+            badge.setAttribute("aria-haspopup", "dialog");
+            badge.addEventListener("click", event => {
+                event.stopPropagation();
+                openMemberPermissions(row, badgeRoles.get(badge));
+            });
+            row.append(badge);
         }
-        badge.title = badge.textContent = role.name;
+        badgeRoles.set(badge, role);
+        badge.textContent = role.name;
+        badge.title = role.name + " permissions";
+        badge.setAttribute("aria-label", "View " + role.name + " permissions");
         decorate(badge, role.appearance);
+        if (viewingRole) {
+            panel.row = row;
+            renderMemberPermissions(panel, role);
+        }
     }
 
     window.omexiRoles = Object.freeze({ mount, decorate, paintMember });
