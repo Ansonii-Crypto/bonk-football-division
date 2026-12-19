@@ -27,14 +27,67 @@
     ];
     const pinPattern = /^[A-Za-z0-9]{6}$/;
 
+    const pinLength = 6;
+
     function pinField(name, label, help = "") {
-        return `<label>
-            <span class="user-settings-label">${label}</span>
-            <input class="user-settings-input" type="password" name="${name}" autocomplete="off"
-                autocapitalize="none" spellcheck="false" minlength="6" maxlength="6"
-                pattern="[A-Za-z0-9]{6}" required${help ? ' aria-describedby="security-pin-help"' : ""}>
-            ${help ? '<span class="user-settings-copy" id="security-pin-help">' + help + '</span>' : ""}
-        </label>`;
+        const helpId = "security-" + name + "-help";
+        return `<fieldset class="account-security-pin" data-pin-field="${name}"${help ? ` aria-describedby="${helpId}"` : ""}>
+            <legend class="user-settings-label">${label}</legend>
+            <div class="account-security-pin-boxes">
+                ${Array.from({ length: pinLength }, (_, index) => `
+                    <input class="user-settings-input" type="password" data-pin-character maxlength="1"
+                        aria-label="${label}, character ${index + 1} of ${pinLength}"
+                        autocomplete="off" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9]" required>
+                `).join("")}
+            </div>
+            ${help ? `<span class="user-settings-copy" id="${helpId}">${help}</span>` : ""}
+        </fieldset>`;
+    }
+
+    function bindPin(field) {
+        if (!field) return null;
+        const boxes = [...field.querySelectorAll("[data-pin-character]")];
+
+        for (const [index, box] of boxes.entries()) {
+            box.addEventListener("focus", () => box.select());
+            box.addEventListener("input", () => {
+                if (box.value && !/^[A-Za-z0-9]$/.test(box.value)) box.value = "";
+                if (box.value) boxes[index + 1]?.focus();
+            });
+            box.addEventListener("keydown", event => {
+                if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                if (event.key === "Backspace" && !box.value && index > 0) {
+                    event.preventDefault();
+                    boxes[index - 1].value = "";
+                    boxes[index - 1].dispatchEvent(new Event("input", { bubbles: true }));
+                    boxes[index - 1].focus();
+                } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    const next = boxes[index + (event.key === "ArrowLeft" ? -1 : 1)];
+                    if (!next) return;
+                    event.preventDefault();
+                    next.focus();
+                }
+            });
+            box.addEventListener("paste", event => {
+                if (!event.clipboardData) return;
+                event.preventDefault();
+                const characters = event.clipboardData.getData("text/plain").trim().slice(0, pinLength);
+                if (!/^[A-Za-z0-9]+$/.test(characters)) return;
+                // Pasting a full PIN replaces the entire row from any box.
+                const start = characters.length === pinLength ? 0 : index;
+                const inserted = characters.slice(0, pinLength - start);
+                [...inserted].forEach((character, offset) => { boxes[start + offset].value = character; });
+                field.dispatchEvent(new Event("input", { bubbles: true }));
+                boxes[Math.min(start + inserted.length, pinLength - 1)].focus();
+            });
+        }
+
+        return {
+            field,
+            get value() { return boxes.map(box => box.value).join(""); },
+            clear() { boxes.forEach(box => { box.value = ""; }); },
+            get errorTarget() { return boxes.find(box => !box.value) || boxes[0]; }
+        };
     }
 
     function mount(host, api) {
@@ -121,7 +174,7 @@
                         </label>
                     </div>` : ""}
                     ${managePin ? `<div class="account-security-pair">
-                        ${pinField("pin", "New PIN", "Use exactly six letters or numbers. Uppercase and lowercase count as different characters.")}
+                        ${pinField("pin", "New PIN", "Enter or paste six letters or numbers. Uppercase and lowercase count as different characters.")}
                         ${pinField("repeatPin", "Confirm PIN")}
                     </div>` : ""}
                     <p class="user-settings-copy" role="alert"></p>
@@ -133,7 +186,9 @@
                     </div>
                 </form>`;
             const form = editor.querySelector("form");
-            const { current, next, repeat, method, pin, repeatPin } = form.elements;
+            const { current, next, repeat, method } = form.elements;
+            const pin = bindPin(form.querySelector('[data-pin-field="pin"]'));
+            const repeatPin = bindPin(form.querySelector('[data-pin-field="repeatPin"]'));
             const error = form.querySelector("[role=alert]");
             const submit = form.querySelector("[data-security-confirm]");
             const cancel = form.querySelector("[data-security-cancel]");
@@ -148,13 +203,13 @@
                     method.disabled = busy || !available;
                     if (!available && method.value === "pin") {
                         method.value = "password";
-                        pin.value = "";
+                        pin.clear();
                     }
                     const usePin = method.value === "pin";
                     current.closest("label").hidden = usePin;
                     current.disabled = busy || usePin;
-                    pin.closest("label").hidden = !usePin;
-                    pin.disabled = busy || !usePin;
+                    pin.field.hidden = !usePin;
+                    pin.field.disabled = busy || !usePin;
                 }
                 if (remove) {
                     remove.hidden = pinConfigured !== true;
@@ -189,7 +244,7 @@
             form.addEventListener("input", clearError);
             method?.addEventListener("change", () => {
                 current.value = "";
-                pin.value = "";
+                pin.clear();
                 clearError();
                 updatePinFields();
             });
@@ -205,10 +260,10 @@
                 const usePin = method?.value === "pin";
                 if (!usePin && !current.value) return invalid(current, "Enter your current password.");
                 if ((usePin || (managePin && !removing)) && !pinPattern.test(pin.value)) {
-                    return invalid(pin, "Enter a PIN of exactly six letters or numbers.");
+                    return invalid(pin.errorTarget, "Enter a PIN of exactly six letters or numbers.");
                 }
                 if (managePin && !removing && pin.value !== repeatPin.value) {
-                    return invalid(repeatPin, "The PINs don’t match.");
+                    return invalid(repeatPin.errorTarget, "The PINs don’t match.");
                 }
                 if (password && next.value.length < 8) return invalid(next, "Use at least 8 characters for your new password.");
                 if (password && next.value !== repeat.value) return invalid(repeat, "The new passwords don’t match.");
@@ -235,8 +290,9 @@
                 } catch (reason) {
                     if (active?.form !== form) return;
                     lock(false);
-                    const credential = usePin ? pin : current;
-                    credential.value = "";
+                    if (usePin) pin.clear();
+                    else current.value = "";
+                    const credential = usePin ? pin.errorTarget : current;
                     const badCredential = reason.message === "Invalid credentials" || (usePin && reason.message === "Invalid PIN");
                     const message = badCredential
                         ? (usePin ? "The PIN is incorrect." : "The current password is incorrect.")

@@ -34,6 +34,34 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
 }
+.account-security-pin {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.account-security-pin legend {
+    margin-bottom: 6px;
+    padding: 0;
+}
+
+.account-security-pin-boxes {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: clamp(4px, 1.3cqw, 8px);
+    width: min(100%, 18rem);
+}
+
+[data-account-security] .account-security-pin-boxes .user-settings-input {
+    height: 40px;
+    padding: 0;
+    font-size: 1rem;
+    text-align: center;
+}
+
 .account-security-actions {
     display: flex;
     flex-wrap: wrap;
