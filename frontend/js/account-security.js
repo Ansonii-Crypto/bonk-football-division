@@ -31,14 +31,28 @@
 
     function pinField(name, label, help = "") {
         const helpId = "security-" + name + "-help";
+        const boxesId = "security-" + name + "-boxes";
+        const visibilityLabel = name === "repeatPin" ? "PIN confirmation" : "PIN";
         return `<fieldset class="account-security-pin" data-pin-field="${name}"${help ? ` aria-describedby="${helpId}"` : ""}>
             <legend class="user-settings-label">${label}</legend>
-            <div class="account-security-pin-boxes">
-                ${Array.from({ length: pinLength }, (_, index) => `
-                    <input class="user-settings-input" type="password" data-pin-character maxlength="1"
-                        aria-label="${label}, character ${index + 1} of ${pinLength}"
-                        autocomplete="off" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9]" required>
-                `).join("")}
+            <div class="account-security-pin-entry">
+                <div class="account-security-pin-boxes" id="${boxesId}">
+                    ${Array.from({ length: pinLength }, (_, index) => `
+                        <input class="user-settings-input" type="password" data-pin-character maxlength="1"
+                            aria-label="${label}, character ${index + 1} of ${pinLength}"
+                            autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" pattern="[A-Za-z0-9]" required>
+                    `).join("")}
+                </div>
+                <button type="button" class="account-security-pin-visibility" data-pin-visibility="${visibilityLabel}"
+                    aria-label="Show ${visibilityLabel}" title="Show ${visibilityLabel}" aria-controls="${boxesId}">
+                    <svg data-pin-eye viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/>
+                        <circle cx="12" cy="12" r="2.5"/>
+                    </svg>
+                    <svg data-pin-eye-off viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 3l18 18M10.6 6.1C17.5 5.1 22 12 22 12a15 15 0 0 1-3.3 3.7M6.5 7.6A15.8 15.8 0 0 0 2 12s3.5 6 10 6a10.8 10.8 0 0 0 4.3-.9M10.2 10.2a2.5 2.5 0 0 0 3.6 3.6"/>
+                    </svg>
+                </button>
             </div>
             ${help ? `<span class="user-settings-copy" id="${helpId}">${help}</span>` : ""}
         </fieldset>`;
@@ -47,6 +61,17 @@
     function bindPin(field) {
         if (!field) return null;
         const boxes = [...field.querySelectorAll("[data-pin-character]")];
+        const visibilityButton = field.querySelector("[data-pin-visibility]");
+
+        function setVisible(visible) {
+            for (const box of boxes) box.type = visible ? "text" : "password";
+            const action = (visible ? "Hide " : "Show ") + visibilityButton.dataset.pinVisibility;
+            visibilityButton.toggleAttribute("data-pin-visible", visible);
+            visibilityButton.setAttribute("aria-label", action);
+            visibilityButton.title = action;
+        }
+
+        visibilityButton.addEventListener("click", () => setVisible(boxes[0].type === "password"));
 
         for (const [index, box] of boxes.entries()) {
             box.addEventListener("focus", () => box.select());
@@ -85,7 +110,10 @@
         return {
             field,
             get value() { return boxes.map(box => box.value).join(""); },
-            clear() { boxes.forEach(box => { box.value = ""; }); },
+            clear() {
+                boxes.forEach(box => { box.value = ""; });
+                setVisible(false);
+            },
             get errorTarget() { return boxes.find(box => !box.value) || boxes[0]; }
         };
     }
