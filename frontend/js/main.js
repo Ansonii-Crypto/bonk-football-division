@@ -415,19 +415,47 @@ const rememberHandle = (handle) => {
     } catch {}
 };
 
+const normalizeRememberedHandle = (handle) => {
+    if (typeof handle?.username !== "string" || !usernamePattern.test(handle.username)) {
+        return null;
+    }
+    const discriminator = typeof handle.discriminator === "string" &&
+        discriminatorPattern.test(handle.discriminator) ? handle.discriminator : "";
+    return { username: handle.username, discriminator };
+};
+
 const getRememberedHandle = () => {
     try {
+        let current = null;
         const saved = localStorage.getItem(rememberedHandleKey);
-        const handle = saved ? JSON.parse(saved) : {
+        if (saved) {
+            try {
+                current = normalizeRememberedHandle(JSON.parse(saved));
+            } catch {
+                // Older keys may still contain a usable handle.
+            }
+        }
+        if (current?.discriminator) return current;
+
+        const legacy = normalizeRememberedHandle({
             username: localStorage.getItem(rememberedUsernameKey),
             discriminator: localStorage.getItem(rememberedDiscriminatorKey)
-        };
-        if (typeof handle?.username === "string" && usernamePattern.test(handle.username) &&
-            typeof handle.discriminator === "string" && discriminatorPattern.test(handle.discriminator)) {
-            return handle;
-        }
-    } catch {}
-    return null;
+        });
+        if (!current || (legacy?.username === current.username && legacy.discriminator)) return legacy;
+        return current;
+    } catch {
+        return null;
+    }
+};
+
+window.omexiUpdateRememberedHandle = (previous, updated) => {
+    const saved = getRememberedHandle();
+    const next = normalizeRememberedHandle(updated);
+    if (saved?.discriminator && next?.discriminator &&
+        saved.username.toLowerCase() === previous.username.toLowerCase() &&
+        saved.discriminator === previous.discriminator) {
+        rememberHandle(next);
+    }
 };
 
 if (tabs.length) {

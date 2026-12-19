@@ -1882,7 +1882,7 @@
         <script src="/js/server-moderation.js?v=7" defer></script>
         <script src="/js/server-notices.js?v=1" defer></script>
         <script src="/js/server-rail.js?v=15" defer></script>
-        <script src="../js/main.js?v=12" defer></script>
+        <script src="../js/main.js?v=13" defer></script>
         <script>
     const setHomeCount = (name, count) => {
         const value = document.querySelector(`[data-home-stat="${name}"]`);
@@ -5094,10 +5094,15 @@
             }
             if (handleChanged && api) {
                 try {
+                    const previousHandle = { username: myUsername, discriminator: myDiscriminator };
                     const result = await api.updateHandle({ username: nextUsername, discriminator: nextDiscriminator });
                     myUsername = result?.user?.username || nextUsername;
                     if (!nameChanged) displayName = result?.user?.display_name || nextName;
                     myDiscriminator = result?.user?.discriminator || nextDiscriminator;
+                    window.omexiUpdateRememberedHandle?.(previousHandle, {
+                        username: myUsername,
+                        discriminator: myDiscriminator
+                    });
                     canPublishGroupLayoutTemplates = result?.user?.can_publish_group_layout_templates === true;
                     syncExampleUserAccess();
                 } catch (error) {

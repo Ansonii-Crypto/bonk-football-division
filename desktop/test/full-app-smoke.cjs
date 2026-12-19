@@ -187,6 +187,7 @@ async function run() {
     form.querySelector('[name="handle"]').value = ${JSON.stringify(account.username)};
     form.querySelector('[name="discriminator"]').value = ${JSON.stringify(account.discriminator)};
     form.querySelector('[name="password"]').value = ${JSON.stringify(account.password)};
+    form.querySelector('[name="remember"]').checked = true;
     form.requestSubmit();
   })()`);
   await until(async () => chat.getURL() === `${url}/home.html` && await chat.executeJavaScript(`Boolean(document.querySelector('.page.home') && [...document.querySelectorAll('[data-user-name]')].some((label) => label.textContent === ${JSON.stringify(account.username)}))`), 'authenticated home after UI sign-in');
@@ -1393,6 +1394,25 @@ async function run() {
   await click(peerButton + ' + [data-dm-close]');
   await until(() => evaluate(`!document.querySelector('${peerButton}') && document.querySelector('[data-dm-focus="friends"]').classList.contains('is-active')`), 'closing the active DM returns to Friends');
   console.log('PASS: DM navigation reuses avatars, hover and active GIF playback, new revisions, close and return to Friends');
+
+  await click('[data-user-settings-open]');
+  await evaluate(`(() => {
+    const field = document.querySelector('[data-user-settings-discriminator-input]');
+    field.value = '0042';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await click('[data-user-settings-save]');
+  await until(() => evaluate(`JSON.parse(localStorage.getItem('omexi_remembered_handle'))?.discriminator === '0042'`),
+    'saved handle follows the new discriminator');
+  signedIn = false;
+  await click('a.ghost[href="/login.html"]');
+  await until(async () => chat.getURL() === `${url}/login.html` && await evaluate(
+    `document.getElementById('signin')?.elements.discriminator.value === '0042'`), 'remembered discriminator after sign-out');
+  assert.deepEqual(await evaluate(`(() => {
+    const fields = document.getElementById('signin').elements;
+    return [fields.handle.value, fields.discriminator.value, fields.remember.checked, fields.password.value];
+  })()`), [account.username, '0042', true, ''], 'remembered details restore all four digits and leave password empty');
+  console.log('PASS: remembered sign-in details follow discriminator changes after sign-out');
 
   assert.deepEqual(rendererErrors, [], 'Unexpected renderer JavaScript or resource errors');
   console.log(`PASS: no unexpected renderer errors (${expectedNetworkErrors.length} expected signed-out network errors)`);
