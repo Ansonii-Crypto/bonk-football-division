@@ -38,7 +38,7 @@
             <div class="account-security-pin-entry">
                 <div class="account-security-pin-boxes" id="${boxesId}">
                     ${Array.from({ length: pinLength }, (_, index) => `
-                        <input class="user-settings-input" type="password" data-pin-character maxlength="1"
+                        <input class="user-settings-input" type="password" data-pin-character maxlength="${pinLength}"
                             aria-label="${label}, character ${index + 1} of ${pinLength}"
                             autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" pattern="[A-Za-z0-9]" required>
                     `).join("")}
@@ -73,9 +73,29 @@
 
         visibilityButton.addEventListener("click", () => setVisible(boxes[0].type === "password"));
 
+        function fillBoxes(text, index) {
+            const characters = text.replace(/\s/g, "").slice(0, pinLength);
+            if (!/^[A-Za-z0-9]+$/.test(characters)) return false;
+            // Full PINs replace the row. Shorter text starts in the selected box.
+            const start = characters.length === pinLength ? 0 : index;
+            const inserted = characters.slice(0, pinLength - start);
+            [...inserted].forEach((character, offset) => { boxes[start + offset].value = character; });
+            field.dispatchEvent(new Event("input", { bubbles: true }));
+            boxes[Math.min(start + inserted.length, pinLength - 1)].focus();
+            return true;
+        }
+
         for (const [index, box] of boxes.entries()) {
             box.addEventListener("focus", () => box.select());
-            box.addEventListener("input", () => {
+            box.addEventListener("beforeinput", event => {
+                const text = event.dataTransfer?.getData("text/plain") || event.data;
+                if (!event.cancelable || event.isComposing || !text || text.length < 2) return;
+                event.preventDefault();
+                fillBoxes(text, index);
+            });
+            box.addEventListener("input", event => {
+                // Some keyboards and autofill apply text without a cancellable beforeinput.
+                if (box.value.length > 1 && fillBoxes(event.data || box.value, index)) return;
                 if (box.value && !/^[A-Za-z0-9]$/.test(box.value)) box.value = "";
                 if (box.value) boxes[index + 1]?.focus();
             });
@@ -94,16 +114,10 @@
                 }
             });
             box.addEventListener("paste", event => {
-                if (!event.clipboardData) return;
+                const text = event.clipboardData?.getData("text/plain");
+                if (!text) return;
                 event.preventDefault();
-                const characters = event.clipboardData.getData("text/plain").trim().slice(0, pinLength);
-                if (!/^[A-Za-z0-9]+$/.test(characters)) return;
-                // Pasting a full PIN replaces the entire row from any box.
-                const start = characters.length === pinLength ? 0 : index;
-                const inserted = characters.slice(0, pinLength - start);
-                [...inserted].forEach((character, offset) => { boxes[start + offset].value = character; });
-                field.dispatchEvent(new Event("input", { bubbles: true }));
-                boxes[Math.min(start + inserted.length, pinLength - 1)].focus();
+                fillBoxes(text, index);
             });
         }
 
