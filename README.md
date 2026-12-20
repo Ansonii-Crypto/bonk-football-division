@@ -34,7 +34,7 @@ From the project root:
 npm run dist
 ```
 
-The installer is written to `dist/Omexi-Setup-0.1.0.exe`. `npm run pack` builds an unpacked application in `dist/win-unpacked/`. Builds are unsigned until a Windows signing certificate is configured. The build extracts its intermediate NSIS uninstaller as data using electron-builder's own reader, so it does not need to execute generated unsigned installer helpers. The builder version is pinned for this internal API. Automatic updates, voice/video calls, and native message notifications are future work.
+The installer is written to `dist/Omexi-Setup-<version>.exe`, using the version in `package.json`. `npm run pack` builds an unpacked application in `dist/win-unpacked/`. Builds are unsigned until a Windows signing certificate is configured. The build extracts its intermediate NSIS uninstaller as data using electron-builder's own reader, so it does not need to execute generated unsigned installer helpers. The builder version is pinned for this internal API. Automatic updates, voice/video calls, and native message notifications are future work.
 
 ## Desktop validation
 

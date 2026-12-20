@@ -450,7 +450,7 @@ function mountServerRoutes(app, { notifyServerRemoval, notifyServerChange, peerP
         `, [req.params.id, req.user.id]);
         if (!server?.icon) return res.status(404).end();
         const type = server.icon.toString("ascii", 0, 3) === "GIF" ? "gif" : "png";
-        return res.type(type).set("Cache-Control", "private, no-cache").send(server.icon);
+        return res.type(type).send(server.icon);
     });
 
     app.get("/api/servers/:id/channels", requireAuth, async (req, res) => {

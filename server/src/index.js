@@ -13,7 +13,7 @@ const { dataDirectory, run, get, all, init, withWriteTransaction, createGroupFor
 const { sendOtp, sendUsername, isSmtpConfigured } = require("./mailer");
 const { loginLimiter, registerLimiter, resetLimiter } = require("./rateLimit");
 const { requireAuth, requirePageAuth, requireRecentAuth } = require("./auth");
-const { initPasswordSecurity, mountPasswordSecurity, limitPasswordConfirmation } = require("./passwordSecurity");
+const { initPasswordSecurity, mountPasswordSecurity, limitPasswordConfirmation, issueResetCode, resetPassword } = require("./passwordSecurity");
 const { initServers, mountServerRoutes } = require("./servers");
 const { mountModerationRoutes } = require("./moderation");
 const { initRoles, mountRoleRoutes, permissionsFor, permissionsForChannel,
@@ -69,6 +69,10 @@ if (!Number.isSafeInteger(TRUST_PROXY_HOPS) || TRUST_PROXY_HOPS < 0) {
 }
 app.set("trust proxy", TRUST_PROXY_HOPS);
 
+app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    next();
+});
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
 app.use(express.urlencoded({ extended: true, limit: JSON_BODY_LIMIT }));
 
@@ -109,17 +113,41 @@ mountServerRoutes(app, {
 });
 mountModerationRoutes(app, { notifyServerRemoval, notifyModerationChange });
 
+// The session store and user database are separate. Track revocations while
+// the async WebSocket handshake is reading either of them.
+let sessionRevision = 0;
+function closeSessionSockets(sessionId) {
+    sessionRevision++;
+    for (const client of wss.clients) {
+        if (client.sessionId === sessionId) client.close(1008, "Session expired");
+    }
+}
+
+function closePasswordSessions(userId, version, retainedSessionId = null) {
+    sessionRevision++;
+    for (const client of wss.clients) {
+        if (client.userId !== userId || client.sessionVersion > version) continue;
+        if (retainedSessionId && client.sessionId === retainedSessionId && client.sessionVersion === version) {
+            client.sessionVersion = version + 1;
+        } else {
+            client.close(1008, "Session expired");
+        }
+    }
+}
+
 const regenerateSession = (req) =>
     new Promise((resolve, reject) => {
         if (!req.session) {
             resolve();
             return;
         }
+        const oldSession = req.session.userId && req.sessionID;
         req.session.regenerate((error) => {
             if (error) {
                 reject(error);
                 return;
             }
+            if (oldSession) closeSessionSockets(oldSession);
             resolve();
         });
     });
@@ -726,7 +754,9 @@ app.post("/api/login", loginLimiter, async (req, res) => {
 });
 
 app.post("/api/logout", async (req, res) => {
+    const sessionId = req.sessionID;
     await destroySession(req);
+    closeSessionSockets(sessionId);
     res.clearCookie(SESSION_NAME);
     res.json({ ok: true });
 });
@@ -2166,12 +2196,11 @@ app.get("/api/users/:id/profile-images/:kind", requireAuth, async (req, res) => 
         [userId, kind, revision]
     );
     if (!image) return res.sendStatus(404);
-    return sendCachedProfileImage(res, revision, image, { cache: Boolean(access) });
+    return sendProfileImage(res, revision, image);
 });
 
-function sendCachedProfileImage(res, revision, image, { cache = true } = {}) {
+function sendProfileImage(res, revision, image) {
     return res.vary("Cookie")
-        .set("Cache-Control", cache ? "private, max-age=86400, immutable" : "private, no-store")
         .set("ETag", `"${revision}"`)
         .set("X-Content-Type-Options", "nosniff")
         .type(image.content_type)
@@ -2203,7 +2232,7 @@ app.get("/api/channels/:id/avatars/:userId", requireAuth, async (req, res) => {
         [userId, revision, channelId, userId]
     );
     if (!image) return res.sendStatus(404);
-    return sendCachedProfileImage(res, revision, image);
+    return sendProfileImage(res, revision, image);
 });
 
 const readProfileUpload = express.raw({ type: profileImageTypes, limit: maxImageBytes });
@@ -2379,19 +2408,21 @@ mountPasswordSecurity(app, {
     sessionSecret: SESSION_SECRET,
     regenerateSession,
     saveSession,
-    closePasswordSessions(userId, version) {
-        for (const client of wss.clients) {
-            if (client.userId === userId && client.sessionVersion <= version) {
-                client.close(1008, "Session expired");
-            }
-        }
-    }
+    closePasswordSessions
 });
 
 app.post("/api/logout-others", requireAuth, requireRecentAuth, async (req, res) => {
-    await run("UPDATE users SET session_version = session_version + 1 WHERE id = ?", [req.user.id]);
-    const user = await get("SELECT session_version FROM users WHERE id = ?", [req.user.id]);
-    req.session.sessionVersion = user.session_version;
+    const { id, session_version: version } = req.user;
+    const { changes } = await run("UPDATE users SET session_version = session_version + 1 WHERE id = ? AND session_version = ?", [id, version]);
+    if (!changes) return res.status(409).json({ error: "Your security settings changed. Sign in again and retry." });
+    req.session.sessionVersion = version + 1;
+    try {
+        await saveSession(req);
+    } catch (error) {
+        closePasswordSessions(id, version);
+        throw error;
+    }
+    closePasswordSessions(id, version, req.sessionID);
     return res.json({ ok: true });
 });
 
@@ -2404,17 +2435,8 @@ app.post("/api/forgot-password", resetLimiter, async (req, res) => {
         const identifier = typeof raw === "string" ? raw.trim() : "";
 
         const user = await resolveUserByIdentifier(identifier);
-        if (user) {
-            const otp = String(Math.floor(100000 + Math.random() * 900000));
-            const otpHash = await argon2.hash(otp, { type: argon2.argon2id });
-            const now = Date.now();
-            const expiresAt = now + 10 * 60 * 1000;
-
-            await run(
-                "INSERT INTO password_reset_otps (user_id, otp_hash, expires_at, created_at) VALUES (?, ?, ?, ?)",
-                [user.id, otpHash, expiresAt, now]
-            );
-
+        const otp = user && await issueResetCode(user);
+        if (otp) {
             if (isSmtpConfigured()) {
                 await sendOtp({ email: user.email, otp });
             } else if (process.env.NODE_ENV === "development") {
@@ -2449,39 +2471,11 @@ app.post("/api/verify-reset", resetLimiter, async (req, res) => {
     const otp = req.body?.otp || "";
     const newPassword = req.body?.newPassword || "";
 
-    if (!validatePassword(newPassword) || !otp) {
-        return res.status(400).json({ error: "Invalid or expired code" });
-    }
-
     const user = await resolveUserByIdentifier(raw);
-
-    if (!user) {
+    if (!await resetPassword(user, otp, newPassword)) {
         return res.status(400).json({ error: "Invalid or expired code" });
     }
-
-    const now = Date.now();
-    const otpRow = await get(
-        "SELECT * FROM password_reset_otps WHERE user_id = ? AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1",
-        [user.id, now]
-    );
-
-    if (!otpRow) {
-        return res.status(400).json({ error: "Invalid or expired code" });
-    }
-
-    const ok = await argon2.verify(otpRow.otp_hash, otp);
-    if (!ok) {
-        return res.status(400).json({ error: "Invalid or expired code" });
-    }
-
-    const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
-    await run(
-        "UPDATE users SET password_hash = ?, updated_at = ?, session_version = session_version + 1 WHERE id = ?",
-        [passwordHash, now, user.id]
-    );
-
-    await run("UPDATE password_reset_otps SET used_at = ? WHERE id = ?", [now, otpRow.id]);
-
+    closePasswordSessions(user.id, user.session_version);
     return res.json({ ok: true });
 });
 
@@ -2493,19 +2487,27 @@ server.on("upgrade", (req, socket, head) => {
         socket.destroy();
         return;
     }
+    let revision = sessionRevision;
     sessionMiddleware(req, {}, async () => {
         if (!req.session?.userId) {
             socket.destroy();
             return;
         }
         try {
-            const user = await get("SELECT id, session_version FROM users WHERE id = ?", [req.session.userId]);
-            if (!user || req.session.sessionVersion !== user.session_version) {
-                socket.destroy();
-                return;
-            }
+            do {
+                if (revision !== sessionRevision) {
+                    revision = sessionRevision;
+                    await new Promise((resolve, reject) => req.session.reload(error => error ? reject(error) : resolve()));
+                }
+                const user = await get("SELECT id, session_version FROM users WHERE id = ?", [req.session.userId]);
+                if (!user || req.session.sessionVersion !== user.session_version) {
+                    socket.destroy();
+                    return;
+                }
+            } while (revision !== sessionRevision);
             wss.handleUpgrade(req, socket, head, (ws) => {
                 ws.userId = req.session.userId;
+                ws.sessionId = req.sessionID;
                 ws.sessionVersion = req.session.sessionVersion;
                 ws.subscriptions = new Set();
                 ws.pendingSubscriptions = new Map();

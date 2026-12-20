@@ -136,6 +136,70 @@ test("password-change PINs are limited to active, signed-in accounts", { timeout
         return expectStatus(expected, "change-password", { method: "POST", cookie, data });
     }
 
+    async function connect(t, cookie) {
+        const socket = new WebSocket(fixture.url.replace("http:", "ws:") + "/ws", { headers: { Cookie: cookie } });
+        t.after(() => socket.terminate());
+        await once(socket, "open", { signal: AbortSignal.timeout(5000) });
+        return socket;
+    }
+
+    await t.test("signing out other devices preserves this device until local sign-out", async t => {
+        const cookie = await register("session-devices");
+        const other = (await login("session-devices", currentPassword)).cookie;
+        const active = await connect(t, cookie);
+        const remote = await connect(t, other);
+        const remoteClosed = once(remote, "close", { signal: AbortSignal.timeout(5000) });
+        await expectStatus(200, "reauth", { method: "POST", cookie, data: { password: currentPassword } });
+        await expectStatus(200, "logout-others", { method: "POST", cookie });
+        assert.equal((await remoteClosed)[0], 1008);
+        await expectStatus(401, "me", { cookie: other });
+        await expectStatus(200, "me", { cookie });
+        assert.equal(active.readyState, WebSocket.OPEN);
+        const localClosed = once(active, "close", { signal: AbortSignal.timeout(5000) });
+        await expectStatus(200, "logout", { method: "POST", cookie });
+        assert.equal((await localClosed)[0], 1008);
+        await expectStatus(401, "me", { cookie });
+    });
+
+    await t.test("recovery retires superseded codes, commits once and closes live sessions", async t => {
+        // Issue codes against the temporary database without sending email.
+        const previous = process.env.OMEXI_DATA_DIR;
+        process.env.OMEXI_DATA_DIR = path.dirname(fixture.database);
+        const { db, get, run } = require("../src/db");
+        if (previous === undefined) delete process.env.OMEXI_DATA_DIR;
+        else process.env.OMEXI_DATA_DIR = previous;
+        t.after(() => new Promise(resolve => db.close(resolve)));
+        const { issueResetCode } = require("../src/passwordSecurity");
+        const username = "recovery-test";
+        const cookie = await register(username);
+        const user = await get("SELECT id, email, session_version FROM users WHERE email = ?", [username + "@example.test"]);
+        const outstanding = () => get("SELECT COUNT(*) AS count FROM password_reset_otps WHERE user_id = ? AND used_at IS NULL", [user.id]);
+        const verify = otp => request("verify-reset", {
+            method: "POST", data: { emailOrUsername: username, otp, newPassword: nextPassword }
+        });
+        const expired = await issueResetCode(user);
+        await run("UPDATE password_reset_otps SET expires_at = 0 WHERE user_id = ?", [user.id]);
+        assert.equal((await verify(expired)).status, 400);
+        await issueResetCode(user);
+        const code = await issueResetCode(user);
+        assert.match(code, /^\d{6}$/);
+        assert.equal((await outstanding()).count, 1);
+        const socket = await connect(t, cookie);
+        const closed = once(socket, "close", { signal: AbortSignal.timeout(5000) });
+        const results = await Promise.all([verify(code), verify(code)]);
+        assert.deepEqual(results.map(result => result.status).sort(), [200, 400]);
+        assert.equal((await closed)[0], 1008);
+        await expectStatus(401, "me", { cookie });
+        assert.equal((await outstanding()).count, 0);
+        assert.equal(await issueResetCode(user), null);
+        const fresh = (await login(username, nextPassword)).cookie;
+        await issueResetCode({ ...user, session_version: user.session_version + 1 });
+        assert.equal((await outstanding()).count, 1);
+        await expectStatus(200, "reauth", { method: "POST", cookie: fresh, data: { password: nextPassword } });
+        await change(fresh, undefined, currentPassword);
+        assert.equal((await outstanding()).count, 0);
+    });
+
     await t.test("requires sign-in and the current password to enroll or remove a PIN", async () => {
         const cookie = await register("pin-enrollment");
         await expectStatus(401, pinRoute);
@@ -178,9 +242,7 @@ test("password-change PINs are limited to active, signed-in accounts", { timeout
         await change(cookie, "09pAzX", nextPassword, 401);
         await change(cookie, pin, "short", 400);
 
-        const socket = new WebSocket(fixture.url.replace("http:", "ws:") + "/ws", { headers: { Cookie: second } });
-        t.after(() => socket.terminate());
-        await once(socket, "open", { signal: AbortSignal.timeout(5000) });
+        const socket = await connect(t, second);
         const disconnected = once(socket, "close", { signal: AbortSignal.timeout(5000) });
         const changed = await change(cookie, pin);
         cookie = changed.cookie || cookie;

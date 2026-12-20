@@ -372,17 +372,22 @@
     modal.addEventListener("keydown", (event) => {
         if (event.key !== "Tab") return;
         const card = modal.querySelector(".user-settings-card");
-        const focusable = Array.from(card.querySelectorAll("button, input, select, summary, a[href]")).filter(
-            (control) => !control.disabled && control.tabIndex >= 0 && control.getClientRects().length > 0
-        );
+        // Native nested dialogs manage their own focus while they are open.
+        if (document.querySelector("dialog[open], [popover]:popover-open")) return;
+        const focusable = Array.from(card.querySelectorAll(
+            'button, input, textarea, select, summary, a[href], [contenteditable="true"], [tabindex]'
+        )).filter((control) => !control.disabled && control.tabIndex >= 0 &&
+            !control.closest("[hidden], [inert]") && control.getClientRects().length > 0 &&
+            getComputedStyle(control).visibility !== "hidden");
         const first = focusable[0];
         const last = focusable.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
+        if (!first) return;
+        if (event.shiftKey && (document.activeElement === first || !card.contains(document.activeElement))) {
             event.preventDefault();
-            last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
+            last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !card.contains(document.activeElement))) {
             event.preventDefault();
-            first?.focus();
+            first.focus();
         }
     });
 

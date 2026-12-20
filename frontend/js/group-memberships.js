@@ -22,6 +22,8 @@
         changes = changes.then(async () => {
             try {
                 const cache = await caches.open(cacheName);
+                const activeUser = JSON.parse(localStorage.getItem("omexi_active_user"));
+                if (String(activeUser?.id ?? "") !== String(accountId)) return;
                 await cache.put(cacheKey(accountId), Response.json(snapshot));
             } catch {
                 // The in-memory listing is still available if local storage is unavailable.

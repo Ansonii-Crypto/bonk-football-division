@@ -8,9 +8,12 @@ const http = require('node:http');
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'omexi-desktop-smoke-'));
 app.setPath('userData', profile);
+let appAvailable = true;
 const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', 'text/html');
-  res.end('<!doctype html><title>Omexi smoke</title><h1 id="loaded">Omexi test server</h1>');
+  res.end(appAvailable
+    ? '<!doctype html><title>Omexi smoke</title><h1 id="loaded">Omexi test server</h1><script>window.omexiApi = { me() {} };</script>'
+    : '<!doctype html><title>Hosting placeholder</title><h1>Welcome to your Railway VM</h1>');
 });
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(check, label) {
@@ -50,6 +53,17 @@ server.listen(0, '127.0.0.1', async () => {
     const invalid = await shell.executeJavaScript('window.omexiDesktop.connect("file:///C:/Windows")');
     assert.equal(invalid.ok, false);
     assert.equal((await getState()).status, 'connected');
+    appAvailable = false;
+    chat.reload();
+    const wrongPage = await until(async () => {
+      const state = await getState();
+      return state.status === 'disconnected' && state;
+    }, 'placeholder fallback');
+    assert.match(wrongPage.error, /did not load Omexi/);
+    assert.equal(await shell.executeJavaScript('document.getElementById("connection-screen").hidden'), false);
+    appAvailable = true;
+    await shell.executeJavaScript(`window.omexiDesktop.connect(${JSON.stringify(url)})`);
+    await until(async () => (await getState()).status === 'connected', 'reconnect after placeholder');
     window.close();
     assert.equal(window.isDestroyed(), false, 'closing keeps the client in the tray');
     assert.equal(window.isVisible(), false);
@@ -71,7 +85,7 @@ server.listen(0, '127.0.0.1', async () => {
     await shell.executeJavaScript(`window.omexiDesktop.connect(${JSON.stringify(url)})`);
     await until(async () => (await getState()).status === 'connected', 'retry recovery');
     assert.equal(JSON.parse(fs.readFileSync(path.join(profile, 'desktop.json'), 'utf8')).url, url);
-    console.log('PASS: real Electron connection, isolated renderer, settings, URL validation, tray, offline fallback, retry and persistence');
+    console.log('PASS: real Electron connection, isolation, settings, URL validation, tray, placeholder and offline fallback, retry and persistence');
     server.close();
     app.exit(0);
   } catch (error) {

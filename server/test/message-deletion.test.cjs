@@ -670,7 +670,7 @@ test("conversations preserve history and replies while only senders can delete",
         const avatar = await fetch(imageUrl, { headers: { Cookie: member } });
         assert.equal(avatar.status, 200);
         assert.equal(avatar.headers.get("content-type"), "image/png");
-        assert.match(avatar.headers.get("cache-control"), /private, max-age=\d+, immutable/);
+        assert.equal(avatar.headers.get("cache-control"), "private, no-store");
         assert.equal(avatar.headers.get("vary"), "Cookie");
         assert.deepEqual(Buffer.from(await avatar.arrayBuffer()), image);
         assert.equal((await fetch(imageUrl, { headers: { Cookie: outsider } })).status, 403);
@@ -804,7 +804,7 @@ test("conversations preserve history and replies while only senders can delete",
             const display = await fetch(url + metadata.url, { headers: { Cookie: rosterPeer } });
             assert.equal(display.status, 200);
             assert.equal(display.headers.get("content-type"), "image/png");
-            assert.match(display.headers.get("cache-control"), /private, max-age=\d+, immutable/);
+            assert.equal(display.headers.get("cache-control"), "private, no-store");
             assert.deepEqual(Buffer.from(await display.arrayBuffer()), image);
             assert.equal((await fetch(url + metadata.url, { headers: { Cookie: outsider } })).status, 403);
             assert.equal((await fetch(url + metadata.url)).status, 401);

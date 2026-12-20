@@ -78,8 +78,7 @@ const getStoredActiveUser = () => {
         return null;
     }
 };
-const getStorageScopeSuffix = () => {
-    const activeUser = getStoredActiveUser();
+const getStorageScopeSuffix = (activeUser = getStoredActiveUser()) => {
     if (activeUser?.id != null && activeUser.id !== "") {
         return `id:${String(activeUser.id)}`;
     }
@@ -98,7 +97,7 @@ const getDmFocus = () => localStorage.getItem(getScopedStorageKey(DM_FOCUS_KEY))
 const setDmFocus = (value) => localStorage.setItem(getScopedStorageKey(DM_FOCUS_KEY), value);
 const setRecoveryType = (value) => sessionStorage.setItem(RECOVERY_TYPE_KEY, value);
 const getRecoveryType = () => sessionStorage.getItem(RECOVERY_TYPE_KEY) || "password";
-const authStateStoragePrefixes = [DM_FOCUS_KEY, "omexi_group_active", "omexi_user_preferences"];
+const transientAccountKeys = [DM_FOCUS_KEY, "omexi_group_active", "omexi_friend_requests"];
 const sleep = (ms) =>
     new Promise((resolve) => {
         setTimeout(resolve, ms);
@@ -123,16 +122,16 @@ const storeActiveUser = (user) => {
         );
     } catch (error) {}
 };
-const clearAuthClientState = () => {
+const clearAuthClientState = async (departingUser) => {
+    const scope = getStorageScopeSuffix(departingUser);
     try {
-        localStorage.removeItem(ACTIVE_USER_STORAGE_KEY);
-        localStorage.removeItem(ACTIVE_VIEW_KEY);
-        Object.keys(localStorage).forEach((key) => {
-            if (authStateStoragePrefixes.some((prefix) => key === prefix || key.startsWith(`${prefix}:`))) {
-                localStorage.removeItem(key);
-            }
-        });
+        if (getStorageScopeSuffix() === scope) {
+            localStorage.removeItem(ACTIVE_USER_STORAGE_KEY);
+            localStorage.removeItem(ACTIVE_VIEW_KEY);
+        }
+        for (const key of transientAccountKeys) localStorage.removeItem(`${key}:${scope}`);
     } catch (error) {}
+    if (departingUser?.id != null) await window.omexiGroupMemberships?.clear(departingUser.id);
 };
 const fetchAuthedUser = async (attempts = 1, retryDelayMs = 150) => {
     if (!api) {
@@ -734,13 +733,21 @@ if (recoveryForm) {
 if (signOutLink && api) {
     signOutLink.addEventListener("click", async (event) => {
         event.preventDefault();
+        const departingUser = getStoredActiveUser();
         try {
             await api.logout();
-        } finally {
-            clearAuthClientState();
-            window.omexiLastTypedPassword = null;
-            window.location.href = "/login.html";
+        } catch (error) {
+            if (error?.status !== 401) {
+                window.dispatchEvent(new CustomEvent("omexi:toast", { detail: {
+                    message: "Couldn't sign out. Reconnect and try again.",
+                    variant: "error"
+                } }));
+                return;
+            }
         }
+        await clearAuthClientState(departingUser);
+        window.omexiLastTypedPassword = null;
+        window.location.href = "/login.html";
     });
 }
 
@@ -878,6 +885,7 @@ const requireAuthForApp = async () => {
     if (!viewContainer) {
         return;
     }
+    const previousUser = getStoredActiveUser();
     try {
         const user = await fetchAuthedUser(4);
         if (user?.id) {
@@ -885,9 +893,8 @@ const requireAuthForApp = async () => {
             return;
         }
     } catch (error) {
-        // A session can expire between loading the page and checking the current user.
+        if (error?.status === 401) await clearAuthClientState(previousUser);
     }
-    clearAuthClientState();
     window.location.replace("/login.html");
 };
 

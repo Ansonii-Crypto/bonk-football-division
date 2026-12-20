@@ -1,5 +1,5 @@
 const argon2 = require("argon2");
-const { createHmac } = require("node:crypto");
+const { createHmac, randomInt } = require("node:crypto");
 const rateLimit = require("express-rate-limit");
 const { get, run, withWriteTransaction } = require("./db");
 const { requireAuth, requireRecentAuth } = require("./auth");
@@ -31,6 +31,52 @@ function initPasswordSecurity() {
 
 function isPin(value) {
     return typeof value === "string" && pinPattern.test(value);
+}
+
+async function retireResetCodes(write, userId, now) {
+    await write("UPDATE password_reset_otps SET used_at = ? WHERE user_id = ? AND used_at IS NULL", [now, userId]);
+}
+
+async function issueResetCode(user) {
+    const code = String(randomInt(100000, 1000000));
+    const hash = await argon2.hash(code, { type: argon2.argon2id });
+    return withWriteTransaction(async (write, read) => {
+        // A password or email change during hashing cancels the pending request.
+        if (!await read("SELECT 1 FROM users WHERE id = ? AND session_version = ? AND email = ?",
+            [user.id, user.session_version, user.email])) return null;
+        const now = Date.now();
+        await retireResetCodes(write, user.id, now);
+        await write(
+            "INSERT INTO password_reset_otps (user_id, otp_hash, expires_at, created_at) VALUES (?, ?, ?, ?)",
+            [user.id, hash, now + 10 * 60 * 1000, now]
+        );
+        return code;
+    });
+}
+
+async function resetPassword(user, code, newPassword) {
+    if (!user || typeof code !== "string" || !/^\d{6}$/.test(code) || !validatePassword(newPassword)) return false;
+    const latest = await get(
+        "SELECT id, otp_hash FROM password_reset_otps WHERE user_id = ? AND used_at IS NULL AND expires_at > ? ORDER BY id DESC LIMIT 1",
+        [user.id, Date.now()]
+    );
+    if (!latest || !await argon2.verify(latest.otp_hash, code)) return false;
+    const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
+    return withWriteTransaction(async (write, read) => {
+        // Keep expensive hashing outside the transaction, then recheck the proof under the lock.
+        const now = Date.now();
+        if (!await read(
+            "SELECT 1 FROM password_reset_otps WHERE id = ? AND user_id = ? AND used_at IS NULL AND expires_at > ?",
+            [latest.id, user.id, now]
+        )) return false;
+        const { changes } = await write(`
+            UPDATE users SET password_hash = ?, updated_at = ?, session_version = session_version + 1
+            WHERE id = ? AND session_version = ?
+        `, [passwordHash, now, user.id, user.session_version]);
+        if (!changes) return false;
+        await retireResetCodes(write, user.id, now);
+        return true;
+    });
 }
 
 function requirePasswordChangeProof(req, res, next) {
@@ -147,12 +193,13 @@ function mountPasswordSecurity(app, { sessionSecret, regenerateSession, saveSess
                 WHERE id = ? AND session_version = ?
             `, [passwordHash, Date.now(), user.id, user.session_version]);
             if (!changes) return false;
+            await retireResetCodes(write, user.id, Date.now());
             await write("UPDATE password_change_pins SET attempts = 0, window_started_at = 0 WHERE user_id = ?", [user.id]);
             return true;
         });
         if (!changed) return res.status(409).json({ error: "Your security settings changed. Sign in again and retry." });
 
-        res.once("finish", () => closePasswordSessions(user.id, user.session_version));
+        closePasswordSessions(user.id, user.session_version);
         await regenerateSession(req);
         req.session.userId = user.id;
         req.session.sessionVersion = user.session_version + 1;
@@ -161,4 +208,4 @@ function mountPasswordSecurity(app, { sessionSecret, regenerateSession, saveSess
     });
 }
 
-module.exports = { initPasswordSecurity, mountPasswordSecurity, limitPasswordConfirmation };
+module.exports = { initPasswordSecurity, mountPasswordSecurity, limitPasswordConfirmation, issueResetCode, resetPassword };

@@ -103,6 +103,7 @@ function connect(value) {
   });
   const contents = chatView.webContents;
   let loadFailed = false;
+  let navigationId = 0;
   chatView.setBackgroundColor('#f8f5ef');
   contents.session.setPermissionRequestHandler((sender, permission, callback, details) => {
     callback(sender === contents && permission === 'clipboard-sanitized-write' &&
@@ -116,8 +117,11 @@ function connect(value) {
     return { action: 'deny' };
   });
   contents.on('will-attach-webview', (event) => event.preventDefault());
-  contents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
-    if (isMainFrame && !isInPlace) loadFailed = false;
+  contents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+    if (isMainFrame && !isSameDocument) {
+      navigationId += 1;
+      loadFailed = false;
+    }
   });
   contents.on('will-navigate', (event, url) => {
     if (!isServerNavigation(url, serverUrl)) {
@@ -140,18 +144,29 @@ function connect(value) {
   contents.on('render-process-gone', () => {
     connectionFailed(id, 'The chat window stopped responding. Reconnect to continue.');
   });
-  contents.on('did-finish-load', () => {
+  contents.on('did-finish-load', async () => {
     if (id !== connectionId || loadFailed || !isServerNavigation(contents.getURL(), serverUrl)) return;
+    const loadedNavigation = navigationId;
+    // A hosting placeholder can return a successful response without serving the app.
+    const isOmexi = await contents.executeJavaScript('typeof window.omexiApi?.me === "function"').catch(() => false);
+    if (id !== connectionId || contents.isDestroyed() || loadFailed || navigationId !== loadedNavigation) return;
+    if (!isOmexi) {
+      connectionFailed(id, 'This address did not load Omexi. Check that the address points to a running Omexi site.');
+      return;
+    }
     clearTimeout(failureTimer);
-    config.url = serverUrl;
-    saveConfig();
+    if (!chatReady) {
+      config.url = serverUrl;
+      saveConfig();
+    }
     chatReady = true;
-    if (state.status !== 'settings') {
+    if (state.status !== 'settings' && state.status !== 'connected') {
       showChat();
       sendState({ status: 'connected', error: '' });
     }
   });
   failureTimer = setTimeout(() => {
+    loadFailed = true;
     connectionFailed(id, 'The server is taking too long to respond. Check the address and try again.');
     if (!contents.isDestroyed()) contents.stop();
   }, 15000);
